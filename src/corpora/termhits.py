@@ -8,7 +8,9 @@ language of the text being marked:
   * the text is in the entry's source language: its source term is a hit (`term`); the approved translations
     and the forbidden ones are carried along for the tooltip;
   * the text is in the entry's target language: a `forbidden` translation is flagged (`forbidden`, with the
-    approved alternatives), an `approved` translation is a hit (`term`).
+    approved alternatives), an `approved` translation is a hit (`term`). On request (`variants=True`) the other
+    translations (`admitted`, `superseded`, `candidate`) are found too (`variant`), and every hit reports the
+    statuses of its entries.
 
 The lemmatised termbase is cached per project and language, and every term text is lemmatised once.
 """
@@ -17,9 +19,10 @@ from collections import defaultdict
 from . import nlp
 
 _LEMMAS: dict[tuple[str, str], tuple[tuple, tuple]] = {}      # (lang, normalised term) -> (forms, lemmas)
-_INDEX: dict[tuple, tuple[int, dict, int]] = {}               # (project, lang) -> (fingerprint, index, longest)
+_INDEX: dict[tuple, tuple[int, dict, int]] = {}      # (project, lang, variants) -> (fingerprint, index, longest)
 _MAX_CACHED_TERMS = 100_000
 MAX_CHECK_CHARS = 20_000
+_VARIANT_STATUSES = ("admitted", "superseded", "candidate")
 
 
 def _lemmatise(terms: list[str], lang: str) -> None:
@@ -35,16 +38,17 @@ def _lemmatise(terms: list[str], lang: str) -> None:
         _LEMMAS[(lang, term)] = (tuple(t[3] for t in toks[a:b]), tuple(t[4] for t in toks[a:b]))
 
 
-def _index(conn, project_id: int | None, lang: str) -> tuple[dict, int]:
+def _index(conn, project_id: int | None, lang: str, variants: bool = False) -> tuple[dict, int]:
     """token tuple -> [(entry, role)] for the entries of this project that can be matched in a text of `lang`, plus
-    the longest key. Rebuilt only when the termbase changed."""
+    the longest key. With `variants`, the admitted, superseded and candidate translations are entries too.
+    Rebuilt only when the termbase changed."""
     rows = [dict(r) for r in conn.execute(
         """SELECT id, src_term, tgt_term, status, src_lang, tgt_lang FROM terms
            WHERE project_id=? AND (src_lang=? OR tgt_lang=?) AND deleted_at IS NULL
            ORDER BY id""",
         (project_id, lang, lang))]
     fingerprint = hash(tuple(tuple(r.values()) for r in rows))
-    cached = _INDEX.get((project_id, lang))
+    cached = _INDEX.get((project_id, lang, variants))
     if cached and cached[0] == fingerprint:
         return cached[1], cached[2]
     # the approved / forbidden translations of each source term (per language pair)
@@ -56,9 +60,9 @@ def _index(conn, project_id: int | None, lang: str) -> tuple[dict, int]:
             approved[key].append(r["tgt_term"])
         if r["tgt_term"] and r["status"] == "forbidden" and r["tgt_term"] not in forbidden[key]:
             forbidden[key].append(r["tgt_term"])
+    matched = ("approved", "forbidden", *(_VARIANT_STATUSES if variants else ()))
     _lemmatise([r["src_term"] for r in rows if r["src_lang"] == lang]
-               + [r["tgt_term"] for r in rows if r["tgt_lang"] == lang and r["status"] in ("approved", "forbidden")],
-               lang)
+               + [r["tgt_term"] for r in rows if r["tgt_lang"] == lang and r["status"] in matched], lang)
     index: dict[tuple, list[dict]] = defaultdict(list)
 
     def add(text: str, info: dict) -> None:
@@ -73,22 +77,24 @@ def _index(conn, project_id: int | None, lang: str) -> tuple[dict, int]:
         pair = (r["src_lang"], r["tgt_lang"], r["src_term"].lower())
         if r["src_lang"] == lang:
             add(r["src_term"], {"id": r["id"], "kind": "term", "term": r["src_term"], "of": "",
-                                "translations": approved[pair], "forbidden": forbidden[pair]})
-        if r["tgt_lang"] == lang and r["tgt_term"] and r["status"] in ("approved", "forbidden"):
-            add(r["tgt_term"], {"id": r["id"], "kind": "forbidden" if r["status"] == "forbidden" else "term",
-                                "term": r["tgt_term"], "of": r["src_term"],
-                                "translations": approved[pair] if r["status"] == "forbidden" else [],
-                                "forbidden": []})
+                                "translations": approved[pair], "forbidden": forbidden[pair], "status": r["status"]})
+        if r["tgt_lang"] == lang and r["tgt_term"] and r["status"] in matched:
+            kind = {"approved": "term", "forbidden": "forbidden"}.get(r["status"], "variant")
+            add(r["tgt_term"], {"id": r["id"], "kind": kind, "term": r["tgt_term"], "of": r["src_term"],
+                                "translations": approved[pair] if kind != "term" else [], "forbidden": [],
+                                "status": r["status"]})
     longest = max((len(k) for k in index), default=0)
-    _INDEX[(project_id, lang)] = (fingerprint, dict(index), longest)
+    _INDEX[(project_id, lang, variants)] = (fingerprint, dict(index), longest)
     return dict(index), longest
 
 
-def find(conn, project_id: int | None, lang: str, toks: list[dict]) -> list[dict]:
+def find(conn, project_id: int | None, lang: str, toks: list[dict], *, variants: bool = False) -> list[dict]:
     """Termbase hits among `toks` (dicts with `form`, `lemma`, `s`, `e`): [{start, end, kind, term, of,
     translations, forbidden, ids}], sorted, not overlapping. The longest match wins; hits on exactly the same
-    words (a term that is a source term of one entry and a forbidden translation of another) are merged."""
-    index, longest = _index(conn, project_id, lang)
+    words (a term that is a source term of one entry and a forbidden translation of another) are merged.
+    With `variants`, the other translations of the target language are hits too (kind `variant`, below `term` and
+    `forbidden` when merged), and every hit also carries the `statuses` of its entries."""
+    index, longest = _index(conn, project_id, lang, variants)
     if not index or not toks:
         return []
     norms = [t["form"].lower() for t in toks]
@@ -107,15 +113,18 @@ def find(conn, project_id: int | None, lang: str, toks: list[dict]) -> list[dict
         if idx & taken:
             continue
         taken |= idx
-        flagged = [e for e in infos if e["kind"] == "forbidden"]
-        first = (flagged or infos)[0]
-        out.append({
-            "start": toks[a]["s"], "end": toks[b]["e"], "kind": "forbidden" if flagged else "term",
+        kinds = [k for k in ("forbidden", "term", "variant") if any(e["kind"] == k for e in infos)]
+        first = next(e for e in infos if e["kind"] == kinds[0])
+        mark = {
+            "start": toks[a]["s"], "end": toks[b]["e"], "kind": kinds[0],
             "term": first["term"], "of": first["of"],
             "translations": list(dict.fromkeys(t for e in infos for t in e["translations"])),
             "forbidden": list(dict.fromkeys(t for e in infos for t in e["forbidden"])),
             "ids": [e["id"] for e in infos],
-        })
+        }
+        if variants:
+            mark["statuses"] = list(dict.fromkeys(e["status"] for e in infos))
+        out.append(mark)
     out.sort(key=lambda m: m["start"])
     return out
 
@@ -162,16 +171,24 @@ def mark_kwic(conn, corpus_id: int, lines: list[dict], width: int) -> None:
                                    for h in hits if h["start"] < hi and h["end"] > lo]
 
 
-def check(conn, project_id: int | None, lang: str, text: str) -> dict:
-    """Mark termbase hits and forbidden translations in a pasted text of language `lang`, line by line."""
-    lines: list[dict] = []
+def annotate_text(text: str, lang: str) -> list[dict]:
+    """A text of language `lang` as paragraphs, one per non-empty line: [{text, tokens}], `text` as the interface
+    shows it and `tokens` as `layout` builds them (ready for `find`). No length limit: callers set their own."""
+    paragraphs: list[dict] = []
     for raw in text.splitlines():
         if not raw.strip():
             continue
         spans: list[tuple[int, int]] = []
         toks = list(nlp.annotate(raw, lang, None, spans))
         shown, tokens = layout([{"form": t[2], "lemma": t[4], "sp": t[8]} for t in toks])
-        lines.append({"text": shown, "marks": find(conn, project_id, lang, tokens)})
+        paragraphs.append({"text": shown, "tokens": tokens})
+    return paragraphs
+
+
+def check(conn, project_id: int | None, lang: str, text: str) -> dict:
+    """Mark termbase hits and forbidden translations in a pasted text of language `lang`, line by line."""
+    lines = [{"text": p["text"], "marks": find(conn, project_id, lang, p["tokens"])}
+             for p in annotate_text(text, lang)]
     marks = [m for ln in lines for m in ln["marks"]]
     return {"lang": lang, "lines": lines,
             "summary": {"hits": sum(m["kind"] == "term" for m in marks),
