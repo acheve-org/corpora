@@ -23,6 +23,8 @@ def _clean(client):
         conn.execute("DELETE FROM settings")
         conn.execute("DELETE FROM corpora WHERE deleted_at IS NOT NULL")
         conn.execute("DELETE FROM documents WHERE deleted_at IS NOT NULL")
+        conn.execute("DELETE FROM corpora WHERE project_id IN (SELECT id FROM projects WHERE deleted_at IS NOT NULL)")
+        conn.execute("DELETE FROM projects WHERE deleted_at IS NOT NULL")
 
 
 def term(client, pid, **fields):
@@ -35,6 +37,14 @@ def term(client, pid, **fields):
 
 def ids(client, kind):
     return {x["id"] for x in client.get("/api/trash").json()[kind]}
+
+
+def base_corpus(client, lang="es"):
+    """The base corpus of `lang` (created when missing: the database lives for the whole run)."""
+    r = client.post("/api/references", json={"lang": lang})
+    if r.status_code == 201:
+        return r.json()["id"]
+    return next(c["id"] for c in client.get("/api/references").json() if c["lang"] == lang)
 
 
 # --------------------------------------------------------------------------- soft delete
@@ -80,28 +90,30 @@ def test_restored_document_gets_its_aligned_partner_back(client):
 
 
 def test_deleted_corpus_is_hidden_with_its_documents_and_restorable(client):
-    cid = make_corpus(client, "es", "gone-corpus")
-    d = add(client, cid, ES_TEXT).json()
+    cid = base_corpus(client)
+    d = add(client, cid, ES_TEXT + " Una frase propia de esta prueba sobre la papelera.").json()
     assert client.delete(f"/api/corpora/{cid}").status_code == 204
-    assert cid not in {c["id"] for c in client.get("/api/corpora").json()}
+    assert cid not in {c["id"] for c in client.get("/api/references").json()}
     assert client.get(f"/api/corpora/{cid}/documents").status_code == 404
     assert client.get(f"/api/corpora/{cid}/frequency").status_code == 404
     assert client.get(f"/api/documents/{d['id']}").status_code == 404
     listed = client.get("/api/trash").json()
-    assert [c["id"] for c in listed["corpora"]] == [cid] and listed["corpora"][0]["docs"] == 1
+    assert [c["id"] for c in listed["corpora"]] == [cid] and listed["corpora"][0]["docs"] >= 1
     assert listed["documents"] == []                      # its documents come back with it
     assert client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]}).status_code in (200, 409)
     client.post("/api/trash/restore", json={"kind": "corpus", "ids": [cid]})
-    assert client.get(f"/api/corpora/{cid}/documents").json()[0]["id"] == d["id"]
+    assert d["id"] in {x["id"] for x in client.get(f"/api/corpora/{cid}/documents").json()}
+    client.delete(f"/api/documents/{d['id']}")              # leave the shared base corpus as it was
 
 
 def test_restoring_a_document_of_a_trashed_corpus_is_refused(client):
-    cid = make_corpus(client, "es")
-    d = add(client, cid, ES_TEXT).json()
+    cid = base_corpus(client)
+    d = add(client, cid, ES_TEXT + " Otra frase propia de esta prueba sobre restaurar.").json()
     client.delete(f"/api/documents/{d['id']}")
     client.delete(f"/api/corpora/{cid}")
     r = client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]})
     assert r.status_code == 409
+    client.post("/api/trash/restore", json={"kind": "corpus", "ids": [cid]})
 
 
 def test_deleted_term_is_ignored_and_a_new_identical_one_can_be_added(client):
@@ -135,9 +147,87 @@ def test_base_corpus_in_trash_gives_up_its_slot(client):
     assert ref in {c["id"] for c in client.get("/api/corpora").json()}
 
 
+def test_project_goes_to_the_trash_as_one_row_and_comes_back(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], ES_TEXT).status_code == 201
+    tid = term(client, p["id"])
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert all(x["id"] != p["id"] for x in client.get("/api/projects").json())
+    assert all(c["id"] not in (p["source_corpus_id"], p["target_corpus_id"]) for c in client.get("/api/corpora").json())
+    assert client.get(f"/api/corpora/{p['source_corpus_id']}/documents").status_code == 404
+    assert client.get("/api/terms", params={"project": p["id"]}).json() == []
+    assert tid not in {t["id"] for t in client.get("/api/terms").json()}
+    listing = client.get("/api/trash").json()
+    assert [x["id"] for x in listing["projects"]].count(p["id"]) == 1
+    row = next(x for x in listing["projects"] if x["id"] == p["id"])
+    assert (row["src_lang"], row["tgt_lang"], row["docs"], row["terms"]) == ("es", "it", 1, 1)
+    assert all(c["id"] != p["source_corpus_id"] for c in listing["corpora"])
+    assert listing["documents"] == [] and listing["terms"] == []
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 404           # already in the Trash
+    assert client.post("/api/trash/restore", json={"kind": "project", "ids": [p["id"]]}).json() == {"restored": 1}
+    assert client.get(f"/api/corpora/{p['source_corpus_id']}/documents").status_code == 200
+    assert [t["id"] for t in client.get("/api/terms", params={"project": p["id"]}).json()] == [tid]
+    assert ids(client, "projects") == set()
+
+
+def test_purging_a_project_deletes_its_corpora(client):
+    p = make_project(client)
+    add(client, p["source_corpus_id"], ES_TEXT)
+    term(client, p["id"])
+    client.delete(f"/api/projects/{p['id']}")
+    assert client.post("/api/trash/delete", json={"kind": "project", "ids": [p["id"]]}).json() == {"deleted": 1}
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE id IN (?,?)",
+                            (p["source_corpus_id"], p["target_corpus_id"])).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM projects WHERE id=?", (p["id"],)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM terms WHERE project_id=?", (p["id"],)).fetchone()[0] == 0
+
+
+def test_emptying_and_retention_purge_projects_with_their_corpora(client):
+    a, b = make_project(client), make_project(client)
+    client.delete(f"/api/projects/{a['id']}")
+    with db.session() as conn:
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-31 days') WHERE id=?", (a["id"],))
+        assert trash.purge_expired(conn)["project"] == 1
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE project_id IS NULL AND id IN (?,?)",
+                            (a["source_corpus_id"], a["target_corpus_id"])).fetchone()[0] == 0
+    client.delete(f"/api/projects/{b['id']}")
+    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["project"] == 1
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE id IN (?,?)",
+                            (b["source_corpus_id"], b["target_corpus_id"])).fetchone()[0] == 0
+
+
+def test_a_side_cannot_be_trashed_alone(client):
+    p = make_project(client)
+    assert client.delete(f"/api/corpora/{p['source_corpus_id']}").status_code == 409
+    assert p["source_corpus_id"] in {c["id"] for c in client.get("/api/corpora").json()}
+
+
+def test_documents_trashed_before_the_project_stay_in_the_trash(client):
+    p = make_project(client)
+    d = add(client, p["source_corpus_id"], ES_TEXT).json()
+    tid = term(client, p["id"])
+    client.delete(f"/api/documents/{d['id']}")
+    client.delete(f"/api/terms/{tid}")
+    assert ids(client, "documents") == {d["id"]} and ids(client, "terms") == {tid}   # listed while the project lives
+    client.delete(f"/api/projects/{p['id']}")
+    assert ids(client, "documents") == set() and ids(client, "terms") == set()       # hidden with the project
+    assert client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]}).status_code == 409
+    client.post("/api/trash/restore", json={"kind": "project", "ids": [p["id"]]})
+    assert ids(client, "documents") == {d["id"]} and ids(client, "terms") == {tid}   # still in the Trash on their own
+    assert [x["id"] for x in client.get(f"/api/corpora/{p['source_corpus_id']}/documents").json()] == []
+    client.delete(f"/api/projects/{p['id']}")
+    client.post("/api/trash/delete", json={"kind": "project", "ids": [p["id"]]})
+    with db.session() as conn:                                                          # purged with the project
+        assert conn.execute("SELECT COUNT(*) FROM documents WHERE id=?", (d["id"],)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM terms WHERE id=?", (tid,)).fetchone()[0] == 0
+
+
 # --------------------------------------------------------------------------- permanent delete and retention
 def test_permanent_delete_is_explicit(client):
-    cid = make_corpus(client, "es")
+    p = make_project(client)
+    cid = p["source_corpus_id"]
     d = add(client, cid, ES_TEXT).json()
     assert client.post("/api/trash/delete", json={"kind": "document", "ids": [d["id"]]}).json() == {"deleted": 0}
     client.delete(f"/api/documents/{d['id']}")
@@ -147,23 +237,23 @@ def test_permanent_delete_is_explicit(client):
     assert ids(client, "documents") == set()
     with db.session() as conn:
         assert conn.execute("SELECT COUNT(*) FROM tokens WHERE doc_id=?", (d["id"],)).fetchone()[0] == 0
-    client.delete(f"/api/corpora/{cid}")
-    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["corpus"] >= 1
-    assert client.get("/api/trash").json()["corpora"] == []
+    client.delete(f"/api/projects/{p['id']}")
+    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["project"] >= 1
+    assert client.get("/api/trash").json()["projects"] == []
 
 
 def test_retention_purges_old_items_only(client):
-    old, new = make_corpus(client, "es", "old"), make_corpus(client, "es", "new")
-    client.delete(f"/api/corpora/{old}")
-    client.delete(f"/api/corpora/{new}")
+    old, new = make_project(client)["id"], make_project(client)["id"]
+    client.delete(f"/api/projects/{old}")
+    client.delete(f"/api/projects/{new}")
     with db.session() as conn:
-        conn.execute("UPDATE corpora SET deleted_at=datetime('now','-31 days') WHERE id=?", (old,))
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-31 days') WHERE id=?", (old,))
     assert client.get("/api/trash").json()["retention_days"] == trash.DEFAULT_DAYS
-    assert ids(client, "corpora") == {new}                                   # listing purges what expired
+    assert ids(client, "projects") == {new}                                  # listing purges what expired
     client.put("/api/trash/settings", json={"retention_days": 0})            # 0 = keep until emptied
     with db.session() as conn:
-        conn.execute("UPDATE corpora SET deleted_at=datetime('now','-400 days') WHERE id=?", (new,))
-    assert ids(client, "corpora") == {new}
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-400 days') WHERE id=?", (new,))
+    assert ids(client, "projects") == {new}
     assert client.put("/api/trash/settings", json={"retention_days": -1}).status_code == 422
 
 
@@ -205,11 +295,8 @@ def export_zip(client, pid):
 
 
 def wipe_project(client, pid):
-    for c in client.get("/api/corpora").json():
-        if c["project_id"] == pid:
-            client.delete(f"/api/corpora/{c['id']}")
-    client.delete("/api/trash", params={"confirm": True})
     assert client.delete(f"/api/projects/{pid}").status_code == 204
+    client.delete("/api/trash", params={"confirm": True})
 
 
 def test_project_round_trip_restores_an_identical_project(client):
@@ -321,10 +408,12 @@ def test_explicit_target_project_wins_over_general(client):
 def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(client, tmp_path):
     cid = make_corpus(client, "es", "in-backup")
     add(client, cid, ES_TEXT)
-    trashed = make_corpus(client, "es", "trashed-corpus")
+    gone = make_project(client)
+    trashed = gone["source_corpus_id"]
     add(client, trashed, ES_TEXT)
+    term(client, gone["id"])
     name = {c["id"]: c["name"] for c in client.get("/api/corpora").json()}
-    client.delete(f"/api/corpora/{trashed}")
+    client.delete(f"/api/projects/{gone['id']}")
     r = client.get("/api/backup")
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert set(z.namelist()) == {"manifest.json", "data.json", "corpus.db"}
@@ -337,6 +426,8 @@ def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(cli
     payload = json.loads(z.read("data.json"))
     assert name[cid] in {c["name"] for c in payload["corpora"]}
     assert name[trashed] not in {c["name"] for c in payload["corpora"]}
+    assert gone["id"] not in {p["ref"] for p in payload["projects"]}
+    assert payload["terms"] == []
     assert json.loads(z.read("manifest.json"))["counts"]["corpora"] == len(payload["corpora"])
     assert client.get("/api/backup", params={"include_sqlite": False}).content[:2] == b"PK"
 

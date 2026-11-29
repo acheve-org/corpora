@@ -166,7 +166,7 @@ STATIC = os.environ.get("CORPORA_STATIC_DIR") or os.path.join(os.path.dirname(__
 
 # --------------------------------------------------------------------------- helpers
 def _corpus(conn, corpus_id: int):
-    row = conn.execute("SELECT * FROM corpora WHERE id=? AND deleted_at IS NULL", (corpus_id,)).fetchone()
+    row = conn.execute(f"SELECT * FROM corpora c WHERE id=? AND {trash.live_corpus('c')}", (corpus_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Corpus not found")
     return row
@@ -256,7 +256,7 @@ class ProjectPatch(BaseModel):
 
 
 def _project(conn, project_id: int):
-    row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+    row = conn.execute("SELECT * FROM projects WHERE id=? AND deleted_at IS NULL", (project_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Project not found")
     return row
@@ -330,14 +330,10 @@ def update_project(project_id: int, body: ProjectPatch):
 
 @app.delete("/api/projects/{project_id}", status_code=204)
 def delete_project(project_id: int):
-    """Refused while any corpus (trashed ones included) still belongs to the project."""
+    """Moves the project, as one unit (its corpora, documents and terms), to the Trash."""
     with db.session() as conn:
-        project = _project(conn, project_id)
-        n = conn.execute("SELECT COUNT(*) FROM corpora WHERE project_id=?", (project_id,)).fetchone()[0]
-        if n:
-            raise HTTPException(409, f"Project '{project['name']}' still has {n} corpora. "
-                                     "Move or delete them first.")
-        conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
+        _project(conn, project_id)
+        trash.trash_project(conn, project_id)
 
 
 # --------------------------------------------------------------------------- corpora
@@ -580,10 +576,13 @@ def update_corpus(corpus_id: int, body: CorpusPatch):
 
 @app.delete("/api/corpora/{corpus_id}", status_code=204)
 def delete_corpus(corpus_id: int):
-    """Moves the corpus (with its documents) to the Trash; DELETE /api/trash removes it for good."""
-    with db.session() as conn:
-        _corpus(conn, corpus_id)
-        trash.trash_corpus(conn, corpus_id)
+    """Moves a base corpus (with its documents) to the Trash; a project's side goes only with its project (409)."""
+    try:
+        with db.session() as conn:
+            _corpus(conn, corpus_id)
+            trash.trash_corpus(conn, corpus_id)
+    except trash.TrashError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- documents
@@ -1305,8 +1304,9 @@ def reannotate(corpus_id: int, only_stale: bool = True):
 @app.get("/api/documents/{doc_id}")
 def get_document(doc_id: int):
     with db.session() as conn:
-        row = conn.execute("""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                              WHERE d.id=? AND d.deleted_at IS NULL AND c.deleted_at IS NULL""", (doc_id,)).fetchone()
+        row = conn.execute(f"""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
+                               WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
+                           (doc_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Document not found")
         tags = [r[0] for r in conn.execute("SELECT tag FROM doc_tags WHERE doc_id=? ORDER BY tag", (doc_id,))]
@@ -1348,8 +1348,9 @@ def update_document(doc_id: int, body: DocPatch):
     """Edit a document's title and metadata (only the fields you send are changed)."""
     sent = body.model_fields_set
     with db.session() as conn:
-        row = conn.execute("""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                              WHERE d.id=? AND d.deleted_at IS NULL AND c.deleted_at IS NULL""", (doc_id,)).fetchone()
+        row = conn.execute(f"""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
+                               WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
+                           (doc_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Document not found")
         if "title" in sent and body.title:
@@ -1393,7 +1394,7 @@ def bulk_update_documents(body: DocBulk):
     with db.session() as conn:
         marks = ",".join("?" * len(ids))
         found = conn.execute(f"""SELECT COUNT(*) FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                                 WHERE d.id IN ({marks}) AND d.deleted_at IS NULL AND c.deleted_at IS NULL""",
+                                 WHERE d.id IN ({marks}) AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
                              ids).fetchone()[0]
         if found != len(ids):
             raise HTTPException(404, "Document not found")
@@ -1891,14 +1892,15 @@ class _StaticApp:
 # --------------------------------------------------------------------------- Trash
 @app.get("/api/trash")
 def list_trash():
-    """Everything that was deleted and can still be restored (corpora, documents, terms) and the retention."""
+    """Everything that was deleted and can still be restored (projects, corpora, documents, terms) and the
+    retention."""
     with db.session() as conn:
         trash.purge_expired(conn)
         return trash.listing(conn)
 
 
 class TrashItems(BaseModel):
-    kind: Literal["corpus", "document", "term"]
+    kind: Literal["project", "corpus", "document", "term"]
     ids: list[int] = Field(max_length=20000)
 
 
@@ -1927,7 +1929,7 @@ def delete_from_trash(body: TrashItems):
     """Permanently removes the chosen items (they must already be in the Trash). This cannot be undone."""
     try:
         with db.session() as conn:
-            gone = trash.trashed_corpus_ids(conn, body.ids) if body.kind == "corpus" else []
+            gone = trash.corpora_removed_with(conn, body.kind, body.ids)
             removed = trash.delete_forever(conn, body.kind, body.ids)
     except trash.TrashError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
@@ -1942,7 +1944,7 @@ def empty_trash(confirm: bool = False):
     if not confirm:
         raise HTTPException(400, "Emptying the Trash cannot be undone: pass confirm=true")
     with db.session() as conn:
-        gone = [r[0] for r in conn.execute("SELECT id FROM corpora WHERE deleted_at IS NOT NULL")]
+        gone = trash.corpora_removed_with(conn, None)
         removed = trash.empty(conn)
     for corpus_id in gone:
         importer.forget_jobs(corpus_id)

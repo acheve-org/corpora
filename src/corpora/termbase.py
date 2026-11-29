@@ -107,12 +107,13 @@ def check_consistency(entry: dict) -> None:
 
 
 def project_where(project: str) -> tuple[str, list]:
-    """'' = every live project, otherwise a project id."""
+    """'' = every live project, otherwise a project id (a project in the Trash has no entries to show)."""
+    live = "t.project_id IN (SELECT id FROM projects WHERE deleted_at IS NULL)"
     if project == "":
-        return "t.project_id IN (SELECT id FROM projects WHERE deleted_at IS NULL)", []
+        return live, []
     if not project.isdigit():
         raise TermError("project must be empty or a project id")
-    return "t.project_id=?", [int(project)]
+    return f"t.project_id=? AND {live}", [int(project)]
 
 
 # Sortable columns (whitelisted: they are interpolated into the SQL). Text sorts case-insensitively.

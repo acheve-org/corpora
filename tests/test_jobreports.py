@@ -116,11 +116,13 @@ def test_deleting_the_corpus_for_good_deletes_its_reports(client, own_corpus):
         assert conn.execute("SELECT COUNT(*) FROM job_reports").fetchone()[0] == 0
 
 
-def test_a_report_of_a_trashed_corpus_is_hidden(client, own_corpus):
+def test_a_report_of_a_trashed_project_is_hidden(client, own_corpus):
     corpus = own_corpus
     jid, _ = analyse(client, corpus)
     rid = save(client, jid).json()["id"]
-    assert client.delete(f"/api/corpora/{corpus}").status_code in (200, 204)
+    with db.session() as conn:
+        pid = conn.execute("SELECT project_id FROM corpora WHERE id=?", (corpus,)).fetchone()[0]
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
     assert client.get(f"/api/reports/{rid}/result").status_code == 404
 
 

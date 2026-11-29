@@ -25,7 +25,7 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
-from . import dedup, ingest, metadata, nlp, termbase
+from . import dedup, ingest, metadata, nlp, termbase, trash
 
 FORMAT = "corpora-export"
 FORMAT_VERSION = 1
@@ -55,11 +55,12 @@ def build_payload(conn: sqlite3.Connection, project_id: int | None = None) -> di
     """The portable form of one project (corpora, documents, termbase) or, with `project_id` None, of everything
     that is not in the Trash. Links to aligned partners outside the export are dropped and counted."""
     if project_id is None:
-        projects = _rows(conn, "SELECT id, name, notes FROM projects ORDER BY id")
-        corpora = _rows(conn, """SELECT id, name, lang, description, is_reference, project_id FROM corpora
-                                 WHERE deleted_at IS NULL ORDER BY id""")
-        terms = _rows(conn, "SELECT * FROM terms WHERE deleted_at IS NULL ORDER BY id")
-        rejections = _rows(conn, "SELECT project_id, lang, term FROM term_rejections ORDER BY id")
+        live = "project_id IN (SELECT id FROM projects WHERE deleted_at IS NULL)"
+        projects = _rows(conn, "SELECT id, name, notes FROM projects WHERE deleted_at IS NULL ORDER BY id")
+        corpora = _rows(conn, f"""SELECT id, name, lang, description, is_reference, project_id FROM corpora c
+                                  WHERE {trash.live_corpus('c')} ORDER BY id""")
+        terms = _rows(conn, f"SELECT * FROM terms WHERE deleted_at IS NULL AND {live} ORDER BY id")
+        rejections = _rows(conn, f"SELECT project_id, lang, term FROM term_rejections WHERE {live} ORDER BY id")
     else:
         projects = _rows(conn, "SELECT id, name, notes FROM projects WHERE id=?", (project_id,))
         corpora = _rows(conn, """SELECT id, name, lang, description, is_reference, project_id FROM corpora

@@ -3,7 +3,7 @@ this hit" view). A document is shown as blocks: sentences, or for an aligned doc
 aligned segment of the partner document beside them."""
 import re
 
-from . import analysis, parallel
+from . import analysis, parallel, trash
 
 MAX_RADIUS = 50
 MAX_BLOCKS = 500
@@ -14,7 +14,7 @@ def _meta(conn, doc_id: int) -> dict | None:
                                   d.n_tokens, d.segmented,
                                   CASE WHEN {analysis.PARTNER_LIVE.format(a='d')} THEN d.pair_doc_id END AS pair_doc_id
                            FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                           WHERE d.id=? AND d.deleted_at IS NULL AND c.deleted_at IS NULL""", (doc_id,)).fetchone()
+                           WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""", (doc_id,)).fetchone()
     if not row:
         return None
     tags = [r[0] for r in conn.execute("SELECT tag FROM doc_tags WHERE doc_id=? ORDER BY tag", (doc_id,))]

@@ -6,6 +6,8 @@ import sqlite3
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
+from . import trash
+
 # The tables of a report, in workbook order: sheet name, key in the report, (column title, row key) pairs.
 _SHEETS = (
     ("Termbase terms", "known_terms", (("Term", "item"), ("Times", "occurrences"), ("First occurrence", "example"),
@@ -104,8 +106,8 @@ def listing(conn: sqlite3.Connection, corpus_id: int) -> list[dict]:
 
 def get(conn: sqlite3.Connection, report_id: int):
     """The stored row (corpus_id, title, source, created, params, payload and text), or None."""
-    row = conn.execute("""SELECT r.* FROM job_reports r JOIN corpora c ON c.id=r.corpus_id
-                          WHERE r.id=? AND c.deleted_at IS NULL""", (report_id,)).fetchone()
+    row = conn.execute(f"""SELECT r.* FROM job_reports r JOIN corpora c ON c.id=r.corpus_id
+                           WHERE r.id=? AND {trash.live_corpus('c')}""", (report_id,)).fetchone()
     return row
 
 
