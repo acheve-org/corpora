@@ -272,12 +272,16 @@ def tbx_records(data: bytes, src_lang: str, tgt_lang: str) -> tuple[list[dict], 
             if targets or not others:       # an entry with only other languages is reported by those rows
                 records.append({**base, "src_term": "", "tgt_term": targets[0]["term"] if targets else ""})
             continue
-        definition = (entry["sections"][src_lang]["definition"] or entry["definition"]
-                      or next((s["definition"] for s in sources if s["definition"]), ""))
+        # the file's own source side carries the definition, its target side the statuses
+        file_src, file_sources = (tgt_lang, targets) if swapped else (src_lang, sources)
+        definition = (entry["sections"].get(file_src, {}).get("definition", "") or entry["definition"]
+                      or next((s["definition"] for s in file_sources if s["definition"]), ""))
         for src in sources:
             for tgt in targets or [None]:
                 pos = (tgt or {}).get("pos") or src["pos"]
-                status = _TBX_STATUS.get(re.sub(r"-admn-sts$", "", (tgt or {}).get("admin", "")).lower(), "candidate")
+                file_tgt, file_src_term = (src, tgt or {}) if swapped else (tgt or {}, src)
+                admin = file_tgt.get("admin") or file_src_term.get("admin", "")
+                status = _TBX_STATUS.get(re.sub(r"-admn-sts$", "", admin).lower(), "candidate")
                 records.append({
                     **base, "src_term": src["term"], "tgt_term": tgt["term"] if tgt else "",
                     "pos": pos if pos in termbase.POS_VALUES else ("other" if pos else ""),
@@ -298,20 +302,41 @@ def _key(project_id, src_lang, tgt_lang, src_term, tgt_term) -> tuple:
     return project_id, src_lang, tgt_lang, src_term.translate(_ASCII_FOLD), tgt_term.translate(_ASCII_FOLD)
 
 
+_SIDES = (("src_term", "tgt_term"), ("src_gender", "tgt_gender"), ("src_number", "tgt_number"),
+          ("src_note", "tgt_note"), ("src_lang", "tgt_lang"))
+
+
+def _row_pair(rec: dict, src_lang: str, tgt_lang: str) -> tuple[str, str]:
+    """A row's language pair: its own language columns, the project's where it has none."""
+    return (rec.get("src_lang") or src_lang).lower(), (rec.get("tgt_lang") or tgt_lang).lower()
+
+
+def _match_sheet_pair(records: list[dict], src: str, tgt: str) -> None:
+    """A sheet with language columns must hold rows of the project's pair, either way round."""
+    if not any(_row_pair(r, src, tgt) in ((src, tgt), (tgt, src)) for r in records):
+        raise ImportFailure(f"This file has no {src} → {tgt} terms")
+
+
 def plan(conn: sqlite3.Connection, records: list[dict], *, project_id: int, src_lang: str, tgt_lang: str,
          default_status: str = "candidate") -> dict:
     """Classify every record as to add, duplicate or rejected. `src_lang`/`tgt_lang` are the project's pair: they
-    fill the rows that carry none, and a row of another pair is rejected."""
+    fill the rows that carry none, a row of the reversed pair is swapped and a row of another pair is rejected.
+    `swapped` says whether any row was."""
     seen = {_key(*r) for r in conn.execute(
         "SELECT project_id, src_lang, tgt_lang, src_term, tgt_term FROM terms "
         "WHERE project_id=? AND deleted_at IS NULL", (project_id,))}
     add, duplicates, rejected = [], [], []
+    swapped = False
     for rec in records:
         shown = {"row": rec["row"], "src_term": rec.get("src_term", ""), "tgt_term": rec.get("tgt_term", "")}
         try:
             fields = {k: rec[k] for k in FIELDS if rec.get(k)}
-            fields["src_lang"] = (fields.get("src_lang") or src_lang).lower()
-            fields["tgt_lang"] = (fields.get("tgt_lang") or tgt_lang).lower()
+            fields["src_lang"], fields["tgt_lang"] = _row_pair(fields, src_lang, tgt_lang)
+            if (fields["src_lang"], fields["tgt_lang"]) == (tgt_lang, src_lang):
+                for a, b in _SIDES:
+                    fields[a], fields[b] = fields.get(b, ""), fields.get(a, "")
+                fields = {k: v for k, v in fields.items() if v}
+                swapped = True
             word = (fields.pop("status", "") or default_status).strip().lower()
             if word not in _STATUS_WORDS:
                 raise termbase.TermError(
@@ -337,7 +362,7 @@ def plan(conn: sqlite3.Connection, records: list[dict], *, project_id: int, src_
             continue
         seen.add(key)
         add.append((rec["row"], entry))
-    return {"add": add, "duplicates": duplicates, "rejected": rejected}
+    return {"add": add, "duplicates": duplicates, "rejected": rejected, "swapped": swapped}
 
 
 def report(result: dict, *, fmt: str, src_lang: str, tgt_lang: str, swapped: bool, applied: bool) -> dict:
@@ -381,7 +406,9 @@ def apply(conn: sqlite3.Connection, result: dict, project_id: int | None) -> int
 def run(conn, data: bytes, filename: str, *, project_id: int, mapping: dict[str, int] | None = None,
         header: bool = True, default_status: str = "candidate", dry_run: bool = True) -> dict:
     """Read the file into the project's language pair, classify its rows and, unless `dry_run`, store the new ones.
-    A TBX file written the other way round is swapped; a spreadsheet's columns are read the project's way."""
+    A TBX file written the other way round is swapped; a spreadsheet's columns are read the project's way, except
+    that rows whose language columns give the reversed pair are swapped. A file with language columns or TBX
+    languages but no row of the project's pair (either way round) is refused."""
     project = conn.execute("SELECT src_lang, tgt_lang FROM projects WHERE id=?", (project_id,)).fetchone()
     if project is None:
         raise ImportFailure("Project not found")
@@ -392,8 +419,11 @@ def run(conn, data: bytes, filename: str, *, project_id: int, mapping: dict[str,
         records, swapped = tbx_records(data, src_lang, tgt_lang)
     else:
         records = sheet_records(data, filename, mapping or {}, header)
+        if {"src_lang", "tgt_lang"} & set(mapping or {}):
+            _match_sheet_pair(records, src_lang, tgt_lang)
     result = plan(conn, records, project_id=project_id, src_lang=src_lang, tgt_lang=tgt_lang,
                   default_status=default_status)
     if not dry_run:
         apply(conn, result, project_id)
-    return report(result, fmt=kind, src_lang=src_lang, tgt_lang=tgt_lang, swapped=swapped, applied=not dry_run)
+    return report(result, fmt=kind, src_lang=src_lang, tgt_lang=tgt_lang, swapped=swapped or result["swapped"],
+                  applied=not dry_run)

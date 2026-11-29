@@ -179,6 +179,36 @@ def test_sheet_rows_of_another_pair_are_rejected_with_reason(client):
     assert body["rejected_rows"][0]["reason"] == "Language pair es → fr is not this project's (es → it)"
 
 
+def test_sheet_rows_of_the_reversed_pair_are_swapped(client):
+    pid = project(client)                                  # es -> it
+    data = csv_bytes("a,b,c,d,e,f", "contratto,contrato,it,es,m,m", "causa,demanda,it,es,f,f",
+                     "contrato,contrat,es,fr,,", "notario,notaio,es,it,m,m")
+    mapping = {"src_term": 0, "tgt_term": 1, "src_lang": 2, "tgt_lang": 3, "src_gender": 4, "tgt_gender": 5}
+    body = do_import(client, "g.csv", csv_bytes("a,b,c,d,e,f", "contratto,contrato,it,es,m,"), project_id=str(pid),
+                     mapping=mapping).json()
+    assert body["swapped"] is True and body["to_add"] == 1
+    body = do_import(client, "g.csv", data, project_id=str(pid), mapping=mapping).json()
+    assert (body["to_add"], body["rejected"], body["duplicates"], body["swapped"]) == (2, 1, 1, True)
+    assert body["rejected_rows"][0]["reason"] == "Language pair es → fr is not this project's (es → it)"
+    rows = {x["src_term"]: x for x in client.get("/api/terms", params={"project": str(pid)}).json()}
+    assert (rows["contrato"]["src_lang"], rows["contrato"]["tgt_lang"], rows["contrato"]["tgt_term"]) == \
+        ("es", "it", "contratto")
+    assert (rows["contrato"]["src_gender"], rows["contrato"]["tgt_gender"]) == ("", "masculine")
+    assert rows["demanda"]["tgt_term"] == "causa" and rows["notario"]["tgt_term"] == "notaio"
+    # no swap without language columns
+    plain = do_import(client, "g.csv", csv_bytes("a,b", "juicio,giudizio"), project_id=str(pid),
+                      mapping={"src_term": 0, "tgt_term": 1}).json()
+    assert plain["swapped"] is False and plain["to_add"] == 1
+
+
+def test_sheet_with_no_row_of_the_project_pair_is_refused(client):
+    pid = project(client)                                  # es -> it
+    data = csv_bytes("a,b,c,d", "contrato,contrat,es,fr", "pacto,pacte,es,fr")
+    r = do_import(client, "g.csv", data, project_id=str(pid), dry_run=True,
+                  mapping={"src_term": 0, "tgt_term": 1, "src_lang": 2, "tgt_lang": 3})
+    assert r.status_code == 400 and r.json()["detail"] == "This file has no es → it terms"
+
+
 def test_project_is_required_and_must_exist(client):
     data = csv_bytes("a,b", "x,y")
     assert do_import(client, "g.csv", data, mapping={"src_term": 0}).status_code == 422
@@ -206,7 +236,8 @@ TBX3 = """<?xml version="1.0" encoding="UTF-8"?>
  <text><body>
   <conceptEntry id="a">
    <descrip type="subjectField">legal</descrip>
-   <langSec xml:lang="it"><termSec><term>contratto</term>
+   <langSec xml:lang="it"><descrip type="definition">Accordo tra le parti</descrip>
+    <termSec><term>contratto</term>
     <termNote type="partOfSpeech">noun</termNote></termSec></langSec>
    <langSec xml:lang="es">
     <termSec><term>contrato</term><termNote type="administrativeStatus">preferredTerm-admn-sts</termNote></termSec>
@@ -244,6 +275,10 @@ def test_reversed_tbx_is_swapped(client):
     assert {(x["src_lang"], x["tgt_lang"]) for x in rows} == {("es", "it")}
     assert {x["src_term"] for x in rows} == {"contrato", "pacto", "trato", "convenio", "solo", "vacío"}
     assert {x["tgt_term"] for x in rows if x["src_term"] == "contrato"} == {"contratto"}
+    # the statuses sit on the file's target side (now the source) and the definition on its source side
+    assert {x["src_term"]: x["status"] for x in rows if x["tgt_term"]} == {
+        "contrato": "approved", "pacto": "admitted", "trato": "forbidden", "convenio": "candidate"}
+    assert {x["definition"] for x in rows if x["tgt_term"]} == {"Accordo tra le parti"}
 
 
 def tbx(*concepts, root_lang="es"):
