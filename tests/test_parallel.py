@@ -7,8 +7,8 @@ from docx import Document
 
 from corpora import db, ingest, parallel
 
-from .test_api import make_corpus, wait_for_jobs
-from .test_projects import project
+from .test_api import make_corpus, make_project, wait_for_jobs
+from .test_migrations import stop_at
 
 
 def build_pairs():
@@ -141,8 +141,8 @@ def test_import_orientation_follows_the_corpus_language(client):
 
 
 def test_partner_can_be_created_and_inherits_the_project(client):
-    pid = project(client)
-    es = client.post("/api/corpora", json={"name": "Acme ES", "lang": "es", "project_id": pid}).json()["id"]
+    p = make_project(client)
+    pid, es = p["id"], p["source_corpus_id"]
     res = import_tmx(client, es, tmx(build_pairs()), partner_name="Acme IT")
     assert wait_for_jobs(client, es)[0]["status"] == "done"
     partner = next(c for c in client.get("/api/corpora").json() if c["id"] == res["partner_corpus_id"])
@@ -298,7 +298,8 @@ def test_monolingual_analyses_work_on_each_side(client, pair):
     assert "contratto" in {r["item"] for r in client.get(f"/api/corpora/{it}/frequency").json()}
 
 
-def test_v5_database_upgrades_to_v6(tmp_path):
+def test_v5_database_upgrades_to_v6(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = sqlite3.connect(tmp_path / "v5.db")
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -334,14 +335,15 @@ def test_bilingual_lines_mark_the_hit_and_the_likely_equivalent(client, pair):
 
 def test_an_approved_termbase_translation_beats_the_statistical_guess(client, pair):
     es, _, _ = pair
+    pid = next(c for c in client.get("/api/corpora").json() if c["id"] == es)["project_id"]
     assert client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato", "tgt_term": "obblighi",
-                                           "status": "approved"}).status_code == 201
+                                           "status": "approved", "project_id": pid}).status_code == 201
     line = client.get(f"/api/corpora/{es}/bilingual", params={"q": "contrato"}).json()["lines"][0]
     assert _marked(line["target"], line["target_marks"]) == ["obblighi"]
     assert line["target_marks"][0]["guess"] is False
     # a forbidden entry is not a recommended translation: the statistical guess is used instead
     client.post("/api/terms", json={"src_lang": "es", "src_term": "plazo", "tgt_term": "scadenza",
-                                    "status": "forbidden"})
+                                    "status": "forbidden", "project_id": pid})
     plazo = client.get(f"/api/corpora/{es}/bilingual", params={"q": "plazo"}).json()["lines"][0]
     assert plazo["target_marks"] and all(m["guess"] for m in plazo["target_marks"])
     assert "scadenza" not in _marked(plazo["target"], plazo["target_marks"])

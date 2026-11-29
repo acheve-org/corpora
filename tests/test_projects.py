@@ -3,18 +3,16 @@ import sqlite3
 
 import pytest
 
-from corpora import analysis, db, metadata
+from corpora import analysis, db, main, metadata
 
-from .test_api import ES_TEXT, add, default_project, make_corpus, wait_for_jobs
+from .test_api import ES_TEXT, add, default_project, make_corpus, make_project, wait_for_jobs
 
 _project_seq = itertools.count(1)
 
 
 def project(client, name=None):
-    """A new project; names are unique per call because the test database is shared by the whole run."""
-    r = client.post("/api/projects", json={"name": name or f"Client {next(_project_seq)}"})
-    assert r.status_code == 201, r.text
-    return r.json()["id"]
+    """A new es -> it project; names are unique per call because the test database is shared by the whole run."""
+    return make_project(client, name=name or f"Client {next(_project_seq)}")["id"]
 
 
 def doc(client, cid, text, **fields):
@@ -32,88 +30,86 @@ MANUAL = "El manual describe el funcionamiento del motor y las instrucciones de 
 
 
 # --------------------------------------------------------------------------- projects
-def test_project_crud_and_corpus_assignment(client):
+def test_project_crud(client):
     pid = project(client, "Client X")
-    assert client.post("/api/projects", json={"name": "client x"}).status_code == 409   # case-insensitive
-    cid = client.post("/api/corpora", json={"name": "c", "lang": "es", "project_id": pid}).json()["id"]
-    assert client.post("/api/corpora", json={"name": "c", "lang": "es", "project_id": 9999}).status_code == 404
-    assert next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["project_id"] == pid
-    assert next(p for p in client.get("/api/projects").json() if p["id"] == pid)["corpora"] == 1
-
+    r = client.post("/api/projects", json={"name": "client x", "src_lang": "es", "tgt_lang": "it"})
+    assert r.status_code == 409                                                          # case-insensitive
     assert client.patch(f"/api/projects/{pid}", json={"name": "Client Y", "notes": "NDA"}).status_code == 200
-    assert next(p for p in client.get("/api/projects").json() if p["id"] == pid)["name"] == "Client Y"
-    assert client.delete(f"/api/projects/{pid}").status_code == 409                 # it still has a corpus
+    p = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
+    assert (p["name"], p["notes"]) == ("Client Y", "NDA")
 
 
-def test_move_and_rename_corpus(client):
-    a, b = project(client, "A"), project(client, "B")
-    cid = make_corpus(client, "es", "old")
-    client.patch(f"/api/corpora/{cid}", json={"project_id": a, "name": "new name"})
+def test_project_creates_its_two_sides(client):
+    r = client.post("/api/projects", json={"name": "Rossi lease", "src_lang": "es", "tgt_lang": "it"})
+    assert r.status_code == 201
+    body = r.json()
+    corpora = {c["id"]: c for c in client.get("/api/corpora").json()}
+    assert corpora[body["source_corpus_id"]]["role"] == "source"
+    assert corpora[body["source_corpus_id"]]["lang"] == "es"
+    assert corpora[body["target_corpus_id"]]["role"] == "target"
+    assert corpora[body["target_corpus_id"]]["lang"] == "it"
+    p = next(p for p in client.get("/api/projects").json() if p["id"] == body["id"])
+    assert (p["src_lang"], p["tgt_lang"]) == ("es", "it")
+    assert (p["source_docs"], p["target_docs"], p["terms"]) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("pair", [("es", "es"), ("es", "xx"), ("", "it")])
+def test_project_pair_must_be_two_installed_languages(client, pair):
+    before = len(client.get("/api/corpora").json())
+    r = client.post("/api/projects", json={"name": f"bad {pair}", "src_lang": pair[0], "tgt_lang": pair[1]})
+    assert r.status_code == 400
+    assert len(client.get("/api/corpora").json()) == before
+
+
+def test_working_corpora_cannot_be_created_or_moved(client):
+    assert client.post("/api/corpora", json={"name": "x", "lang": "es", "project_id": 1}).status_code in (404, 405)
+    cid = make_corpus(client)
+    assert client.patch(f"/api/corpora/{cid}", json={"project_id": default_project(client)}).status_code == 422
+
+
+def test_project_sides_helper(client):
+    p = make_project(client, "it", "es")
+    with db.session() as conn:
+        assert main._project_sides(conn, p["id"]) == (p["source_corpus_id"], p["target_corpus_id"])
+
+
+def test_project_pair_cannot_be_changed(client):
+    pid = make_project(client)["id"]
+    assert client.patch(f"/api/projects/{pid}", json={"src_lang": "it"}).status_code == 422
+
+
+def test_project_sides_are_renamed_but_keep_their_project(client):
+    p = make_project(client)
+    cid = p["source_corpus_id"]
+    assert client.patch(f"/api/corpora/{cid}", json={"name": "new name", "description": "d"}).status_code == 200
     c = next(c for c in client.get("/api/corpora").json() if c["id"] == cid)
-    assert (c["project_id"], c["name"]) == (a, "new name")
-    client.patch(f"/api/corpora/{cid}", json={"project_id": b})
-    assert next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["project_id"] == b
-    client.patch(f"/api/corpora/{cid}", json={"description": "only this"})             # project untouched
-    c = next(c for c in client.get("/api/corpora").json() if c["id"] == cid)
-    assert c["project_id"] == b and c["description"] == "only this"
-    assert client.patch(f"/api/corpora/{cid}", json={"project_id": 9999}).status_code == 404
+    assert (c["name"], c["description"], c["project_id"], c["role"]) == ("new name", "d", p["id"], "source")
 
 
-def test_corpus_requires_a_project(client):
-    body = {"name": "c", "lang": "es"}
-    assert client.post("/api/corpora", json=body).status_code == 422
-    assert client.post("/api/corpora", json={**body, "project_id": 9999}).status_code == 404
-    assert client.post("/api/corpora", json={**body, "project_id": project(client)}).status_code == 201
-
-
-def test_corpus_cannot_leave_its_project(client):
-    pid = project(client)
-    cid = make_corpus(client, project_id=pid)
-    r = client.patch(f"/api/corpora/{cid}", json={"project_id": None})
-    assert r.status_code == 400 and "project" in r.json()["detail"]
-    assert next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["project_id"] == pid
-
-
-def test_reference_corpus_still_refuses_a_project(client):
+def test_reference_corpus_refuses_a_project(client):
     ref = client.post("/api/references", json={"lang": "es"}).json()["id"]
-    assert client.patch(f"/api/corpora/{ref}", json={"project_id": project(client)}).status_code == 400
+    assert client.patch(f"/api/corpora/{ref}", json={"project_id": project(client)}).status_code == 422
+    assert next(c for c in client.get("/api/references").json() if c["id"] == ref)["role"] is None
 
 
-def test_delete_project_refused_while_it_has_corpora(client):
-    pid, other = project(client), project(client)
-    cid = make_corpus(client, project_id=pid)
-    add(client, cid, ES_TEXT)
-    r = client.delete(f"/api/projects/{pid}")
-    assert r.status_code == 409 and "still has 1 corpora" in r.json()["detail"]
-    client.delete(f"/api/corpora/{cid}")                                   # to the Trash: still blocks
-    r = client.delete(f"/api/projects/{pid}")
-    assert r.status_code == 409 and "still has 1 corpora" in r.json()["detail"]
-    assert client.delete("/api/projects/999999").status_code == 404
-    moved = make_corpus(client, project_id=other)      # refused while it holds a corpus, deletable once moved out
-    assert client.delete(f"/api/projects/{other}").status_code == 409
-    assert client.patch(f"/api/corpora/{moved}", json={"project_id": default_project(client)}).status_code == 200
-    assert client.delete(f"/api/projects/{other}").status_code == 204
-
-
-def test_projects_list_reports_trashed_count(client):
-    pid = project(client)
-    make_corpus(client, project_id=pid)
-    gone = make_corpus(client, project_id=pid)
-    client.delete(f"/api/corpora/{gone}")
-    p = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
-    assert (p["corpora"], p["trashed"]) == (1, 1)
-
-
-def test_projects_list_counts_the_termbase_entries_live_and_trashed(client):
-    pid = project(client)
-    make_corpus(client, project_id=pid)
-    ids = [client.post("/api/terms", json={"src_lang": "es", "src_term": t, "tgt_term": "x", "status": "approved",
-                                           "project_id": pid}).json()["id"] for t in ("casa", "perro")]
-    client.delete(f"/api/terms/{ids[1]}")
-    p = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
-    assert (p["corpora"], p["terms"]) == (1, 2)
-    empty = project(client)
-    assert next(p for p in client.get("/api/projects").json() if p["id"] == empty)["terms"] == 0
+def test_projects_list_counts_each_side_and_the_live_termbase(client):
+    p = make_project(client)
+    add(client, p["source_corpus_id"], ES_TEXT)
+    add(client, p["source_corpus_id"], CONTRACT)
+    add(client, p["target_corpus_id"], "Il contratto stabilisce gli obblighi del locatore.")
+    gone = client.post(f"/api/corpora/{p['source_corpus_id']}/documents", json={"title": "x", "text": MANUAL})
+    client.delete(f"/api/documents/{gone.json()['id']}")                       # trashed: not counted
+    mk = lambda t, **f: client.post("/api/terms", json={"src_lang": "es", "tgt_lang": "it", "src_term": t,  # noqa: E731
+                                                       "project_id": p["id"], **f}).json()["id"]
+    mk("casa", tgt_term="x", status="approved")
+    mk("plazo")
+    trashed = mk("perro", tgt_term="y", status="approved")
+    client.delete(f"/api/terms/{trashed}")
+    row = next(r for r in client.get("/api/projects").json() if r["id"] == p["id"])
+    assert (row["source_corpus_id"], row["target_corpus_id"]) == (p["source_corpus_id"], p["target_corpus_id"])
+    assert (row["source_docs"], row["target_docs"]) == (2, 1)
+    assert row["source_tokens"] > row["target_tokens"] > 0
+    assert (row["terms"], row["terms_approved"], row["terms_candidate"]) == (2, 1, 1)
 
 
 # --------------------------------------------------------------------------- metadata
@@ -282,7 +278,9 @@ def test_scope_matches_plain_corpus_id_when_unfiltered(tmp_path):
 
 
 # --------------------------------------------------------------------------- migration
-def test_v3_database_upgrades_and_old_tags_become_filterable(tmp_path):
+def test_v3_database_upgrades_and_old_tags_become_filterable(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "MIGRATIONS", [m for m in db.MIGRATIONS if m[0] <= 16])   # v17 drops working corpora
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 16)
     conn = sqlite3.connect(tmp_path / "v3.db")
     conn.row_factory = sqlite3.Row
     conn.executescript(db._V1 + db._V2 + db._V3 + "PRAGMA user_version = 3;")

@@ -5,6 +5,7 @@ import pytest
 from corpora import candidates, db
 
 from .test_jobanalysis import CLIENT, report
+from .test_migrations import stop_at
 from .test_projects import doc, project
 
 TEXT = ("El contrato fija el plazo de entrega. El plazo de entrega es esencial. "
@@ -18,8 +19,14 @@ def _clean(client):
         conn.execute("DELETE FROM term_rejections")
 
 
+def sides(client, pid):
+    p = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
+    return p["source_corpus_id"], p["target_corpus_id"]
+
+
 def corpus_in(client, pid, text=TEXT):
-    cid = client.post("/api/corpora", json={"name": f"c{pid}", "lang": "es", "project_id": pid}).json()["id"]
+    """The project's source corpus (Spanish), with `text` added."""
+    cid = sides(client, pid)[0]
     doc(client, cid, text)
     return cid
 
@@ -42,10 +49,8 @@ def test_drop_is_scoped_to_project_and_language(client):
     assert rows(client, ca)["plazo"]["dropped"] is True
     assert rows(client, cb)["plazo"]["dropped"] is False                      # other project untouched
     assert rows(client, ca)["contrato"]["dropped"] is False
-    # a second corpus of the same project shares the stop list; another language does not
-    ca2 = corpus_in(client, a)
-    assert rows(client, ca2)["plazo"]["dropped"] is True
-    ci = client.post("/api/corpora", json={"name": "it", "lang": "it", "project_id": a}).json()["id"]
+    # the target side of the same project, in another language, has its own stop list
+    ci = sides(client, a)[1]
     assert client.get(f"/api/corpora/{ci}/rejections").json() == []
     assert [r["term"] for r in client.get(f"/api/corpora/{ca}/rejections").json()] == ["plazo"]
 
@@ -137,7 +142,8 @@ def test_index_is_cached_per_termbase_version(client, monkeypatch):
 
 
 # --------------------------------------------------------------------------- migration
-def test_migration_adds_rejections_and_keeps_data(tmp_path):
+def test_migration_adds_rejections_and_keeps_data(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                    # v17 clears the termbase and refuses NULL projects
     path = tmp_path / "v6.db"
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row

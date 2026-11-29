@@ -8,8 +8,7 @@ import pytest
 from corpora import backupcrypt as bc
 from corpora import db
 
-from .test_api import ES_TEXT, add, make_corpus
-from .test_projects import project
+from .test_api import ES_TEXT, add, make_project
 
 PASS = "a long enough passphrase"
 
@@ -102,10 +101,10 @@ def test_limit_caps_the_decrypted_size(tmp_path):
 @pytest.fixture()
 def data(client):
     with db.session() as conn:
+        conn.execute("DELETE FROM corpora WHERE name LIKE 'Acme encriptado · %'")
         conn.execute("DELETE FROM projects WHERE name='Acme encriptado'")
-    pid = project(client, "Acme encriptado")
-    cid = make_corpus(client, "es", "secretos")
-    client.patch(f"/api/corpora/{cid}", json={"project_id": pid})
+    p = make_project(client, name="Acme encriptado")
+    pid, cid = p["id"], p["source_corpus_id"]
     add(client, cid, ES_TEXT, "informe confidencial")
     return pid, cid
 
@@ -126,7 +125,7 @@ def test_import_needs_the_passphrase_and_restores_the_content(client, data):
     pid, cid = data
     blob = export(client, project_id=pid).content
     with db.session() as conn:
-        conn.execute("DELETE FROM corpora WHERE id=?", (cid,))
+        conn.execute("DELETE FROM corpora WHERE project_id=?", (pid,))
         conn.execute("DELETE FROM projects WHERE id=?", (pid,))
     files = {"file": ("b.zip.enc", blob)}
     r = client.post("/api/import", data={"dry_run": "true"}, files=files)
@@ -137,7 +136,7 @@ def test_import_needs_the_passphrase_and_restores_the_content(client, data):
     assert dry["dry_run"] is True and dry["created"]["documents"] == 1
     done = client.post("/api/import", data={"dry_run": "false", "passphrase": PASS, "annotate": "false"},
                        files=files).json()
-    assert done["created"]["documents"] == 1 and done["created"]["corpora"] == 1
+    assert done["created"]["documents"] == 1 and done["created"]["corpora"] == 2
 
 
 def test_the_whole_database_round_trips_with_its_sqlite_copy(client, data):

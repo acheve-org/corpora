@@ -5,8 +5,8 @@ from docx import Document
 
 from corpora import db, importer
 
-from .test_api import default_project, make_corpus, wait_for_jobs
-from .test_projects import doc, project
+from .test_api import default_project, make_corpus, make_project, wait_for_jobs
+from .test_projects import doc
 from .test_reference import fill_reference, make_reference
 
 CLIENT = ("El contrato establece las obligaciones del arrendador. El arrendador debe respetar el plazo de entrega. "
@@ -38,7 +38,8 @@ def report(client, cid, text=JOB, **params):
 
 
 def term(client, **fields):
-    # terms default to the project of make_corpus(), as the report reads the termbase of the corpus's project
+    # terms default to the shared default project, whose source side is the `corpus` fixture: the report reads the
+    # termbase of the corpus's project
     body = {"src_lang": "es", "status": "approved", "project_id": default_project(client), **fields}
     assert client.post("/api/terms", json=body).status_code == 201, body
 
@@ -49,9 +50,18 @@ def _clean_terms(client):
         conn.execute("DELETE FROM terms")
 
 
+def default_source(client) -> int:
+    """The source corpus (Spanish) of the shared default project, emptied: it is reused by every test."""
+    pid = default_project(client)
+    cid = next(p for p in client.get("/api/projects").json() if p["id"] == pid)["source_corpus_id"]
+    with db.session() as conn:
+        conn.execute("DELETE FROM documents WHERE corpus_id=?", (cid,))
+    return cid
+
+
 @pytest.fixture()
 def corpus(client):
-    cid = make_corpus(client, "es", "client")
+    cid = default_source(client)
     doc(client, cid, CLIENT, title="informe")
     return cid
 
@@ -149,10 +159,10 @@ def test_termbase_terms_found_in_the_text(client, corpus):
 
 
 def test_termbase_is_scoped_to_the_corpus_project(client):
-    pid = project(client)
-    cid = client.post("/api/corpora", json={"name": "p", "lang": "es", "project_id": pid}).json()["id"]
+    p = make_project(client)
+    pid, cid = p["id"], p["source_corpus_id"]
     doc(client, cid, CLIENT, title="informe")
-    term(client, src_term="contrato", tgt_term="contratto")                           # general termbase
+    term(client, src_term="contrato", tgt_term="contratto")                           # another project's termbase
     term(client, src_term="hipoteca", tgt_term="ipoteca", project_id=pid)
     assert {k["item"] for k in report(client, cid)["known_terms"]} == {"hipoteca"}
 

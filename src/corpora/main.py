@@ -16,7 +16,7 @@ import spacy
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -245,9 +245,12 @@ def _run(fn, *args, **kwargs):
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     notes: str = Field(default="", max_length=5000)
+    src_lang: str
+    tgt_lang: str
 
 
 class ProjectPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")      # the language pair is fixed when the project is created
     name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=5000)
 
@@ -259,27 +262,53 @@ def _project(conn, project_id: int):
     return row
 
 
+def _project_sides(conn, project_id: int) -> tuple[int, int]:
+    """Ids of the project's source and target corpora."""
+    sides = dict(conn.execute("SELECT role, id FROM corpora WHERE project_id=? AND role IS NOT NULL",
+                              (project_id,)).fetchall())
+    return sides["source"], sides["target"]
+
+
 @app.get("/api/projects")
 def list_projects():
+    """Live projects with their pair and, per side, the corpus, its live documents and words; plus live terms."""
     with db.session() as conn:
         rows = conn.execute(
-            """SELECT p.*,
-                      COUNT(CASE WHEN c.is_reference=0 AND c.deleted_at IS NULL THEN c.id END) AS corpora,
-                      COUNT(CASE WHEN c.deleted_at IS NOT NULL THEN c.id END) AS trashed,
-                      (SELECT COUNT(*) FROM terms t WHERE t.project_id=p.id) AS terms
-               FROM projects p LEFT JOIN corpora c ON c.project_id=p.id
-               GROUP BY p.id ORDER BY p.name COLLATE NOCASE""").fetchall()
+            """SELECT p.id, p.name, p.notes, p.created, p.src_lang, p.tgt_lang,
+                      s.id AS source_corpus_id, t.id AS target_corpus_id,
+                      (SELECT COUNT(*) FROM documents d WHERE d.corpus_id=s.id AND d.deleted_at IS NULL) AS source_docs,
+                      (SELECT COALESCE(SUM(d.n_tokens),0) FROM documents d
+                       WHERE d.corpus_id=s.id AND d.deleted_at IS NULL) AS source_tokens,
+                      (SELECT COUNT(*) FROM documents d WHERE d.corpus_id=t.id AND d.deleted_at IS NULL) AS target_docs,
+                      (SELECT COALESCE(SUM(d.n_tokens),0) FROM documents d
+                       WHERE d.corpus_id=t.id AND d.deleted_at IS NULL) AS target_tokens,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL) AS terms,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL
+                       AND x.status='approved') AS terms_approved,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL
+                       AND x.status='candidate') AS terms_candidate
+               FROM projects p
+               LEFT JOIN corpora s ON s.project_id=p.id AND s.role='source'
+               LEFT JOIN corpora t ON t.project_id=p.id AND t.role='target'
+               WHERE p.deleted_at IS NULL ORDER BY p.name COLLATE NOCASE""").fetchall()
         return [dict(r) for r in rows]
 
 
 @app.post("/api/projects", status_code=201)
 def create_project(body: ProjectIn):
+    """A project and its two sides: a source corpus in `src_lang` and a target corpus in `tgt_lang`."""
+    if body.src_lang not in nlp.SUPPORTED or body.tgt_lang not in nlp.SUPPORTED or body.src_lang == body.tgt_lang:
+        raise HTTPException(400, "Choose two different installed languages")
     with db.session() as conn:
         name = body.name.strip()
         if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE", (name,)).fetchone():
             raise HTTPException(409, f"A project called '{name}' already exists")
-        return {"id": conn.execute("INSERT INTO projects (name, notes) VALUES (?, ?)",
-                                   (name, body.notes)).lastrowid}
+        pid = conn.execute("INSERT INTO projects (name, notes, src_lang, tgt_lang) VALUES (?, ?, ?, ?)",
+                           (name, body.notes, body.src_lang, body.tgt_lang)).lastrowid
+        sides = {role: conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES (?, ?, ?, ?)",
+                                    (f"{name} · {role}", lang, pid, role)).lastrowid
+                 for role, lang in (("source", body.src_lang), ("target", body.tgt_lang))}
+        return {"id": pid, "source_corpus_id": sides["source"], "target_corpus_id": sides["target"]}
 
 
 @app.patch("/api/projects/{project_id}")
@@ -310,17 +339,10 @@ def delete_project(project_id: int):
 
 
 # --------------------------------------------------------------------------- corpora
-class CorpusIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    lang: str
-    description: str = ""
-    project_id: int
-
-
 class CorpusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")      # a corpus never changes project (nor language)
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None
-    project_id: int | None = None      # a corpus can move to another project, never out of projects
 
 
 @app.get("/api/languages")
@@ -501,8 +523,10 @@ def status():
 
 
 _CORPUS_STATS = """SELECT c.*, COUNT(d.id) AS docs, COALESCE(SUM(d.n_tokens),0) AS tokens
-                   FROM corpora c LEFT JOIN documents d ON d.corpus_id=c.id AND d.deleted_at IS NULL
-                   WHERE c.is_reference=? AND c.deleted_at IS NULL GROUP BY c.id ORDER BY c.id"""
+                   FROM corpora c LEFT JOIN projects p ON p.id=c.project_id
+                   LEFT JOIN documents d ON d.corpus_id=c.id AND d.deleted_at IS NULL
+                   WHERE c.is_reference=? AND c.deleted_at IS NULL AND p.deleted_at IS NULL
+                   GROUP BY c.id ORDER BY c.id"""
 
 
 @app.get("/api/corpora")
@@ -540,29 +564,11 @@ def create_reference(body: ReferenceIn):
         return {"id": cur.lastrowid}
 
 
-@app.post("/api/corpora", status_code=201)
-def create_corpus(body: CorpusIn):
-    if body.lang not in nlp.SUPPORTED:
-        raise HTTPException(400, f"Language must be one of {list(nlp.SUPPORTED)}")
-    with db.session() as conn:
-        _project(conn, body.project_id)
-        cur = conn.execute("INSERT INTO corpora (name,lang,description,project_id) VALUES (?,?,?,?)",
-                           (body.name.strip(), body.lang, body.description, body.project_id))
-        return {"id": cur.lastrowid}
-
-
 @app.patch("/api/corpora/{corpus_id}")
 def update_corpus(corpus_id: int, body: CorpusPatch):
-    """Rename a corpus, change its description, or move it to another project."""
+    """Rename a corpus or change its description."""
     with db.session() as conn:
-        corpus = _corpus(conn, corpus_id)
-        if "project_id" in body.model_fields_set:
-            if corpus["is_reference"]:
-                raise HTTPException(400, "A base corpus belongs to no project")
-            if body.project_id is None:
-                raise HTTPException(400, "A corpus must belong to a project")
-            _project(conn, body.project_id)
-            conn.execute("UPDATE corpora SET project_id=? WHERE id=?", (body.project_id, corpus_id))
+        _corpus(conn, corpus_id)
         if body.name is not None:
             conn.execute("UPDATE corpora SET name=? WHERE id=?", (body.name.strip(), corpus_id))
         if body.description is not None:
@@ -1863,12 +1869,16 @@ _UI_MISSING = (
 
 
 class _StaticApp:
-    """Serves the built UI, or a 503 page when it is missing.
+    """Serves the built UI, or a 503 page when it is missing. Other methods than GET/HEAD get a 405 either way, so a
+    write to a removed API route (or the GET-only path of one) says so instead of reporting a missing UI.
 
     STATIC is looked up per request so the check follows the directory's current state.
     """
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD"):
+            await Response("Method Not Allowed", status_code=405, headers={"Allow": "GET, HEAD"})(scope, receive, send)
+            return
         if scope["type"] == "http" and not os.path.isfile(os.path.join(STATIC, "index.html")):
             await HTMLResponse(_UI_MISSING, status_code=503)(scope, receive, send)
             return

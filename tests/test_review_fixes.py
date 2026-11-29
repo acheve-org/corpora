@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from corpora import db, languages, main, nlp, ocrdata
 
-from .test_api import ES_TEXT, IT_TEXT, make_corpus
+from .test_api import ES_TEXT, IT_TEXT, default_project, make_corpus
 
 
 @pytest.fixture()
@@ -28,7 +28,8 @@ def test_term_with_one_language_is_a_clear_400_not_a_500(client, monkeypatch):
 
 
 def test_term_default_target_still_works_with_two_languages(client):
-    r = client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato-fix", "tgt_term": "contratto"})
+    r = client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato-fix", "tgt_term": "contratto",
+                                        "project_id": default_project(client)})
     assert r.status_code == 201
     assert client.get("/api/terms", params={"q": "contrato-fix"}).json()[0]["tgt_lang"] == "it"
     client.delete(f"/api/terms/{r.json()['id']}")

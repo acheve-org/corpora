@@ -7,7 +7,8 @@ import pytest
 
 from corpora import backup, db, trash
 
-from .test_api import ES_TEXT, add, make_corpus, wait_for_jobs
+from .test_api import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
+from .test_migrations import stop_at
 from .test_parallel import build_pairs, import_tmx, tmx
 from .test_projects import project
 
@@ -49,7 +50,7 @@ def test_deleted_document_leaves_every_query_and_comes_back_whole(client):
     assert client.get(f"/api/documents/{gone['id']}").status_code == 404
     assert client.get(f"/api/corpora/{cid}/scope").json()["total_docs"] == 1
     assert client.get(f"/api/corpora/{cid}/facets").json()["tags"] == []
-    assert client.get("/api/corpora").json()[-1]["docs"] == 1
+    assert next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["docs"] == 1
     assert ids(client, "documents") == {gone["id"]}
     assert client.get(f"/api/corpora/{cid}/frequency").json() != before
     assert client.post("/api/trash/restore", json={"kind": "document", "ids": [gone["id"]]}).json()["restored"] == 1
@@ -168,17 +169,14 @@ def test_retention_purges_old_items_only(client):
 
 # --------------------------------------------------------------------------- export and import
 def build_project(client, name):
-    pid = project(client, name)
-    es = client.post("/api/corpora", json={"name": f"{name} ES", "lang": "es", "project_id": pid}).json()["id"]
-    it = client.post("/api/corpora", json={"name": f"{name} IT", "lang": "it", "project_id": pid}).json()["id"]
+    p = make_project(client, name=name)
+    pid, es, it = p["id"], p["source_corpus_id"], p["target_corpus_id"]
     d1 = add(client, es, ES_TEXT, "contrato").json()
     add(client, it, IT_TEXT, "contratto")
     client.patch(f"/api/documents/{d1['id']}", json={"tags": ["alquiler"], "text_type": "contract",
                                                      "doc_date": "2024-01", "author": "Ana"})
-    mem_es = client.post("/api/corpora", json={"name": f"{name} mem ES", "lang": "es", "project_id": pid}).json()["id"]
-    mem_it = client.post("/api/corpora", json={"name": f"{name} mem IT", "lang": "it", "project_id": pid}).json()["id"]
-    import_tmx(client, mem_es, tmx(build_pairs()), partner_corpus_id=mem_it)
-    assert wait_for_jobs(client, mem_es)[0]["status"] == "done"
+    import_tmx(client, es, tmx(build_pairs()), partner_corpus_id=it)
+    assert wait_for_jobs(client, es)[-1]["status"] == "done"
     term(client, pid)
     term(client, pid, src_term="plazo", tgt_term="termine", status="forbidden", notes="n")
     return pid
@@ -226,7 +224,7 @@ def test_project_round_trip_restores_an_identical_project(client):
     assert client.get("/api/projects").json() == [p for p in client.get("/api/projects").json()
                                                   if p["name"] != "RoundTrip Cliente"]      # nothing written yet
     done = client.post("/api/import", data={"dry_run": "false"}, files={"file": ("p.zip", data)}).json()
-    assert done["created"]["projects"] == 1 and done["created"]["corpora"] == 4 and done["created"]["terms"] == 2
+    assert done["created"]["projects"] == 1 and done["created"]["corpora"] == 2 and done["created"]["terms"] == 2
     assert done["created"]["links"] == 1
     for j in done["jobs"]:
         wait_for_jobs(client, j["corpus_id"])
@@ -255,16 +253,16 @@ def test_import_reports_a_term_that_differs_and_keeps_the_existing_one(client):
 
 
 def test_import_into_a_chosen_project(client):
-    src = project(client, "Origen")
-    cid = client.post("/api/corpora", json={"name": "c-origen", "lang": "es", "project_id": src}).json()["id"]
+    p = make_project(client, name="Origen")
+    src, cid = p["id"], p["source_corpus_id"]
     add(client, cid, ES_TEXT)
     term(client, src)
     data = export_zip(client, src)
     dst = project(client, "Destino")
     rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false", "project_id": str(dst)},
                       files={"file": ("p.zip", data)}).json()
-    assert rep["created"]["projects"] == 0 and rep["created"]["corpora"] == 1
-    assert [c["project_id"] for c in client.get("/api/corpora").json() if c["name"] == "c-origen"
+    assert rep["created"]["projects"] == 0 and rep["created"]["corpora"] == 2
+    assert [c["project_id"] for c in client.get("/api/corpora").json() if c["name"] == "Origen · source"
             and c["project_id"] == dst]
     assert len(client.get("/api/terms", params={"project": dst}).json()) == 1
 
@@ -325,6 +323,7 @@ def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(cli
     add(client, cid, ES_TEXT)
     trashed = make_corpus(client, "es", "trashed-corpus")
     add(client, trashed, ES_TEXT)
+    name = {c["id"]: c["name"] for c in client.get("/api/corpora").json()}
     client.delete(f"/api/corpora/{trashed}")
     r = client.get("/api/backup")
     z = zipfile.ZipFile(io.BytesIO(r.content))
@@ -336,8 +335,8 @@ def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(cli
     assert copy.execute("SELECT COUNT(*) FROM tokens").fetchone()[0] > 0
     copy.close()
     payload = json.loads(z.read("data.json"))
-    assert "in-backup" in {c["name"] for c in payload["corpora"]}
-    assert "trashed-corpus" not in {c["name"] for c in payload["corpora"]}
+    assert name[cid] in {c["name"] for c in payload["corpora"]}
+    assert name[trashed] not in {c["name"] for c in payload["corpora"]}
     assert json.loads(z.read("manifest.json"))["counts"]["corpora"] == len(payload["corpora"])
     assert client.get("/api/backup", params={"include_sqlite": False}).content[:2] == b"PK"
 
@@ -381,8 +380,9 @@ def test_invalid_records_are_reported_not_stored(client):
                "documents": [{"ref": 1, "corpus_ref": 2, "title": "t", "text": ES_TEXT, "doc_date": "31/12/2024"},
                              {"ref": 2, "corpus_ref": 1, "title": "orphan", "text": ES_TEXT},
                              {"ref": 3, "corpus_ref": 2, "title": "fine", "text": ES_TEXT, "tags": ["a"]}],
-               "terms": [{"src_lang": "es", "tgt_lang": "es", "src_term": "a", "tgt_term": "b"},
-                         {"src_lang": "es", "src_term": "x" * 500}, {"src_lang": "es", "src_term": "ok"}]}
+               "terms": [{"src_lang": "es", "tgt_lang": "es", "src_term": "a", "tgt_term": "b", "project_ref": 2},
+                         {"src_lang": "es", "src_term": "x" * 500, "project_ref": 2},
+                         {"src_lang": "es", "src_term": "ok", "project_ref": 2}]}
     rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
                       files={"file": ("p.json", json.dumps(payload).encode())}).json()
     assert rep["created"]["documents"] == 1 and rep["created"]["corpora"] == 1
@@ -407,7 +407,8 @@ def test_a_restored_url_document_gets_its_host(client):
     assert rows == {"page": "news.example.com", "file": ""}
 
 
-def test_v9_database_upgrades_to_v10_keeping_everything_visible(tmp_path):
+def test_v9_database_upgrades_to_v10_keeping_everything_visible(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = db.connect(str(tmp_path / "v9.db"))
     conn.executescript("".join(sql for v, sql in db.MIGRATIONS if v <= 9) + "PRAGMA user_version = 9;")
     conn.execute("INSERT INTO corpora (name, lang) VALUES ('c', 'es')")

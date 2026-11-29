@@ -278,9 +278,49 @@ WHERE kind = 'url' AND instr(source, '://') > 0;
 CREATE INDEX idx_docs_host ON documents (corpus_id, host);
 """
 
+# --- v17: a project is one translation job from a source language to a target language, and owns exactly two
+# corpora: its source side (texts to translate, in src_lang) and its target side (translations, in tgt_lang). The pair
+# is fixed when the project is created, so projects made before it cannot be given one; there are no users yet, so
+# projects, their working corpora (documents, tokens, job reports; trashed ones too) and every term and stop-list row
+# go. Base corpora (live, or trashed: was_reference = 1), languages and settings stay; db.migrate saved a copy first.
+# Base corpora keep role NULL. The general termbase (terms and rejections with no project) goes away: triggers refuse
+# a row without a project. `deleted_at` is for the Trash, where a project goes as a unit.
+_V17 = """
+DELETE FROM tokens WHERE doc_id IN (SELECT d.id FROM documents d JOIN corpora c ON c.id = d.corpus_id
+                                    WHERE c.is_reference = 0 AND c.was_reference = 0);
+DELETE FROM doc_tags WHERE doc_id IN (SELECT d.id FROM documents d JOIN corpora c ON c.id = d.corpus_id
+                                      WHERE c.is_reference = 0 AND c.was_reference = 0);
+DELETE FROM segments WHERE doc_id IN (SELECT d.id FROM documents d JOIN corpora c ON c.id = d.corpus_id
+                                      WHERE c.is_reference = 0 AND c.was_reference = 0);
+DELETE FROM segment_markup WHERE doc_id IN (SELECT d.id FROM documents d JOIN corpora c ON c.id = d.corpus_id
+                                            WHERE c.is_reference = 0 AND c.was_reference = 0);
+UPDATE documents SET pair_doc_id = NULL WHERE pair_doc_id IN (
+    SELECT d.id FROM documents d JOIN corpora c ON c.id = d.corpus_id WHERE c.is_reference = 0 AND c.was_reference = 0);
+DELETE FROM documents WHERE corpus_id IN (SELECT id FROM corpora WHERE is_reference = 0 AND was_reference = 0);
+DELETE FROM job_reports WHERE corpus_id IN (SELECT id FROM corpora WHERE is_reference = 0 AND was_reference = 0);
+DELETE FROM corpora WHERE is_reference = 0 AND was_reference = 0;
+DELETE FROM terms;
+DELETE FROM term_rejections;
+UPDATE corpora SET project_id = NULL;
+DELETE FROM projects;
+ALTER TABLE projects ADD COLUMN src_lang TEXT NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN tgt_lang TEXT NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN deleted_at TEXT;
+ALTER TABLE corpora ADD COLUMN role TEXT;                   -- 'source' | 'target' for a project's sides, NULL for base
+CREATE UNIQUE INDEX idx_corpora_role ON corpora(project_id, role) WHERE role IS NOT NULL;
+CREATE TRIGGER terms_need_project BEFORE INSERT ON terms WHEN NEW.project_id IS NULL
+BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
+CREATE TRIGGER terms_keep_project BEFORE UPDATE OF project_id ON terms WHEN NEW.project_id IS NULL
+BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
+CREATE TRIGGER rejections_need_project BEFORE INSERT ON term_rejections WHEN NEW.project_id IS NULL
+BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
+CREATE TRIGGER rejections_keep_project BEFORE UPDATE OF project_id ON term_rejections WHEN NEW.project_id IS NULL
+BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [(1, _V1), (2, _V2), (3, _V3), (4, _V4), (5, _V5), (6, _V6), (7, _V7), (8, _V8),
                                      (9, _V9), (10, _V10), (11, _V11), (12, _V12), (13, _V13), (14, _V14), (15, _V15),
-                                     (16, _V16)]
+                                     (16, _V16), (17, _V17)]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

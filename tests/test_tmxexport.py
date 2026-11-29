@@ -155,9 +155,10 @@ def test_partner_choice_and_errors(client, pair):
     import_tmx(client, es, tmx([("Un texto distinto para otro socio.", "Un testo diverso per un altro socio.")]),
                "other.tmx", partner_corpus_id=other)
     wait_for_jobs(client, es)
+    name = {c["id"]: c["name"] for c in client.get("/api/corpora").json()}
     assert client.get(f"/api/corpora/{es}/aligned-partners").json() == [
-        {"id": it, "name": "IT side", "lang": "it", "docs": 1},
-        {"id": other, "name": "second partner", "lang": "it", "docs": 1}]
+        {"id": it, "name": name[it], "lang": "it", "docs": 1},
+        {"id": other, "name": name[other], "lang": "it", "docs": 1}]
     amb = export(client, es)
     assert amb.status_code == 400 and "partner_corpus_id" in amb.json()["detail"]
     only = ET.fromstring(export(client, es, partner_corpus_id=other).content)

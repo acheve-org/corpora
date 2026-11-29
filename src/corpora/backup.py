@@ -400,6 +400,10 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
             rep.conflict("term", f"Term “{str(t.get('src_term'))[:60]}”: {exc}")
             continue
         pid = pmap.get(_ref(t.get("project_ref")), project_id) if t.get("project_ref") is not None else project_id
+        if pid is None:                                     # the general termbase is gone (schema v17)
+            rep.rejected += 1
+            rep.conflict("term", f"Term “{entry['src_term'][:60]}”: it belongs to no project")
+            continue
         twin = conn.execute(
             """SELECT id, status, deleted_at FROM terms WHERE IFNULL(project_id,0)=? AND src_lang=? AND tgt_lang=?
                AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?)""",
@@ -443,6 +447,9 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
             rep.rejected += 1
             continue
         pid = pmap.get(_ref(r.get("project_ref")), project_id) if r.get("project_ref") is not None else project_id
+        if pid is None:
+            rep.rejected += 1
+            continue
         cur = conn.execute("INSERT OR IGNORE INTO term_rejections (project_id, lang, term) VALUES (?,?,?)",
                            (pid, lang, term))
         rep.created["rejections"] += cur.rowcount

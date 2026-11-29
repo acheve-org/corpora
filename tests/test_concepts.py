@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 
 from corpora import db, termbase, termexport
 
+from .test_migrations import stop_at
 from .test_projects import project
 from .test_termimport import do_import
 
@@ -34,7 +35,8 @@ def rows(client, pid):
 
 
 # --------------------------------------------------------------------------- the migration
-def test_existing_rows_become_one_concept_per_project_pair_and_lowercase_source_term(tmp_path):
+def test_existing_rows_become_one_concept_per_project_pair_and_lowercase_source_term(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = db.connect(str(tmp_path / "old.db"))                  # (registers the SQL functions the schema uses)
     conn.executescript("".join(sql for v, sql in db.MIGRATIONS if v <= 12) + "PRAGMA user_version = 12;")
     conn.execute("INSERT INTO projects (id, name) VALUES (1, 'A'), (2, 'B')")

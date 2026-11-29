@@ -7,7 +7,8 @@ from openpyxl import load_workbook
 
 from corpora import analysis, db, termbase, termexport
 
-from .test_api import ES_TEXT, make_corpus
+from .test_api import ES_TEXT, default_project, make_corpus
+from .test_migrations import stop_at
 from .test_projects import doc, project
 
 XML = "{http://www.w3.org/XML/1998/namespace}lang"
@@ -15,7 +16,8 @@ NS3 = "{urn:iso:std:iso:30042:ed-2}"
 
 
 def term(client, **fields):
-    body = {"src_lang": "es", "src_term": "contrato", "tgt_term": "contratto", "status": "approved", **fields}
+    body = {"src_lang": "es", "src_term": "contrato", "tgt_term": "contratto", "status": "approved",
+            "project_id": default_project(client), **fields}
     return client.post("/api/terms", json=body)
 
 
@@ -77,8 +79,10 @@ def test_deleting_a_project_deletes_its_terms(client):
     pid = project(client)
     term(client, project_id=pid)
     term(client)
-    client.delete(f"/api/projects/{pid}")
-    assert [t["project"] for t in client.get("/api/terms").json()] == [None]
+    with db.session() as conn:                               # (the API moves a project to the Trash: Task 4)
+        conn.execute("DELETE FROM corpora WHERE project_id=?", (pid,))
+        conn.execute("DELETE FROM projects WHERE id=?", (pid,))
+    assert [t["project"] for t in client.get("/api/terms").json()] == ["Test project"]
 
 
 def test_list_filters(client):
@@ -87,7 +91,8 @@ def test_list_filters(client):
     term(client, src_term="plazo", tgt_term="termine", status="candidate")
     term(client, src_term="Garantía", tgt_term="garanzia", status="forbidden")
     ids = lambda **p: [t["src_term"] for t in client.get("/api/terms", params=p).json()]  # noqa: E731
-    assert ids(project="none") == ["Garantía", "plazo"] and ids(project=str(pid)) == ["contrato"]
+    default = str(default_project(client))
+    assert ids(project=default) == ["Garantía", "plazo"] and ids(project=str(pid)) == ["contrato"]
     assert ids(status="approved,forbidden") == ["contrato", "Garantía"]
     assert ids(q="garan") == ["Garantía"] and ids(q="TERMINE") == ["plazo"] and ids(q="%") == []
     assert ids(src_lang="it") == [] and client.get("/api/terms", params={"project": "abc"}).status_code == 400
@@ -184,7 +189,7 @@ def test_export_endpoint(client):
     both = client.get("/api/terms/export",
                       params={"format": "tbx2", "project": str(pid), "status": "approved,candidate"})
     assert sorted(t.text for t in ET.fromstring(both.content).iter("term")) == ["contrato", "contratto", "plazo"]
-    csv_r = client.get("/api/terms/export", params={"format": "csv", "project": "none"})
+    csv_r = client.get("/api/terms/export", params={"format": "csv", "project": str(default_project(client))})
     assert csv_r.headers["content-type"].startswith("text/csv")
     assert "otro" in csv_r.text and "contrato" not in csv_r.text
     xl = client.get("/api/terms/export", params={"format": "xlsx"})
@@ -267,7 +272,8 @@ def test_bulk_update_and_delete(client):
 
 
 # --------------------------------------------------------------------------- migration
-def test_v4_database_upgrades_to_v5(tmp_path):
+def test_v4_database_upgrades_to_v5(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = sqlite3.connect(tmp_path / "v4.db")
     conn.row_factory = sqlite3.Row
     conn.executescript(db._V1 + db._V2 + db._V3 + db._V4 + "PRAGMA user_version = 4;")
