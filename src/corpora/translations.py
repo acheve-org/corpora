@@ -1,4 +1,5 @@
-"""The Translations bench: a project's termbase concepts as a worklist, most frequent in the Source corpus first.
+"""The Translations bench: a project's termbase concepts as a worklist, most frequent in the Source corpus first,
+and its candidate translations compared in the Target corpus.
 
 A concept is the rows of the project's termbase sharing `concept_id`; it is *settled* once one of its translations is
 `approved`. Its frequency is that of its first source term in the project's Source corpus (see `source_hits`).
@@ -7,29 +8,87 @@ import sqlite3
 from collections import defaultdict
 from typing import Literal
 
-from . import analysis, trash
+from . import analysis, nlp, trash
 
 
-def _source_corpus(conn: sqlite3.Connection, project: sqlite3.Row) -> int | None:
-    row = conn.execute(f"SELECT id FROM corpora c WHERE c.project_id=? AND c.role='source' AND {trash.live_corpus()}",
-                       (project["id"],)).fetchone()
+def _side(conn: sqlite3.Connection, project: sqlite3.Row, role: Literal["source", "target"]) -> int | None:
+    row = conn.execute(f"SELECT id FROM corpora c WHERE c.project_id=? AND c.role=? AND {trash.live_corpus()}",
+                       (project["id"], role)).fetchone()
     return row[0] if row else None
 
 
+def _words(text: str, lang: str) -> list[tuple]:
+    """The word tokens of `text` (`nlp.annotate` tuples), punctuation and symbols dropped. The text is lower-cased
+    first: a lemmatiser reads a capitalised word as a name and leaves it as it is."""
+    return [t for t in nlp.annotate(text.lower(), lang) if t[6]]
+
+
+def base_form(text: str, lang: str) -> str:
+    """The lemmas of the words of `text`, lower-case, space-joined: *Moschettoni* -> *moschettone*."""
+    return " ".join(t[4] for t in _words(text, lang))
+
+
+def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> list[dict]:
+    """Hits of `words` (see `_words`) in `corpus`, matched on lemmas, a multi-word term as a phrase whose words are
+    each compared with the lemmas of consecutive tokens (as `analysis.search` reads a query). It is searched both
+    as written and in its base form, and a token run found by both counts once: a word alone may lemmatise
+    differently than in a sentence (*hamaca* alone reads as the verb *hamacar*), so neither query is enough on
+    its own. Only words are searched, so a `*` is never a wildcard. A query `analysis.search` cannot read (more
+    than 6 words) finds nothing."""
+    found: dict[tuple[int, int], dict] = {}
+    for query in {" ".join(t[3] for t in words), " ".join(t[4] for t in words)} - {""}:
+        try:
+            hits, _, _ = analysis.search(conn, corpus, query, unit="lemma")
+        except ValueError:
+            continue
+        for h in hits:
+            found.setdefault((h["doc_id"], h["pos"]), h)
+    return list(found.values())
+
+
 def source_hits(conn: sqlite3.Connection, project: sqlite3.Row, term: str) -> tuple[int, int]:
-    """(hits, distinct documents) of `term` in the project's Source corpus, matched on lemmas: a single word by its
-    lemma, a multi-word term as a phrase whose words are each compared with the lemmas of consecutive tokens (as
-    `analysis.search` reads a query), so it is found when written in its dictionary form (*casa rural* finds
-    *casas rurales*). A term `analysis.search` cannot read as a plain query (more than 6 words, a misplaced `*`)
-    counts as not found."""
-    corpus = _source_corpus(conn, project)
-    if corpus is None or not term.strip():
+    """(hits, distinct documents) of `term` in the project's Source corpus, counting inflected forms (see `_hits`):
+    *casa rural* and *casas rurales* both find *casas rurales*."""
+    corpus = _side(conn, project, "source")
+    if corpus is None:
         return 0, 0
-    try:
-        hits, _, _ = analysis.search(conn, corpus, term, unit="lemma")
-    except ValueError:
-        return 0, 0
+    hits = _hits(conn, corpus, _words(term, project["src_lang"]))
     return len(hits), len({h["doc_id"] for h in hits})
+
+
+Domain = Literal["domain", "general", "not found", "no base corpus"]
+
+
+def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str]) -> list[dict]:
+    """One row per candidate translation, in order, measured in the project's whole Target corpus (counting
+    inflected forms, see `_hits`). `share` is its part of all the candidates' hits; `domain` says whether it is
+    significantly more frequent there than in the target language's base corpus (log-likelihood keyness)."""
+    lang = project["tgt_lang"]
+    corpus = _side(conn, project, "target")
+    size = analysis.corpus_size(conn, corpus) if corpus else 0
+    total_docs = analysis.n_docs(conn, corpus) if corpus else 0
+    ref = analysis.reference_corpus(conn, lang)
+    ref_size = analysis.corpus_size(conn, ref["id"]) if ref else 0
+    rows: list[dict] = []
+    for candidate in candidates:
+        words = _words(candidate, lang)
+        hits = _hits(conn, corpus, words) if corpus else []
+        domain: Domain
+        if not hits:
+            domain = "not found"
+        elif not ref_size:
+            domain = "no base corpus"
+        else:
+            ref_hits = len(_hits(conn, ref["id"], words))
+            ll = analysis.keyness_ll(len(hits), ref_hits, size, ref_size)
+            domain = "domain" if ll >= 3.84 and len(hits) / size > ref_hits / ref_size else "general"
+        rows.append({"candidate": candidate, "base_form": " ".join(t[4] for t in words), "hits": len(hits),
+                     "per_million": round(len(hits) * 1e6 / size, 1) if size else 0.0,
+                     "docs": len({h["doc_id"] for h in hits}), "total_docs": total_docs, "domain": domain})
+    total = sum(r["hits"] for r in rows)
+    for r in rows:
+        r["share"] = round(r["hits"] / total, 4) if total else 0.0
+    return rows
 
 
 def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:

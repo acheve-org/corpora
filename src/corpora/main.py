@@ -10,13 +10,13 @@ import tempfile
 import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from typing import Literal
+from typing import Annotated, Literal
 
 import spacy
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -345,6 +345,18 @@ def translations_worklist(project_id: int, filter: Literal["open", "all"] = "ope
     Source corpus first, with how many are settled."""
     with db.session() as conn:
         return translations.worklist(conn, _project(conn, project_id), filter)
+
+
+class CompareIn(BaseModel):
+    candidates: list[Annotated[str, StringConstraints(max_length=200, pattern=r"\S")]] = Field(min_length=1,
+                                                                                                max_length=10)
+
+
+@app.post("/api/projects/{project_id}/compare")
+def translations_compare(project_id: int, body: CompareIn):
+    """The candidate translations measured in the project's Target corpus: hits, documents, share and domain."""
+    with db.session() as conn:
+        return {"rows": translations.compare(conn, _project(conn, project_id), body.candidates)}
 
 
 # --------------------------------------------------------------------------- corpora

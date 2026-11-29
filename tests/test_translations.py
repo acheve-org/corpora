@@ -1,5 +1,5 @@
 """The Translations bench: the worklist of a project's concepts."""
-from tests.test_api import add, make_project
+from tests.test_api import add, make_project, wait_for_jobs
 
 SOURCE_TEXT = (
     "La hamaca cuelga del árbol. Compré una hamaca nueva para el jardín.\n"
@@ -98,3 +98,129 @@ def test_source_hits_of_a_multi_word_term_are_phrase_matches_on_lemmas(client):
     [item] = worklist(client, p["id"])["items"]
 
     assert item["source_hits"] == 2 and item["source_docs"] == 1
+
+
+def test_source_hits_count_a_term_saved_in_an_inflected_form(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    term(client, p["id"], "hamacas")
+
+    [item] = worklist(client, p["id"])["items"]
+
+    assert item["source_hits"] == 3
+
+
+def test_source_hits_read_a_star_as_a_letter_not_a_wildcard(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    term(client, p["id"], "hamac*")
+
+    [item] = worklist(client, p["id"])["items"]
+
+    assert item["source_hits"] == 0
+
+
+# --------------------------------------------------------------------------- comparing candidates
+# Test words lemmatise as expected with it_core_news_sm in context and alone (lower-cased): "moschettoni" ->
+# "moschettone". (The plan's "portaledges" stays "portaledges" and "amaca" alone becomes "amaco" with sm.)
+TARGET_DOCS = [
+    "Il moschettone è chiuso. Ho comprato un moschettone nuovo.\n"
+    "Il moschettone tiene la corda. Porto due moschettoni in montagna.",
+    "Porto una sedia al campo.",
+]
+IT_BASE_SENTENCES = [
+    "La sedia è comoda.",
+    "Una sedia in cucina e una sedia in giardino.",
+    "Il bambino cerca la sua sedia.",
+    "La riunione è finita tardi.",
+    "Abbiamo comprato una sedia nuova per lo studio.",
+    "Il treno parte domani mattina.",
+]
+
+
+def compare(client, project_id, candidates) -> list[dict]:
+    r = client.post(f"/api/projects/{project_id}/compare", json={"candidates": candidates})
+    assert r.status_code == 200, r.text
+    return r.json()["rows"]
+
+
+def target_project(client) -> dict:
+    p = make_project(client)
+    for i, text in enumerate(TARGET_DOCS):
+        assert add(client, p["target_corpus_id"], text, title=f"doc {i}").status_code == 201
+    return p
+
+
+def it_base_corpus(client, sentences=IT_BASE_SENTENCES) -> int:
+    ref = client.post("/api/references", json={"lang": "it"})
+    assert ref.status_code == 201, ref.text
+    text = "\n".join(f"{i}\t{s}" for i, s in enumerate(sentences, 1)).encode()
+    files = [("files", ("ita_news-sentences.txt", text, "text/plain"))]
+    res = client.post(f"/api/corpora/{ref.json()['id']}/upload", params={"sentences": True}, files=files)
+    assert res.status_code == 202 and res.json()[0]["ok"]
+    assert all(j["status"] == "done" for j in wait_for_jobs(client, ref.json()["id"]))
+    return ref.json()["id"]
+
+
+def test_compare_counts_inflected_forms_and_shares(client):
+    p = target_project(client)
+    size = next(c["tokens"] for c in client.get("/api/corpora").json() if c["id"] == p["target_corpus_id"])
+
+    rows = compare(client, p["id"], ["Moschettoni", "sedia", "tenda pensile"])
+
+    assert [r["candidate"] for r in rows] == ["Moschettoni", "sedia", "tenda pensile"]
+    assert rows[0]["base_form"] == "moschettone" and rows[0]["hits"] == 4 and rows[0]["docs"] == 1
+    assert rows[1]["hits"] == 1 and rows[2]["hits"] == 0 and rows[2]["domain"] == "not found"
+    assert rows[0]["share"] == 0.8 and rows[1]["share"] == 0.2 and rows[2]["share"] == 0
+    assert all(r["total_docs"] == 2 for r in rows)
+    assert rows[0]["per_million"] == round(4e6 / size, 1)
+
+
+def test_compare_without_base_corpus_says_so(client):
+    p = target_project(client)
+
+    rows = compare(client, p["id"], ["moschettone", "tenda"])
+
+    assert rows[0]["domain"] == "no base corpus" and rows[1]["domain"] == "not found"
+
+
+def test_compare_with_an_empty_base_corpus_says_there_is_none(client):
+    p = target_project(client)
+    assert client.post("/api/references", json={"lang": "it"}).status_code == 201
+
+    [row] = compare(client, p["id"], ["moschettone"])
+
+    assert row["domain"] == "no base corpus"
+
+
+def test_compare_domain_vs_general(client):
+    p = target_project(client)
+    it_base_corpus(client)
+
+    rows = compare(client, p["id"], ["moschettone", "sedia"])
+
+    assert [r["domain"] for r in rows] == ["domain", "general"]
+
+
+def test_compare_reads_a_star_as_a_letter_not_a_wildcard(client):
+    p = target_project(client)
+
+    [row] = compare(client, p["id"], ["moschett*"])
+
+    assert row["hits"] == 0 and row["domain"] == "not found"
+
+
+def test_compare_validates_input(client):
+    p = target_project(client)
+    post = lambda c: client.post(f"/api/projects/{p['id']}/compare", json={"candidates": c})  # noqa: E731
+    assert post([]).status_code == 422
+    assert post([f"w{i}" for i in range(11)]).status_code == 422
+    assert post(["  "]).status_code == 422
+    assert post(["x" * 201]).status_code == 422
+    assert post(["x" * 200]).status_code == 200
+
+
+def test_compare_of_a_trashed_project_is_404(client):
+    p = make_project(client)
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert client.post(f"/api/projects/{p['id']}/compare", json={"candidates": ["x"]}).status_code == 404
