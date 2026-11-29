@@ -242,16 +242,19 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
 
 
 def remove_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, term_id: int) -> None:
-    """Moves a candidate to the Trash; the concept's last one is emptied instead (its translation, status, evidence
-    and target example), so the entry stays on the worklist."""
+    """Moves a candidate to the Trash, unless its row is the concept's last row of that source term (any case): that
+    one is emptied instead (its translation, status, evidence and target example), so the source term stays in the
+    concept and the entry on the worklist. When an empty row of that term already exists elsewhere in the project
+    (the termbase holds each term and translation once), the row goes to the Trash after all."""
     members = _members(conn, project, concept_id)
     row = next((r for r in members if r["id"] == term_id and r["tgt_term"]), None)
     if row is None:
         raise TranslationError("Candidate not found", 404)
-    last = sum(1 for r in members if r["tgt_term"]) == 1
-    twin = any(r["id"] != term_id and not r["tgt_term"] and r["src_term"].lower() == row["src_term"].lower()
-               for r in members)                # emptying it would duplicate that row
-    if last and not twin:
+    last_of_term = not any(r["id"] != term_id and r["src_term"].lower() == row["src_term"].lower() for r in members)
+    taken = conn.execute("""SELECT 1 FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
+                            AND lower(src_term)=lower(?) AND tgt_term='' AND id<>? AND deleted_at IS NULL""",
+                         (project["id"], row["src_lang"], row["tgt_lang"], row["src_term"], term_id)).fetchone()
+    if last_of_term and not taken:
         termbase.drop_trashed_twin(conn, project["id"], row["src_lang"], row["tgt_lang"], row["src_term"], "",
                                    keep_id=term_id)
         conn.execute("""UPDATE terms SET tgt_term='', status='candidate', evidence='', tgt_context='',

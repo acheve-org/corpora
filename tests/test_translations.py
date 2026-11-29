@@ -442,3 +442,69 @@ def test_stored_evidence_that_cannot_be_read_is_none(client):
         with db.session() as conn:
             conn.execute("UPDATE terms SET evidence=? WHERE concept_id=?", (bad, concept))
         assert bench(client, p["id"], concept)["candidates"][0]["evidence"] is None
+
+
+def test_removing_the_only_row_of_a_source_term_keeps_that_term(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+    synonym = term(client, p["id"], "chinchorro", tgt_term="branda", concept_id=concept)
+    [amaca] = [r for r in rows_of(client, p["id"]) if r["tgt_term"] == "amaca"]
+    url = f"/api/projects/{p['id']}/translations/{concept}/candidates"
+
+    assert client.delete(f"{url}/{amaca['id']}").status_code == 204
+
+    rows = {r["id"]: r for r in rows_of(client, p["id"])}
+    assert rows[amaca["id"]]["src_term"] == "hamaca" and rows[amaca["id"]]["tgt_term"] == ""
+    assert rows[synonym["id"]]["tgt_term"] == "branda"
+    assert bench(client, p["id"], concept)["entry"]["src_term"] == "hamaca"
+    assert [c["id"] for c in bench(client, p["id"], concept)["candidates"]] == [synonym["id"]]
+
+
+def test_removing_a_candidate_whose_term_has_other_rows_trashes_it(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    empty = rows_of(client, p["id"])[0]["id"]
+    other = term(client, p["id"], "Hamaca", tgt_term="amaca", concept_id=concept)
+
+    r = client.delete(f"/api/projects/{p['id']}/translations/{concept}/candidates/{other['id']}")
+
+    assert r.status_code == 204
+    assert [(x["id"], x["tgt_term"]) for x in rows_of(client, p["id"])] == [(empty, "")]
+
+
+def test_removing_trashes_when_an_empty_row_of_that_term_is_in_another_concept(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "vela")["concept_id"]
+    elsewhere = term(client, p["id"], "ancla")["concept_id"]
+    term(client, p["id"], "hamaca", concept_id=elsewhere)                          # empty "hamaca", other concept
+    candidate = term(client, p["id"], "hamaca", tgt_term="amaca", concept_id=concept)
+
+    r = client.delete(f"/api/projects/{p['id']}/translations/{concept}/candidates/{candidate['id']}")
+
+    assert r.status_code == 204
+    assert all(x["id"] != candidate["id"] for x in rows_of(client, p["id"]))
+
+
+def test_adding_a_candidate_taken_in_another_concept_is_409(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    elsewhere = term(client, p["id"], "ancla")["concept_id"]
+    term(client, p["id"], "hamaca", tgt_term="amaca", concept_id=elsewhere)
+
+    r = add_candidate(client, p["id"], concept, "amaca")
+
+    assert r.status_code == 409 and r.json()["detail"] == "This term and translation are already in the termbase"
+    assert [x["tgt_term"] for x in rows_of(client, p["id"]) if x["concept_id"] == concept] == [""]
+
+
+def test_a_second_save_within_the_second_shows_in_the_target_termbase(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón")["concept_id"]
+    found = add_candidate(client, p["id"], concept, "moschettone").json()
+    status = lambda: client.post(f"/api/corpora/{p['target_corpus_id']}/term-status",  # noqa: E731
+                                 json={"terms": ["moschettone"]}).json()[0]["in_termbase"]
+
+    assert save(client, p["id"], concept, {str(found["id"]): "approved"}).status_code == 200
+    assert status() == "approved"
+    assert save(client, p["id"], concept, {str(found["id"]): "admitted"}).status_code == 200
+    assert status() == "admitted"
