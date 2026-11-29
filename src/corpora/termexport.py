@@ -21,7 +21,7 @@ COLUMNS = [
     ("src_term", "Source term"), ("tgt_term", "Translation"), ("src_lang", "Source language"),
     ("tgt_lang", "Target language"), ("pos", "Part of speech"), ("status", "Status"), ("domain", "Domain"),
     ("definition", "Definition"), ("notes", "Notes"), ("context", "Example"),
-    ("context_source", "Example source"), ("project", "Project"),
+    ("context_source", "Example source"), ("tgt_context", "Target context"), ("project", "Project"),
     ("src_gender", "Source gender"), ("src_number", "Source number"), ("src_note", "Source note"),
     ("tgt_gender", "Translation gender"), ("tgt_number", "Translation number"), ("tgt_note", "Translation note"),
     ("concept_id", "Concept"),
@@ -63,8 +63,8 @@ def to_xlsx(rows: list[dict]) -> bytes:
         for cell in ws[ws.max_row]:
             if isinstance(cell.value, str):
                 cell.data_type = "s"     # always text: a term like "=1+1" must never become a formula
-    widths = (28, 28, 9, 9, 13, 11, 18, 40, 40, 50, 24, 18, 12, 12, 30, 12, 12, 30, 9)
-    for column, width in zip("ABCDEFGHIJKLMNOPQRS", widths, strict=True):
+    widths = (28, 28, 9, 9, 13, 11, 18, 40, 40, 50, 24, 50, 18, 12, 12, 30, 12, 12, 30, 9)
+    for column, width in zip("ABCDEFGHIJKLMNOPQRST", widths, strict=True):
         ws.column_dimensions[column].width = width
     ws.freeze_panes = "A2"
     out = io.BytesIO()
@@ -166,6 +166,8 @@ def to_tbx(rows: list[dict], version: int = 3, title: str = "Corpora termbase") 
                     el(sec, "termNote", r["tgt_gender"], type="grammaticalGender")
                 if r["status"] in _ADMIN_STATUS:
                     el(sec, "termNote", _ADMIN_STATUS[r["status"]], type="administrativeStatus")
+                if r.get("tgt_context"):
+                    el(sec, "descrip", r["tgt_context"], type="context")
                 notes = [x for x in (r.get("notes"), r.get("tgt_note")) if x]
                 if notes:
                     el(sec, "note", "\n".join(notes))

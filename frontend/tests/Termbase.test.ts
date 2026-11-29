@@ -11,7 +11,7 @@ import type { Term } from '../src/lib/types';
 const term = (id: number, over: Partial<Term> = {}): Term => ({
   id, project_id: null, project: null, src_lang: 'es', tgt_lang: 'it', src_term: `term${id}`,
   tgt_term: `tr${id}`, pos: 'noun', status: 'candidate', domain: '', definition: '', notes: '',
-  context: '', context_source: '', origin: 'manual', ...over,
+  context: '', context_source: '', tgt_context: '', origin: 'manual', ...over,
 });
 
 interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
@@ -434,6 +434,17 @@ describe('Termbase concepts', () => {
     expect(same.textContent).toContain('vivienda → casa');
     expect(same.textContent).toContain('domicilio → abitazione');
     expect(same.textContent).not.toContain('contrato');
+  });
+
+  it('shows the target example when the entry has one', async () => {
+    const rows = concept();
+    rows[0] = { ...rows[0], tgt_context: 'L’abitazione è luminosa.' };
+    terms = { status: 200, body: rows };
+    await select(0);
+    const strip = screen.getByRole('region', { name: 'Entry' });
+    expect(within(strip).getByText('Target example').nextElementSibling!.textContent).toBe('L’abitazione è luminosa.');
+    await select(3);
+    expect(within(screen.getByRole('region', { name: 'Entry' })).queryByText('Target example')).toBeNull();
   });
 
   it('adds a translation to the concept: same source term, the concept id sent on save', async () => {

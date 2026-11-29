@@ -10,7 +10,7 @@ job report). Two facts are attached to it, per project and language:
 """
 import threading
 
-from . import nlp
+from . import nlp, termbase
 
 _lock = threading.Lock()
 _cache: dict[tuple, dict] = {}
@@ -38,10 +38,13 @@ def _column(conn, project_id, lang) -> str | None:
 
 def _version(conn, project_id, column) -> tuple:
     """Changes whenever an entry of the project is added, removed or edited, so the lemmatised index is rebuilt only
-    then (`updated` has second resolution, so the text lengths are added)."""
+    then. `updated` has second resolution, so each row's status (as its place in `STATUSES`) and text length are
+    added in, weighted by the row's id: a status changed twice within a second, or two rows swapping statuses, still
+    give another version."""
+    rank = "CASE status " + " ".join(f"WHEN '{s}' THEN {i}" for i, s in enumerate(termbase.STATUSES, 1)) + " ELSE 0 END"
     return tuple(conn.execute(
         f"""SELECT COUNT(*), IFNULL(MAX(id), 0), IFNULL(MAX(updated), ''),
-                   IFNULL(SUM(length({column}) + length(status)), 0)
+                   IFNULL(SUM(id * (1 + length({column}) * 8 + {rank})), 0)
             FROM terms WHERE project_id=? AND deleted_at IS NULL""", (project_id,)).fetchone())
 
 

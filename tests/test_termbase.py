@@ -37,6 +37,19 @@ def test_term_languages_come_from_the_project(client):
     assert (row["src_lang"], row["tgt_lang"]) == ("it", "es")
 
 
+def test_term_target_context_roundtrip(client):
+    r = term(client, tgt_context="Il contratto è firmato.", evidence='{"hits": 9}')
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+    [row] = [x for x in client.get("/api/terms").json() if x["id"] == tid]
+    assert (row["tgt_context"], row["evidence"]) == ("Il contratto è firmato.", "")
+    r = client.patch(f"/api/terms/{tid}", json={"tgt_context": "  Un altro contratto.  ", "evidence": "{}"})
+    assert r.status_code == 200, r.text
+    [row] = [x for x in client.get("/api/terms").json() if x["id"] == tid]
+    assert (row["tgt_context"], row["evidence"]) == ("Un altro contratto.", "")
+    assert term(client, src_term="plazo", tgt_context="x" * 2001).status_code in (400, 422)
+
+
 def test_term_without_project_is_refused(client):
     assert client.post("/api/terms", json={"src_term": "x"}).status_code == 422
     assert client.get("/api/terms", params={"project": "none"}).status_code == 400

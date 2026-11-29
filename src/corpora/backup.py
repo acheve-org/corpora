@@ -109,7 +109,7 @@ def build_payload(conn: sqlite3.Connection, project_id: int | None = None) -> di
 
 _TERM_FIELDS = ("src_lang", "tgt_lang", "src_term", "tgt_term", "pos", "status", "domain", "definition", "notes",
                 "context", "context_source", "origin", "src_gender", "src_number", "src_note", "tgt_gender",
-                "tgt_number", "tgt_note")
+                "tgt_number", "tgt_note", "tgt_context", "evidence")
 
 
 def _manifest(payload: dict, with_db: bool) -> dict:
@@ -432,6 +432,7 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
                                  f"({proj['src_lang']} → {proj['tgt_lang']})")
             fields["src_lang"], fields["tgt_lang"] = pair
             entry = termbase.clean({k: v for k, v in fields.items() if v})
+            entry["evidence"] = fields["evidence"] or ""      # measured by the bench; not a field clean() knows
             entry.setdefault("status", "candidate")
             entry.setdefault("tgt_term", "")
             termbase.check_consistency(entry)
@@ -464,14 +465,14 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
         conn.execute(
             """INSERT INTO terms (project_id,src_lang,tgt_lang,src_term,tgt_term,pos,status,domain,definition,notes,
                                   context,context_source,origin,concept_id,src_gender,src_number,tgt_gender,
-                                  tgt_number,src_note,tgt_note)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                  tgt_number,src_note,tgt_note,tgt_context,evidence)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (pid, entry["src_lang"], entry["tgt_lang"], entry["src_term"], entry["tgt_term"], entry.get("pos", ""),
              entry.get("status", "candidate"), entry.get("domain", ""), entry.get("definition", ""),
              entry.get("notes", ""), entry.get("context", ""), entry.get("context_source", ""),
              entry.get("origin", "manual"), concept, entry.get("src_gender", ""), entry.get("src_number", ""),
              entry.get("tgt_gender", ""), entry.get("tgt_number", ""), entry.get("src_note", ""),
-             entry.get("tgt_note", "")))
+             entry.get("tgt_note", ""), entry.get("tgt_context", ""), entry["evidence"]))
         rep.created["terms"] += 1
 
     for r in rejections:

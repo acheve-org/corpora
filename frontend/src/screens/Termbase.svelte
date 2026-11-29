@@ -569,6 +569,7 @@
                 {#if r.context_source}<span class="muted">{t('tb.exampleFrom', { doc: r.context_source })}</span>{/if}
               </dd>
             {/if}
+            {#if r.tgt_context}<dt>{t('tb.tgtExample')}</dt><dd>{r.tgt_context}</dd>{/if}
             <dt>{t('tb.origin')}</dt>
             <dd>{r.origin}</dd>
             {#if r.updated}<dt>{t('tb.col.updated')}</dt><dd>{r.updated}</dd>{/if}

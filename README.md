@@ -16,7 +16,7 @@ Self-hosted tool for translators. A **project** is one translation job, from one
 - **Documents** from URLs (single, lists, or an index page), uploads (DOCX, PDF with OCR, XLSX/CSV, XLIFF, SRT…) and pasted text; tags, text types and dates to filter.
 - **Analyses**: frequency, concordance (KWIC, wildcards, an advanced token query language), collocations, n-grams, keyness, dispersion plot, word cloud, related terms.
 - **Aligned texts** (TMX/XLIFF import, aligning two documents, equivalents, segment lookup) are not available in this version: see [docs/aligned-texts.md](docs/aligned-texts.md).
-- **Termbase** per project, in the project's direction: build terminology from any result, concepts with synonyms, TBX/Excel/CSV import and export, term checks in concordances.
+- **Termbase** per project, in the project's direction: build terminology from any result, concepts with synonyms, a Translations bench that weighs your candidate translations against the target documents, TBX/Excel/CSV import and export, term checks in concordances.
 - **Job analysis**: coverage, gaps, key terms and known terms of a text you are about to translate, with a leverage estimate.
 - **Languages** you choose: add, edit or remove them, with a spaCy model, OCR data and a base corpus for each.
 - Interface in English, Spanish and Italian; optional password and encrypted backups.

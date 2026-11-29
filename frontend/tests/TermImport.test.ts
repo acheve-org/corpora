@@ -6,6 +6,8 @@ import { project } from './fixtures';
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
 let sent: { path: string; form: FormData }[];
 let swapped: boolean;
+let mapping: Record<string, number>;
+let rows: string[][];
 const report = (applied: boolean) => ({
   format: 'sheet', src_lang: 'es', tgt_lang: 'it', swapped, applied, to_add: 2, duplicates: 1, rejected: 1, total: 4,
   sample: [], duplicate_rows: [{ row: 3, src_term: 'a', tgt_term: 'b' }],
@@ -15,12 +17,13 @@ const report = (applied: boolean) => ({
 beforeEach(() => {
   sent = [];
   swapped = false;
+  mapping = { src_term: 0, tgt_term: 1 };
+  rows = [['Source', 'Translation'], ['a', 'b']];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url, 'http://x').pathname;
     sent.push({ path, form: init?.body as FormData });
     if (path.endsWith('/preview')) {
-      return res(200, { kind: 'sheet', rows: [['Source', 'Translation'], ['a', 'b']], columns: 2, total_rows: 1,
-        header: true, mapping: { src_term: 0, tgt_term: 1 } });
+      return res(200, { kind: 'sheet', rows, columns: rows[0].length, total_rows: 1, header: true, mapping });
     }
     return res(200, report((init?.body as FormData).get('dry_run') === 'false'));
   }));
@@ -67,5 +70,19 @@ describe('TermImport', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Check file' }));
     await waitFor(() =>
       expect(screen.getByText('The file was written the other way round: its entries were swapped to es → it.')).toBeInTheDocument());
+  });
+
+  it('shows a guessed target example column and lets it be picked', async () => {
+    rows = [['Source', 'Translation', 'Target context'], ['a', 'b', 'una b']];
+    mapping = { src_term: 0, tgt_term: 1, tgt_context: 2 };
+    render(TermImport, { open: true, project: project(), onimported: vi.fn() });
+    const input = screen.getByLabelText(/File \(/) as HTMLInputElement;
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'g.csv')] } });
+    await waitFor(() => expect(screen.getByLabelText('Meaning of column 3')).toBeTruthy());
+    const third = screen.getByLabelText('Meaning of column 3') as HTMLSelectElement;
+    expect(third.value).toBe('tgt_context');
+    expect(third.selectedOptions[0].textContent).toBe('Target example');
+    const second = screen.getByLabelText('Meaning of column 2') as HTMLSelectElement;
+    expect([...second.options].map((o) => o.value)).toContain('tgt_context');
   });
 });

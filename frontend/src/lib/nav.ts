@@ -23,7 +23,7 @@ export const AREAS: readonly Area[] = [
       'equivalents', 'lookup',
     ],
   },
-  { id: 'terms', label: 'nav.group.terms', tabs: ['termbase', 'candidates', 'check'] },
+  { id: 'terms', label: 'nav.group.terms', tabs: ['termbase', 'translations', 'candidates', 'check'] },
   { id: 'job', label: 'nav.group.job', tabs: ['job'] },
   { id: 'settings', label: 'nav.group.settings', tabs: ['languages', 'projects', 'trash'], bottom: true },
 ];

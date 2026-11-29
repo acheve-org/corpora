@@ -8,15 +8,16 @@ import os
 import sqlite3
 import tempfile
 import time
-from contextlib import asynccontextmanager
+from collections.abc import Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
-from typing import Literal
+from typing import Annotated, Literal
 
 import spacy
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -50,6 +51,7 @@ from . import (
     termhits,
     termimport,
     tmxexport,
+    translations,
     trash,
 )
 
@@ -336,6 +338,76 @@ def delete_project(project_id: int):
     with db.session() as conn:
         _project(conn, project_id)
         trash.trash_project(conn, project_id)
+
+
+@app.get("/api/projects/{project_id}/translations")
+def translations_worklist(project_id: int, filter: Literal["open", "all"] = "open"):
+    """The Translations bench worklist: the project's concepts ("open": the unsettled ones), most frequent in the
+    Source corpus first, with how many are settled."""
+    with db.session() as conn:
+        return translations.worklist(conn, _project(conn, project_id), filter)
+
+
+class CompareIn(BaseModel):
+    candidates: list[Annotated[str, StringConstraints(max_length=200, pattern=r"\S")]] = Field(min_length=1,
+                                                                                                max_length=10)
+
+
+@app.post("/api/projects/{project_id}/compare")
+def translations_compare(project_id: int, body: CompareIn):
+    """The candidate translations measured in the project's Target corpus: hits, documents, share and domain."""
+    with db.session() as conn:
+        return {"rows": translations.compare(conn, _project(conn, project_id), body.candidates)}
+
+
+@contextmanager
+def _bench() -> Iterator[sqlite3.Connection]:
+    """A session for the Translations bench, its refusals answered with their status."""
+    try:
+        with db.session() as conn:
+            yield conn
+    except translations.TranslationError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/projects/{project_id}/translations/{concept_id}")
+def translations_entry(project_id: int, concept_id: int):
+    """One entry of the bench: its header (source terms, source frequency, an example) and its candidates."""
+    with _bench() as conn:
+        project = _project(conn, project_id)
+        return {"entry": translations.entry(conn, project, concept_id),
+                "candidates": translations.candidates(conn, project, concept_id)}
+
+
+class CandidateIn(BaseModel):
+    candidate: str = Field(max_length=1000)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/candidates", status_code=201)
+def translations_add_candidate(project_id: int, concept_id: int, body: CandidateIn):
+    """Adds a candidate translation to the entry (saved at once); see `translations.add_candidate`."""
+    with _bench() as conn:
+        return translations.add_candidate(conn, _project(conn, project_id), concept_id, body.candidate)
+
+
+@app.delete("/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}", status_code=204)
+def translations_remove_candidate(project_id: int, concept_id: int, term_id: int):
+    """Removes a candidate (to the Trash; the entry's last one is emptied instead)."""
+    with _bench() as conn:
+        translations.remove_candidate(conn, _project(conn, project_id), concept_id, term_id)
+
+
+class SaveIn(BaseModel):
+    statuses: dict[int, str] = Field(default_factory=dict, max_length=1000)
+    filter: Literal["open", "all"] = "open"
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/save")
+def translations_save(project_id: int, concept_id: int, body: SaveIn):
+    """Measures the entry's candidates again and stores their statuses, evidence and target examples in one
+    transaction; returns the next entry of the worklist under `filter`."""
+    with _bench() as conn:
+        return translations.save(conn, _project(conn, project_id), concept_id, body.statuses, body.filter)
 
 
 # --------------------------------------------------------------------------- corpora
@@ -1626,6 +1698,7 @@ class TermIn(BaseModel):
     notes: str = ""
     context: str = ""
     context_source: str = ""
+    tgt_context: str = ""              # an example sentence in the target language
     origin: str = "manual"
     concept_id: int | None = None      # join this concept as a synonym (same project and language pair)
     src_gender: str = ""
@@ -1646,6 +1719,7 @@ class TermPatch(BaseModel):
     notes: str | None = None
     context: str | None = None
     context_source: str | None = None
+    tgt_context: str | None = None
     src_gender: str | None = None
     src_number: str | None = None
     tgt_gender: str | None = None
@@ -1696,14 +1770,15 @@ def create_term(body: TermIn):
             cur = conn.execute(
                 """INSERT INTO terms (project_id,src_lang,tgt_lang,src_term,tgt_term,pos,status,domain,definition,
                                       notes,context,context_source,origin,concept_id,src_gender,src_number,
-                                      tgt_gender,tgt_number,src_note,tgt_note)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                      tgt_gender,tgt_number,src_note,tgt_note,tgt_context)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (body.project_id, entry["src_lang"], entry["tgt_lang"], entry["src_term"], entry["tgt_term"],
                  entry.get("pos", ""), entry.get("status", "candidate"), entry.get("domain", ""),
                  entry.get("definition", ""), entry.get("notes", ""), entry.get("context", ""),
                  entry.get("context_source", ""), entry.get("origin", "manual"), concept,
                  entry.get("src_gender", ""), entry.get("src_number", ""), entry.get("tgt_gender", ""),
-                 entry.get("tgt_number", ""), entry.get("src_note", ""), entry.get("tgt_note", "")))
+                 entry.get("tgt_number", ""), entry.get("src_note", ""), entry.get("tgt_note", ""),
+                 entry.get("tgt_context", "")))
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409, _TERM_CONFLICT) from exc
         return {"id": cur.lastrowid, "concept_id": concept}
@@ -1752,6 +1827,10 @@ def update_term(term_id: int, body: TermPatch):
                 raise termbase.TermError("The source term is required")
         except termbase.TermError as exc:
             raise _term_error(exc) from exc
+        if "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower():
+            # another word: the bench's measure and the target example were of the old one
+            changes["evidence"] = ""
+            changes.setdefault("tgt_context", "")
         if changes:
             cols = ", ".join(f"{k}=?" for k in changes)
             merged = {**dict(row), **changes}

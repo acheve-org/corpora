@@ -16,8 +16,8 @@ from .test_projects import project
 SAMPLES = Path(__file__).parent.parent / "docs" / "samples"
 FIELDS = ("src_lang", "tgt_lang", "src_term", "tgt_term", "pos", "status", "domain", "definition", "notes", "context")
 MAPPING = {"src_term": 0, "tgt_term": 1, "src_lang": 2, "tgt_lang": 3, "pos": 4, "status": 5, "domain": 6,
-           "definition": 7, "notes": 8, "context": 9, "src_gender": 12, "src_number": 13, "src_note": 14,
-           "tgt_gender": 15, "tgt_number": 16, "tgt_note": 17, "concept": 18}
+           "definition": 7, "notes": 8, "context": 9, "tgt_context": 11, "src_gender": 13, "src_number": 14,
+           "src_note": 15, "tgt_gender": 16, "tgt_number": 17, "tgt_note": 18, "concept": 19}
 
 ENTRIES = [
     dict(src_term="contrato", tgt_term="contratto", pos="noun", status="approved", domain="legal",
@@ -80,6 +80,47 @@ def test_spreadsheet_round_trip(client, fmt):
     assert r.status_code == 200, r.text
     assert r.json()["to_add"] == len(ENTRIES)
     assert entries_of(client, b) == entries_of(client, a)
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx", "tbx", "tbx2"])
+def test_export_and_import_keep_target_context(client, fmt):
+    a, b = project(client), project(client)
+    seed(client, a, [dict(src_term="contrato", tgt_term="contratto", status="approved",
+                          context="El contrato establece las reglas.", tgt_context="Il contratto è firmato.")])
+    data = client.get("/api/terms/export", params={"format": fmt, "project": str(a)}).content
+    name = f"termbase.{'tbx' if fmt.startswith('tbx') else fmt}"
+    form: dict = {"project_id": str(b)}
+    if not fmt.startswith("tbx"):
+        form["mapping"] = client.post("/api/terms/import/preview", files={"file": (name, data)},
+                                      data={"project_id": str(b)}).json()["mapping"]
+    r = do_import(client, name, data, **form)
+    assert r.status_code == 200, r.text
+    [row] = client.get("/api/terms", params={"project": str(b)}).json()
+    assert (row["context"], row["tgt_context"]) == ("El contrato establece las reglas.", "Il contratto è firmato.")
+
+
+@pytest.mark.parametrize("header", ["Target context", "contexto meta", "Contesto destinazione"])
+def test_target_context_header_aliases(client, header):
+    pid = project(client)
+    data = csv_bytes(f"Source term,Translation,{header}", "plazo,termine,Il termine scade domani.")
+    pre = client.post("/api/terms/import/preview", files={"file": ("t.csv", data)},
+                      data={"project_id": str(pid)}).json()
+    assert pre["mapping"]["tgt_context"] == 2
+    assert do_import(client, "t.csv", data, project_id=str(pid), mapping=pre["mapping"]).status_code == 200
+    [row] = client.get("/api/terms", params={"project": str(pid)}).json()
+    assert row["tgt_context"] == "Il termine scade domani."
+
+
+def test_reversed_sheet_row_swaps_the_examples(client):
+    pid = project(client)
+    data = csv_bytes("Source term,Translation,Source language,Target language,Example,Target context",
+                     "contratto,contrato,it,es,Il contratto è firmato.,El contrato establece las reglas.")
+    pre = client.post("/api/terms/import/preview", files={"file": ("t.csv", data)},
+                      data={"project_id": str(pid)}).json()
+    assert do_import(client, "t.csv", data, project_id=str(pid), mapping=pre["mapping"]).status_code == 200
+    [row] = client.get("/api/terms", params={"project": str(pid)}).json()
+    assert (row["src_term"], row["context"], row["tgt_context"]) == (
+        "contrato", "El contrato establece las reglas.", "Il contratto è firmato.")
 
 
 def test_sample_files_import(client):
