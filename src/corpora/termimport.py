@@ -24,7 +24,7 @@ MAX_ROWS = 100_000
 REPORT_ROWS = 200          # rejected / duplicate rows listed in a report (the counts are always complete)
 PREVIEW_ROWS = 10
 
-FIELDS = ("src_term", "tgt_term", "pos", "status", "domain", "definition", "notes", "context",
+FIELDS = ("src_term", "tgt_term", "pos", "status", "domain", "definition", "notes", "context", "tgt_context",
           "src_lang", "tgt_lang", "src_gender", "src_number", "src_note", "tgt_gender", "tgt_number", "tgt_note",
           "concept")
 # Header words (lower-case) recognised when guessing the mapping: the labels `termexport` writes, plus common ones.
@@ -37,6 +37,7 @@ _HEADERS = {
     "definition": ("definition", "definición", "definizione"),
     "notes": ("notes", "note", "notas", "comment", "comments"),
     "context": ("example", "context", "ejemplo", "esempio"),
+    "tgt_context": ("target context", "contexto meta", "contesto destinazione"),
     "src_lang": ("source language", "src lang", "source lang"),
     "tgt_lang": ("target language", "tgt lang", "target lang"),
     "src_gender": ("source gender",), "src_number": ("source number",), "src_note": ("source note",),
@@ -287,6 +288,7 @@ def tbx_records(data: bytes, src_lang: str, tgt_lang: str) -> tuple[list[dict], 
                     "pos": pos if pos in termbase.POS_VALUES else ("other" if pos else ""),
                     "status": status if tgt else "candidate", "definition": definition,
                     "notes": (tgt or src)["notes"], "context": src["context"],
+                    "tgt_context": (tgt or {}).get("context", ""),
                     "src_gender": src["gender"], "tgt_gender": (tgt or {}).get("gender", ""),
                     "src_note": src["notes"] if tgt else ""})
     return records, swapped
@@ -303,7 +305,7 @@ def _key(project_id, src_lang, tgt_lang, src_term, tgt_term) -> tuple:
 
 
 _SIDES = (("src_term", "tgt_term"), ("src_gender", "tgt_gender"), ("src_number", "tgt_number"),
-          ("src_note", "tgt_note"), ("src_lang", "tgt_lang"))
+          ("src_note", "tgt_note"), ("context", "tgt_context"), ("src_lang", "tgt_lang"))
 
 
 def _row_pair(rec: dict, src_lang: str, tgt_lang: str) -> tuple[str, str]:
@@ -394,12 +396,14 @@ def apply(conn: sqlite3.Connection, result: dict, project_id: int) -> int:
         conn.execute(
             """INSERT OR IGNORE INTO terms (project_id, src_lang, tgt_lang, src_term, tgt_term, pos, status, domain,
                                             definition, notes, context, context_source, origin, concept_id,
-                                            src_gender, src_number, tgt_gender, tgt_number, src_note, tgt_note)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'manual',?,?,?,?,?,?,?)""",
+                                            src_gender, src_number, tgt_gender, tgt_number, src_note, tgt_note,
+                                            tgt_context)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'manual',?,?,?,?,?,?,?,?)""",
             (project_id, e["src_lang"], e["tgt_lang"], e["src_term"], e["tgt_term"], e.get("pos", ""), e["status"],
              e.get("domain", ""), e.get("definition", ""), e.get("notes", ""), e.get("context", ""),
              e.get("context_source", ""), concept, e.get("src_gender", ""), e.get("src_number", ""),
-             e.get("tgt_gender", ""), e.get("tgt_number", ""), e.get("src_note", ""), e.get("tgt_note", "")))
+             e.get("tgt_gender", ""), e.get("tgt_number", ""), e.get("src_note", ""), e.get("tgt_note", ""),
+             e.get("tgt_context", "")))
     return conn.total_changes - before
 
 

@@ -318,9 +318,17 @@ CREATE TRIGGER rejections_keep_project BEFORE UPDATE OF project_id ON term_rejec
 BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
 """
 
+# --- v18: the Translations bench. `tgt_context` is an example sentence in the target language (the counterpart of
+# `context`). `evidence` is what the bench measured when the translation was decided: JSON {hits, docs, total_docs,
+# per_million, domain, measured}, '' when never measured. Only the bench writes it; /api/terms never accepts it.
+_V18 = """
+ALTER TABLE terms ADD COLUMN tgt_context TEXT NOT NULL DEFAULT '';
+ALTER TABLE terms ADD COLUMN evidence TEXT NOT NULL DEFAULT '';
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [(1, _V1), (2, _V2), (3, _V3), (4, _V4), (5, _V5), (6, _V6), (7, _V7), (8, _V8),
                                      (9, _V9), (10, _V10), (11, _V11), (12, _V12), (13, _V13), (14, _V14), (15, _V15),
-                                     (16, _V16), (17, _V17)]
+                                     (16, _V16), (17, _V17), (18, _V18)]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

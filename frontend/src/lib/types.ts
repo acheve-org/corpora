@@ -333,6 +333,8 @@ export interface Term {
   notes: string;
   context: string;
   context_source: string;
+  /** An example sentence in the target language. */
+  tgt_context: string;
   origin: string;
   /** Rows with the same concept id are synonyms of one concept. */
   concept_id?: number | null;

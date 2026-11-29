@@ -188,7 +188,8 @@ def test_v16_adds_line_hashes_and_backfills_host_for_url_documents(tmp_path, mon
     assert conn.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_docs_host'").fetchone()
 
 
-def test_v17_clears_working_data_and_keeps_base_corpora(tmp_path):
+def test_v17_clears_working_data_and_keeps_base_corpora(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 17)
     conn = at_version(tmp_path / "i.db", 16)
     conn.execute("INSERT INTO languages (code, name) VALUES ('es', 'Spanish'), ('it', 'Italian')")
     conn.execute("INSERT INTO projects (id, name) VALUES (1, 'Acme')")
@@ -227,3 +228,13 @@ def test_v17_allows_one_source_and_one_target_per_project(tmp_path):
     conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (1, 'es', 'it', 'casa')")
     with pytest.raises(sqlite3.IntegrityError, match="a term needs a project"):
         conn.execute("UPDATE terms SET project_id = NULL")
+
+
+def test_v18_adds_target_context_and_evidence(tmp_path):
+    conn = at_version(tmp_path / "k.db", 17)
+    conn.execute("INSERT INTO projects (id, name, src_lang, tgt_lang) VALUES (1, 'Acme', 'es', 'it')")
+    conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (1, 'es', 'it', 'casa')")
+    conn.commit()
+    assert db.migrate(conn) == db.SCHEMA_VERSION == 18
+    assert {"tgt_context", "evidence"} <= columns(conn, "terms")
+    assert tuple(conn.execute("SELECT tgt_context, evidence FROM terms").fetchone()) == ("", "")

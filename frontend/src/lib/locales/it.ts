@@ -516,6 +516,7 @@ export const it: Messages = {
   'tb.definition': 'Definizione',
   'tb.notes': 'Note',
   'tb.exampleFrom': 'da «{doc}»',
+  'tb.tgtExample': 'Esempio (arrivo)',
   'tb.origin': 'Origine',
   'tb.languages': 'Lingue',
   'tb.project': 'Progetto',

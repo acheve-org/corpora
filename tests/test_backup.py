@@ -331,6 +331,22 @@ def test_project_round_trip_restores_an_identical_project(client):
     assert snapshot(client, new) == before
 
 
+def test_round_trip_keeps_target_context_and_evidence(client):
+    pid = project(client, "Evidencia")
+    tid = term(client, pid, tgt_context="Il contratto è firmato.")
+    evidence = '{"hits": 12, "docs": 3, "total_docs": 5, "per_million": 40.0, "domain": 0.6, "measured": "2026-11-29"}'
+    with db.session() as conn:
+        conn.execute("UPDATE terms SET evidence=? WHERE id=?", (evidence, tid))
+    data = export_zip(client, pid)
+    wipe_project(client, pid)
+    done = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
+                       files={"file": ("p.zip", data)}).json()
+    assert done["created"]["terms"] == 1
+    new = next(p["id"] for p in client.get("/api/projects").json() if p["name"] == "Evidencia")
+    [row] = client.get("/api/terms", params={"project": new}).json()
+    assert (row["tgt_context"], row["evidence"]) == ("Il contratto è firmato.", evidence)
+
+
 def test_import_reports_a_term_that_differs_and_keeps_the_existing_one(client):
     pid = project(client, "Conflicto")
     term(client, pid, status="approved")

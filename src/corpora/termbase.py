@@ -19,7 +19,7 @@ _NUMBER_WORDS = {"sg": "singular", "sing": "singular", "singolare": "singular", 
                  "plurale": "plural", "dualnumber": "dual", "massa": "mass", "masa": "mass", "otro": "other",
                  "altro": "other"}
 LIMITS = {"src_term": 200, "tgt_term": 200, "domain": 80, "definition": 2000, "notes": 2000,
-          "context": 1000, "context_source": 300, "src_note": 2000, "tgt_note": 2000}
+          "context": 1000, "context_source": 300, "tgt_context": 2000, "src_note": 2000, "tgt_note": 2000}
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")    # characters XML 1.0 cannot carry
 
 
@@ -61,7 +61,7 @@ def clean(fields: dict, *, partial: bool = False) -> dict:
     for name in ("src_term", "tgt_term", "domain", "context_source"):
         if name in fields:
             out[name] = _text(fields[name], name)
-    for name in ("definition", "notes", "context", "src_note", "tgt_note"):
+    for name in ("definition", "notes", "context", "tgt_context", "src_note", "tgt_note"):
         if name in fields:
             out[name] = _text(fields[name], name, multiline=True)
     for side in ("src", "tgt"):
