@@ -47,6 +47,29 @@ describe('corpusStore', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('with nothing selected, reload picks the first project source side, never a base corpus', async () => {
+    const base = { ...c(1), is_reference: 1, role: null };
+    const target = { ...c(2), project_id: 7, role: 'target' };
+    const source = { ...c(3), project_id: 7, role: 'source' };
+    const { corpusStore } = await load([base, target, source]);
+    await corpusStore.reload();
+    expect(corpusStore.currentId).toBe(3);
+  });
+
+  it('with only base corpora (no project), reload selects nothing', async () => {
+    const { corpusStore } = await load([{ ...c(1), is_reference: 1, role: null }]);
+    await corpusStore.reload();
+    expect(corpusStore.currentId).toBeNull();
+  });
+
+  it('when the working corpus is gone, reload moves to a project source side', async () => {
+    const base = { ...c(1), is_reference: 1, role: null };
+    const { corpusStore } = await load([base, { ...c(5), project_id: 8, role: 'source' }]);
+    corpusStore.currentId = 99;
+    await corpusStore.reload();
+    expect(corpusStore.currentId).toBe(5);
+  });
+
   it('scopeParams maps to API names', async () => {
     const { corpusStore, scopeParams } = await load([c(1)]);
     corpusStore.scope.type = 'law';

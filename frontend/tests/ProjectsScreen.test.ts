@@ -118,6 +118,27 @@ describe('Projects screen first run', () => {
   });
 });
 
+describe('Projects screen opened from the first-run checklist', () => {
+  it('?new=1 opens the New project dialog and drops the param from the address', async () => {
+    projects = [];
+    corpora = [];
+    corpusStore.list = [];
+    corpusStore.currentId = null;
+    go('projects', { new: '1' });
+    render(Projects);
+    await tick();
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
+    expect(route.params).toEqual({});
+    expect(location.hash).toBe('#/projects');
+  });
+
+  it('without the param no dialog opens', async () => {
+    go('projects');
+    await show();
+    expect(screen.queryByRole('dialog', { name: 'New project' })).toBeNull();
+  });
+});
+
 describe('Projects screen list', () => {
   it('is a navigation landmark listing each project with its pair; the working project is chosen', async () => {
     await show();

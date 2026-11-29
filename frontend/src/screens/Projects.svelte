@@ -6,7 +6,7 @@
   import { sizeBand } from '../lib/corpusSize';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
-  import { go } from '../lib/router.svelte';
+  import { go, replace, route } from '../lib/router.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { projectOf, projectStore, reloadProjects } from '../lib/projects.svelte';
   import type { Languages, Project } from '../lib/types';
@@ -43,6 +43,11 @@
 
   onMount(() => {
     reloadProjects().catch((err) => messages.say(errMsg(err), 'err'));
+    // `#/projects?new=1` (the first-run checklist) opens the New project dialog once.
+    if (route.params.new === '1') {
+      newOpen = true;
+      replace('projects');
+    }
   });
 
   const working = $derived(projectOf(corpusStore.current));

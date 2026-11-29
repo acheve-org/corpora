@@ -45,7 +45,9 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
       corpusStore.list = await get<Corpus[]>('/api/corpora');
       corpusStore.failed = false;
       const keep = corpusStore.list.some((c) => c.id === corpusStore.currentId);
-      const target = keep ? corpusStore.currentId : (corpusStore.list[0]?.id ?? null);
+      // Otherwise the first project's source side; never a base corpus, nothing without a project.
+      const fallback = corpusStore.list.find((c) => c.role === 'source')?.id ?? null;
+      const target = keep ? corpusStore.currentId : fallback;
       if (target !== corpusStore.currentId) await corpusStore.select(target);
       else await loadAligned();
     } catch (err) {
