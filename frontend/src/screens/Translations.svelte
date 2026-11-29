@@ -4,7 +4,7 @@
   import { corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
-  import { go, hrefFor, replace, route } from '../lib/router.svelte';
+  import { go, replace, route } from '../lib/router.svelte';
   import {
     addCandidate,
     candidateLines,
@@ -65,9 +65,11 @@
   // The translations compared: at most MAX_CANDIDATES (the server measures no more).
   const compared = $derived(candidates.slice(0, MAX_CANDIDATES));
   const measured = $derived(new Map(rows.map((r) => [r.candidate.toLowerCase(), r])));
+  // The entry Skip opens: the next one, the first after the last (as Save and next), none when this is the only one.
   const nextItem = $derived.by(() => {
     const at = items.findIndex((i) => i.concept_id === conceptId);
-    return items[at + 1] ?? null;
+    const item = items[at + 1] ?? items[0] ?? null;
+    return item && item.concept_id !== conceptId ? item : null;
   });
 
   interface Translation {
@@ -267,11 +269,6 @@
     go(screen, params);
   }
 
-  function allLines(e: MouseEvent, query: string): void {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    void openOn(target?.id, 'concordance', { q: query, unit: 'lemma' });
-  }
 
   const candCount = (n: number) => (n === 0 ? t('tr.candidates0') : n === 1 ? t('tr.candidates1') : t('tr.candidates', { n: fmt(n) }));
   const percent = (share: number) => fmt(share, { style: 'percent', maximumFractionDigits: 0 });
@@ -428,9 +425,9 @@
                 <div class="lh">
                   <h3 id="{uid}-lines">{t('tr.lines', { term: candidates.find((g) => g.key === shownCand)?.term ?? shownCand })}</h3>
                   {#if r && r.hits > 0}
-                    <a
-                      href={hrefFor('concordance', { q: r.base_form, unit: 'lemma' })}
-                      onclick={(ev) => allLines(ev, r.base_form)}>{t('tr.allLines', { n: fmt(linesTotal || r.hits) })}</a
+                    <!-- A button, not a link: the address cannot carry the working side, so a new tab would search the current one. -->
+                    <button type="button" class="cname more" onclick={() => void openOn(target?.id, 'concordance', { q: r.base_form, unit: 'lemma' })}
+                      >{t('tr.allLines', { n: fmt(linesTotal || r.hits) })}</button
                     >
                   {/if}
                 </div>
@@ -657,6 +654,10 @@
     color: var(--accent);
     background: transparent;
     border: none;
+  }
+  .more {
+    font-weight: normal;
+    text-decoration: underline;
   }
   .base,
   .saved,

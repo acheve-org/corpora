@@ -187,7 +187,7 @@ describe('Translations', () => {
     expect(compareCalls()[1].body).toEqual({ candidates: ['portaledge', 'tenda pensile'] });
   });
 
-  it('shows the lines of the candidate clicked, with a link to all of them on the Target side', async () => {
+  it('shows the lines of the candidate clicked, with a way to all of them on the Target side', async () => {
     await ready();
     await fireEvent.click(screen.getByRole('button', { name: 'amache' }));
     await waitFor(() => expect(screen.getByText('appeso')).toBeInTheDocument());
@@ -195,8 +195,12 @@ describe('Translations', () => {
     expect(conc.params.get('q')).toBe('amaca');
     expect(conc.params.get('unit')).toBe('lemma');
     expect(conc.params.get('limit')).toBe('20');
-    const all = screen.getByRole('link', { name: /All lines/ });
-    expect(all).toHaveAttribute('href', '#/concordance?q=amaca&unit=lemma');
+    // A button, not a link: an address cannot carry the working side, so a new tab would search the other one.
+    expect(screen.queryByRole('link', { name: /All lines/ })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: /All lines/ }));
+    await waitFor(() => expect(route.screen).toBe('concordance'));
+    expect(route.params).toEqual({ q: 'amaca', unit: 'lemma' });
+    expect(corpusStore.currentId).toBe(2);
   });
 
   it('offers the five statuses and saves them, then opens the next entry', async () => {
@@ -252,6 +256,21 @@ describe('Translations', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'cuerda' })).toBeInTheDocument());
     expect(calls.some((c) => c.path.endsWith('/save'))).toBe(false);
     expect(route.params.concept).toBe('2');
+  });
+
+  it('skips from the last entry back to the first', async () => {
+    go('translations', { concept: '3' });
+    render(Translations);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'clavo' })).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'hamaca' })).toBeInTheDocument());
+    expect(route.params.concept).toBe('1');
+  });
+
+  it('cannot skip when the entry is the only one', async () => {
+    worklist = { settled: 0, total: 1, items: [item(1, 'hamaca', { candidates: 3 })] };
+    await ready();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeDisabled();
   });
 
   it('opens the entry of the address', async () => {

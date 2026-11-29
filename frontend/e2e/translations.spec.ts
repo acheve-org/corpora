@@ -49,9 +49,9 @@ test('settle a term: compare candidates in the target documents, approve one, fo
   await expect(tenda).toContainText('25%');
   await expect(portaledge.getByRole('cell').nth(1)).toHaveText(/^3 · /);
 
-  // The lines of the first candidate found show under the table, with a link to the full Concordance.
+  // The lines of the first candidate found show under the table, with a button to the full Concordance.
   await expect(page.getByRole('heading', { name: 'Lines of “portaledge”' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'All lines (3) in the Concordance' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All lines (3) in the Concordance' })).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Status of portaledge' }).selectOption('approved');
   await page.getByRole('combobox', { name: 'Status of tenda pensile' }).selectOption('forbidden');
