@@ -111,10 +111,13 @@ export function dismissJobs(corpusId: number, upTo: number): void {
   dismissedJobs.by = { ...dismissedJobs.by, [corpusId]: upTo };
 }
 
+/** Jobs that make a report (Job analysis, Validate) rather than change the documents: not in the import summary. */
+const REPORT_JOBS = new Set(['analysis', 'validation']);
+
 /** The jobs of a corpus the import summary shows: those after the last dismissal, oldest first. */
 export function undismissedJobs(corpusId: number): Job[] {
   const upTo = dismissedJobs.by[corpusId] ?? 0;
-  return (jobLogs.by[corpusId] ?? []).filter((j) => j.id > upTo);
+  return (jobLogs.by[corpusId] ?? []).filter((j) => j.id > upTo && !REPORT_JOBS.has(j.kind));
 }
 
 // One live watcher per corpus, owned by this module so it survives screen changes.

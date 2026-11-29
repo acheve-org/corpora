@@ -85,10 +85,14 @@ describe('PageHeader', () => {
     await tick();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
+  });
+
+  it('shows the Job and Validate tabs in the Job area', async () => {
     go('job');
+    render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Job' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
+    expect(tabNames()).toEqual(['Job', 'Validate']);
   });
 
   it('hides the aligned tabs for now, even for an aligned corpus', async () => {

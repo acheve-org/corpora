@@ -8,26 +8,39 @@ import type { Job, JobReport } from './types';
 const POLL_MS = 700;
 
 export interface AnalysisRequest {
+  /** The corpus the job runs on (its jobs are tracked for the status bar). */
   corpusId: number;
+  /** Where the job is submitted (it answers 202 with `{job_id}`). */
+  url: string;
   form: FormData;
-  params: Record<string, string | number | boolean>;
+  params?: Record<string, string | number | boolean>;
   /** What is analysed: the file name, or '' for pasted text (shown above the report). */
   source: string;
 }
 
+/** What every report served by the job and saved-report endpoints may carry when reopened. */
+interface ReportMeta {
+  title?: string;
+  source?: string;
+  has_text?: boolean;
+}
+
 /**
- * The Job analysis, owned here rather than by the Job screen so that the report on screen
- * and an analysis still running survive leaving the screen (a word link to the concordance,
- * the rail). The poll stops only on a new analysis, `reset()` and `corpus-changed`.
+ * A report made by a background job (Job analysis, Validate), owned by a module rather than by
+ * its screen so that the report on screen and a job still running survive leaving the screen (a
+ * word link to the concordance, the rail). It follows only the job it submitted. The poll stops
+ * only on a new run, `reset()` and `corpus-changed`.
  */
-class Analysis {
+export class ReportRun<R extends ReportMeta> {
   /** A submitted analysis is queued or running. */
   busy = $state(false);
   /** The last poll of the running job (null until it is past the queue). */
   job = $state.raw<Job | null>(null);
   error = $state('');
+  /** The code of the last failure (e.g. `language_mismatch`), '' when none or unknown. */
+  errorCode = $state('');
   /** The report on screen (kept while a new analysis runs or fails) and the job it came from. */
-  report = $state.raw<JobReport | null>(null);
+  report = $state.raw<R | null>(null);
   reportJob = $state(0);
   /** What the report on screen was made from: a file name, or '' for pasted text. */
   source = $state('');
@@ -61,14 +74,11 @@ class Analysis {
     const n = this.#seq;
     this.busy = true;
     this.error = '';
+    this.errorCode = '';
     this.job = null;
     messages.clear();
     try {
-      const { job_id } = await upload<{ job_id: number }>(
-        `/api/corpora/${req.corpusId}/analyse-job`,
-        req.form,
-        req.params,
-      );
+      const { job_id } = await upload<{ job_id: number }>(req.url, req.form, req.params);
       if (n !== this.#seq) return;
       trackJobs(req.corpusId, true); // the status line counts it like any background job
       let retried = false;
@@ -87,13 +97,16 @@ class Analysis {
         }
         if (n !== this.#seq) return;
         retried = false;
-        if (j.status === 'error') throw new Error(j.error || t('job.analysisFailed'));
+        if (j.status === 'error') {
+          this.errorCode = j.code || '';
+          throw new Error(j.error || t('job.analysisFailed'));
+        }
         if (j.status === 'done') break;
         this.job = j;
         await this.#sleep();
         if (n !== this.#seq) return;
       }
-      const r = await get<JobReport>(`/api/jobs/${job_id}/result`);
+      const r = await get<R>(`/api/jobs/${job_id}/result`);
       if (n !== this.#seq) return;
       this.report = r;
       this.reportJob = job_id;
@@ -129,11 +142,12 @@ class Analysis {
     this.busy = false;
     this.job = null;
     this.error = '';
-    const r = await get<JobReport>(`/api/reports/${id}/result`);
+    this.errorCode = '';
+    const r = await get<R>(`/api/reports/${id}/result`);
     this.report = r;
     this.reportJob = 0;
     this.resultPath = `/api/reports/${id}/result`;
-    this.source = (r as JobReport & { source?: string }).source ?? '';
+    this.source = r.source ?? '';
     this.savedId = id;
     this.title = r.title ?? '';
     this.hasText = !!r.has_text;
@@ -146,6 +160,7 @@ class Analysis {
     this.busy = false;
     this.job = null;
     this.error = '';
+    this.errorCode = '';
     this.report = null;
     this.reportJob = 0;
     this.resultPath = '';
@@ -157,8 +172,12 @@ class Analysis {
   }
 }
 
-export const analysis = new Analysis();
-
-if (typeof window !== 'undefined') {
-  window.addEventListener(CORPUS_CHANGED, () => analysis.reset());
+/** A run whose report is dropped when the working corpus changes. */
+export function reportRun<R extends ReportMeta>(): ReportRun<R> {
+  const run = new ReportRun<R>();
+  if (typeof window !== 'undefined') window.addEventListener(CORPUS_CHANGED, () => run.reset());
+  return run;
 }
+
+/** The Job analysis. */
+export const analysis = reportRun<JobReport>();

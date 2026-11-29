@@ -480,6 +480,60 @@ export interface JobReport {
   phrases: JobPhrase[];
 }
 
+/** A row's flag in the termbase check of a validation; `not settled` is an entry without an approved translation. */
+export type ValidationFlag = 'forbidden used' | 'missing' | 'mixed' | 'as expected' | 'not settled';
+/** One termbase entry (concept) found in the source text, and how the translation renders it. */
+export interface ValidationRow {
+  concept_id: number;
+  src_term: string;
+  source_count: number;
+  approved: { term: string; count: number }[];
+  /** Other translations found (0 occurrences are not listed); `other_concept`: approved for another entry found. */
+  variants: { term: string; status: string; count: number; other_concept: boolean }[];
+  flag: ValidationFlag;
+}
+/** A word or phrase of the translation with little or no evidence in the Target documents. */
+export interface ValidationEvidence {
+  item: string;
+  words: number;
+  target_hits: number;
+  target_docs: number;
+  note: 'rare' | 'not found' | 'not found as a phrase' | string;
+}
+/** A paragraph of the translation with the marks of the entries found (offsets into `text`). */
+export interface ValidationParagraph {
+  text: string;
+  marks: { start: number; end: number; kind: 'term' | 'forbidden' | 'variant'; concepts: number[] }[];
+}
+/** GET /api/jobs/{id}/result of a validation, or a saved one (then without highlights). */
+export interface ValidationReport {
+  kind: 'validation';
+  summary: Record<ValidationFlag, number>;
+  rows: ValidationRow[];
+  evidence: { empty_target: boolean; items: ValidationEvidence[] };
+  highlights: ValidationParagraph[];
+  source_label: string;
+  translation_label: string;
+  /** Present when the report was opened from the saved reports. */
+  report_id?: number;
+  title?: string;
+  source?: string;
+  created?: string;
+  has_text?: boolean;
+  /** False on a saved report: its text was never stored. */
+  text_kept?: boolean;
+}
+/** A saved validation in GET /api/corpora/{id}/reports?kind=validation. */
+export interface SavedValidation {
+  id: number;
+  title: string;
+  source: string;
+  created: string;
+  summary: Record<ValidationFlag, number>;
+  source_label: string;
+  translation_label: string;
+}
+
 /** GET /api/documents/{id}/context: metadata and the text around one hit. */
 export interface DocContextBlock {
   n: number;
