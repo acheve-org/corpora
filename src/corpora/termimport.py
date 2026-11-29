@@ -375,7 +375,7 @@ def report(result: dict, *, fmt: str, src_lang: str, tgt_lang: str, swapped: boo
         "duplicate_rows": result["duplicates"][:REPORT_ROWS], "rejected_rows": result["rejected"][:REPORT_ROWS]}
 
 
-def apply(conn: sqlite3.Connection, result: dict, project_id: int | None) -> int:
+def apply(conn: sqlite3.Connection, result: dict, project_id: int) -> int:
     """Insert the rows to add in one transaction; returns how many were stored."""
     before = conn.total_changes
     for _, e in result["add"]:
