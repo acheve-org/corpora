@@ -2,9 +2,10 @@
 uses) and the highlighted translation."""
 import pytest
 
-from corpora import db, validation
+from corpora import db, nlp, validation
 
-from .test_api import make_project
+from .test_api import make_project, wait_for_jobs
+from .test_projects import doc
 
 
 @pytest.fixture()
@@ -179,3 +180,152 @@ def test_highlight_of_a_variant_only(client, project):
     concept = term(client, project, "arnés", "imbracatura", "admitted")["concept_id"]
     result = check(project, "El arnés.", "Con imbracatura.")
     assert [(m["kind"], m["concepts"]) for m in result["highlights"][0]["marks"]] == [("variant", [concept])]
+
+
+# --------------------------------------------------------------------------- corpus evidence
+def evidence(project, translation: str) -> dict:
+    with db.session() as conn:
+        row = conn.execute("SELECT * FROM projects WHERE id=?", (project["id"],)).fetchone()
+        return validation.corpus_evidence(conn, row, list(nlp.annotate(translation, project["tgt_lang"])))
+
+
+def items(result: dict) -> dict:
+    return {i["item"]: i for i in result["items"]}
+
+
+def test_evidence_skips_stopwords_numbers_propn_and_termbase_translations(client, project):
+    doc(client, project["target_corpus_id"], "La parete è alta. La corda è lunga.")
+    term(client, project, "pies de gato", "scarpette")
+    term(client, project, "cintas exprés", "rinvii", "candidate")
+    result = evidence(project, "Mario usa le scarpette sulla parete con 25 rinvii.")
+    assert result["empty_target"] is False
+    # Mario (proper noun), 25, the stopwords and the two termbase translations are left out
+    assert set(items(result)) == {"usare", "parete"}
+    assert items(result)["usare"] == {"item": "usare", "words": 1, "target_hits": 0, "target_docs": 0,
+                                      "note": "not found"}
+    assert items(result)["parete"] == {"item": "parete", "words": 1, "target_hits": 1, "target_docs": 1,
+                                       "note": "rare"}
+
+
+def test_evidence_word_rare_and_phrase_repeated_twice_not_in_target(client, project):
+    doc(client, project["target_corpus_id"], "La parete è lunga. La corda è rossa. La corda è nuova. La corda è forte.")
+    result = items(evidence(project, "La parete lunga e la corda verde. La parete lunga e la corda verde. "
+                                     "Il sasso grigio."))
+    assert result["parete"]["note"] == "rare" and result["lungo"]["note"] == "rare"
+    assert result["verde"]["note"] == "not found" and "corda" not in result          # corda: 3 in the target
+    assert result["parete lunga"] == {"item": "parete lunga", "words": 2, "target_hits": 0, "target_docs": 0,
+                                      "note": "not found as a phrase"}
+    assert "sasso grigio" not in result               # seen once in the translation
+    assert "corda verde" not in result                # verde is already listed as not found
+
+
+def test_evidence_max_25_least_evidence_first(client, project):
+    doc(client, project["target_corpus_id"], "La torre del castello è antica.")
+    nouns = ["albero", "cane", "gatto", "lago", "mare", "monte", "luna", "stella", "vento", "neve", "pioggia",
+             "nuvola", "fiore", "foglia", "radice", "sasso", "isola", "collina", "strada", "ponte", "libro", "tavolo",
+             "sedia", "finestra", "porta", "muro", "tetto", "giardino"]
+    translation = "La torre. " + " ".join(f"Il {n} è qui." for n in nouns)
+    result = evidence(project, translation)["items"]
+    assert len(result) == 25
+    assert all(i["target_hits"] == 0 for i in result) and "torre" not in [i["item"] for i in result]
+    listed = [i["item"] for i in result]
+    assert listed[:3] == ["albero", "cane", "gatto"]                 # then by first appearance
+
+
+def test_evidence_empty_target_side(client, project):
+    assert evidence(project, "La parete lunga e la corda verde.") == {"empty_target": True, "items": []}
+
+
+# --------------------------------------------------------------------------- the endpoint
+SOURCE = "Llevamos pies de gato. Los pies de gato aprietan. El arnés está bien."
+TRANSLATION = "Portiamo i ramponi. I ramponi stringono. L'imbrago va bene."
+
+
+def climbing_terms(client, project) -> None:
+    term(client, project, "pies de gato", "scarpette")
+    term(client, project, "pies de gato", "ramponi", "forbidden")
+    term(client, project, "arnés", "imbrago")
+
+
+def validate(client, project, files=None, **data):
+    return client.post(f"/api/projects/{project['id']}/validate", data=data, files=files)
+
+
+def validated(client, project, files=None, **data) -> dict:
+    r = validate(client, project, files, **data)
+    assert r.status_code == 202, r.text
+    jid = r.json()["job_id"]
+    job = next(j for j in wait_for_jobs(client, project["source_corpus_id"]) if j["id"] == jid)
+    assert job["status"] == "done" and job["kind"] == "validation", job
+    return {"job_id": jid, **client.get(f"/api/jobs/{jid}/result").json()}
+
+
+def test_validate_endpoint_with_source_document(client, project):
+    climbing_terms(client, project)
+    did = doc(client, project["source_corpus_id"], SOURCE, title="Manual de escalada")
+    result = validated(client, project, files={"file": ("traduzione.txt", TRANSLATION.encode(), "text/plain")},
+                       source_doc_id=str(did))
+    assert result["kind"] == "validation"
+    assert result["source_label"] == "Manual de escalada" and result["translation_label"] == "traduzione.txt"
+    assert [(r["src_term"], r["flag"]) for r in result["rows"]] == [("pies de gato", "forbidden used"),
+                                                                    ("arnés", "as expected")]
+    assert result["summary"]["forbidden used"] == 1
+    assert result["highlights"] and "items" in result["evidence"]
+
+
+def test_validate_endpoint_with_pasted_passage(client, project):
+    climbing_terms(client, project)
+    doc(client, project["source_corpus_id"], SOURCE, title="Manual de escalada")
+    result = validated(client, project, source_text="El arnés está bien puesto.", text=TRANSLATION)
+    assert [r["src_term"] for r in result["rows"]] == ["arnés"]          # only the passage's terms
+    assert result["source_label"] == "pasted passage, 5 words" and result["translation_label"] == "pasted text"
+
+
+def test_validate_requires_exactly_one_source_and_one_translation(client, project):
+    did = doc(client, project["source_corpus_id"], SOURCE)
+    upload = {"file": ("t.txt", TRANSLATION.encode(), "text/plain")}
+    assert validate(client, project, text=TRANSLATION).status_code == 400                       # no source
+    assert validate(client, project, source_doc_id=str(did), source_text=SOURCE,
+                    text=TRANSLATION).status_code == 400                                         # both sources
+    assert validate(client, project, source_doc_id=str(did)).status_code == 400                 # no translation
+    assert validate(client, project, upload, source_doc_id=str(did), text=TRANSLATION).status_code == 400   # both
+
+
+def test_validate_foreign_document_404(client, project):
+    other = make_project(client)
+    foreign = doc(client, other["source_corpus_id"], SOURCE)
+    target_side = doc(client, project["target_corpus_id"], TRANSLATION)
+    trashed = doc(client, project["source_corpus_id"], SOURCE, title="trashed")
+    assert client.delete(f"/api/documents/{trashed}").status_code in (200, 204)
+    for did in (foreign, target_side, trashed, 987654):
+        assert validate(client, project, source_doc_id=str(did), text=TRANSLATION).status_code == 404, did
+
+
+def test_validate_trashed_project_404(client, project):
+    assert client.delete(f"/api/projects/{project['id']}").status_code == 204
+    assert validate(client, project, source_text=SOURCE, text=TRANSLATION).status_code == 404
+
+
+def test_validate_too_short_and_language_mismatch(client, project):
+    r = validated_job(client, project, source_text=SOURCE, text="Corto.")
+    assert r["status"] == "error"
+    spanish = " ".join([SOURCE] * 4)
+    r = validated_job(client, project, source_text=SOURCE, text=spanish)
+    assert r["status"] == "error" and r["code"] == "language_mismatch"
+    r = validated_job(client, project, source_text=SOURCE, text=spanish, force_language="true")
+    assert r["status"] == "done"
+
+
+def validated_job(client, project, **data) -> dict:
+    r = validate(client, project, **data)
+    assert r.status_code == 202, r.text
+    return next(j for j in wait_for_jobs(client, project["source_corpus_id"]) if j["id"] == r.json()["job_id"])
+
+
+def test_validate_long_translation_over_20000_chars(client, project):
+    climbing_terms(client, project)
+    translation = "\n".join(["Portiamo i ramponi sulla parete con la corda."] * 500)
+    assert len(translation) > 20_000
+    result = validated(client, project, source_text=SOURCE, text=translation)
+    row = next(r for r in result["rows"] if r["src_term"] == "pies de gato")
+    assert row["variants"][0]["count"] == 500 and row["flag"] == "forbidden used"

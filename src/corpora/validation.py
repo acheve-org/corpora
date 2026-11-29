@@ -15,12 +15,18 @@ approved, otherwise as that concept's variant. A row gets the first flag that ap
 A concept without an approved translation is `not settled` instead, never flagged. A variant that is the approved
 translation of another concept found in the source is listed (`other_concept`) but sets no flag: it is most likely
 that concept's correct term. Counts alone never flag a row (rephrasing and pronouns make them differ).
+
+The corpus evidence lists the content words and repeated phrases of the translation that the project's Target
+corpus has little or no evidence for (Job analysis's gaps and repeated phrases, with the Target side as the
+reference). The texts are analysed and forgotten: a saved report keeps only these findings.
 """
 import sqlite3
 from collections import defaultdict
 
-from . import termhits
+from . import analysis, importer, ingest, jobanalysis, langcheck, nlp, termhits
 
+MAX_EVIDENCE = 25
+MAX_WORD_HITS = 1               # a word is listed when the Target corpus has it at most this often (by lemma)
 FLAGS = ("forbidden used", "missing", "mixed", "as expected", "not settled")
 _FLAG_ORDER = {"forbidden used": 0, "missing": 1, "mixed": 2}
 _STATUS_ORDER = {s: i for i, s in enumerate(("approved", "forbidden", "admitted", "superseded", "candidate"))}
@@ -119,3 +125,91 @@ def _flag(approved: list[dict], variants: list[dict]) -> str:
     if own:
         return "mixed"
     return "as expected"
+
+
+def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_tokens: list[tuple]) -> dict:
+    """Words and phrases of the translation (`nlp.annotate` tokens) with little or no evidence in the project's
+    Target corpus: {empty_target, items: [{item, words, target_hits, target_docs, note}]}.
+
+    Words (by lemma; no stopwords, numbers or proper nouns) seen at most once in the Target corpus; phrases (2-4
+    words, repeated in the translation, no stopword at either edge) never seen there as a phrase, unless they hold a
+    word already listed as not found. Any translation in the termbase is left to the termbase check. At most 25,
+    least evidence first, then in order of first appearance."""
+    target = conn.execute("SELECT id FROM corpora WHERE project_id=? AND role='target'",
+                          (project["id"],)).fetchone()["id"]
+    if not analysis.n_docs(conn, target):
+        return {"empty_target": True, "items": []}
+    translations = _termbase_translations(conn, project)
+
+    first: dict[str, int] = {}
+    for t in translation_tokens:
+        if t[6] and not t[7] and t[5] not in ("PROPN", "NUM") \
+                and (t[3],) not in translations and (t[4],) not in translations:
+            first.setdefault(t[4], t[0])
+    hits = analysis.counts_for(conn, target, "lemma", list(first))
+    found: list[tuple[int, int, dict]] = []          # (target hits, first position, item)
+    for lemma, at in first.items():
+        if hits[lemma] <= MAX_WORD_HITS:     # docs = hits here: one occurrence is in one document
+            found.append((hits[lemma], at, {"item": lemma, "words": 1, "target_hits": hits[lemma],
+                                            "target_docs": hits[lemma],
+                                            "note": "rare" if hits[lemma] else "not found"}))
+    not_found = {lemma for lemma, at in first.items() if not hits[lemma]}
+
+    index_of = {t[0]: i for i, t in enumerate(translation_tokens)}
+    for words, _, at in jobanalysis.repeated_phrases(translation_tokens):
+        start = index_of[at]
+        lemmas = tuple(t[4] for t in translation_tokens[start:start + len(words)])
+        if words in translations or lemmas in translations or not_found & set(lemmas):
+            continue
+        if not analysis._find_hits(conn, target, list(words), "norm"):
+            found.append((0, at, {"item": " ".join(words), "words": len(words), "target_hits": 0,
+                                  "target_docs": 0, "note": "not found as a phrase"}))
+    found.sort(key=lambda f: (f[0], f[1]))
+    return {"empty_target": False, "items": [item for _, _, item in found[:MAX_EVIDENCE]]}
+
+
+def _termbase_translations(conn: sqlite3.Connection, project: sqlite3.Row) -> set[tuple[str, ...]]:
+    """The word forms and the lemmas of every live translation (any status) in the project's termbase."""
+    terms = sorted({" ".join(r[0].split()) for r in conn.execute(
+        """SELECT tgt_term FROM terms WHERE project_id=? AND tgt_lang=? AND deleted_at IS NULL
+           AND tgt_term IS NOT NULL AND TRIM(tgt_term)<>''""", (project["id"], project["tgt_lang"]))})
+    if not terms:
+        return set()
+    spans: list[tuple[int, int]] = []
+    toks = list(nlp.annotate("\n".join(terms), project["tgt_lang"], None, spans))
+    out: set[tuple[str, ...]] = set()
+    for a, b in spans:
+        out.add(tuple(t[3] for t in toks[a:b]))
+        out.add(tuple(t[4] for t in toks[a:b]))
+    return out
+
+
+def validate(conn: sqlite3.Connection, project: sqlite3.Row, source_text: str, translation_text: str, *,
+             source_label: str, translation_label: str, force_language: bool = False, progress=None) -> dict:
+    """The validation report of a translation against its source: the termbase check, the highlighted translation
+    and the corpus evidence. The same text limits as Job analysis apply to both texts, and the translation must
+    look like the project's target language (`language_mismatch` unless `force_language`)."""
+    source_text = ingest.normalize_text(source_text)
+    translation_text = ingest.normalize_text(translation_text)
+    for name, text in (("source text", source_text), ("translation", translation_text)):
+        if len(text) < importer.MIN_CHARS:
+            raise importer.ImportRejected(400, f"The {name} is too short to analyse")
+        if len(text) > ingest.MAX_TEXT_CHARS:
+            raise importer.ImportRejected(413, f"The {name} is too large to analyse", "too_large")
+    lang = project["tgt_lang"]
+    check = langcheck.check(translation_text, lang)
+    if check["verdict"] == "mismatch" and not force_language:
+        raise importer.ImportRejected(
+            422, f"This translation looks {nlp.SUPPORTED[check['detected']]}, but the project translates into "
+                 f"{nlp.SUPPORTED[lang]}. Tick “analyse even if the language looks wrong” to continue.",
+            "language_mismatch")
+    if progress:
+        progress(0.1)
+    result = termbase_check(conn, project, source_text, translation_text)
+    if progress:
+        progress(0.6)
+    evidence = corpus_evidence(conn, project, list(nlp.annotate(translation_text, lang)))
+    if progress:
+        progress(1.0)
+    return {**result, "evidence": evidence, "source_label": source_label, "translation_label": translation_label,
+            "kind": "validation"}
