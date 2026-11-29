@@ -397,3 +397,15 @@ def session():
         raise
     finally:
         conn.close()
+
+
+def create_project(conn: sqlite3.Connection, name: str, notes: str, src_lang: str, tgt_lang: str) -> dict[str, int]:
+    """Insert a project and its two sides (a source corpus in `src_lang`, a target corpus in `tgt_lang`); the caller
+    has checked the name and the pair. Returns `id`, `source_corpus_id` and `target_corpus_id`."""
+    pid = conn.execute("INSERT INTO projects (name, notes, src_lang, tgt_lang) VALUES (?, ?, ?, ?)",
+                       (name, notes, src_lang, tgt_lang)).lastrowid
+    assert pid is not None
+    sides = {role: conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES (?, ?, ?, ?)",
+                                (f"{name} · {role}", lang, pid, role)).lastrowid or 0
+             for role, lang in (("source", src_lang), ("target", tgt_lang))}
+    return {"id": pid, "source_corpus_id": sides["source"], "target_corpus_id": sides["target"]}

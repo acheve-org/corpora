@@ -305,12 +305,7 @@ def create_project(body: ProjectIn):
         name = body.name.strip()
         if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE", (name,)).fetchone():
             raise HTTPException(409, f"A project called '{name}' already exists")
-        pid = conn.execute("INSERT INTO projects (name, notes, src_lang, tgt_lang) VALUES (?, ?, ?, ?)",
-                           (name, body.notes, body.src_lang, body.tgt_lang)).lastrowid
-        sides = {role: conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES (?, ?, ?, ?)",
-                                    (f"{name} · {role}", lang, pid, role)).lastrowid
-                 for role, lang in (("source", body.src_lang), ("target", body.tgt_lang))}
-        return {"id": pid, "source_corpus_id": sides["source"], "target_corpus_id": sides["target"]}
+        return db.create_project(conn, name, body.notes, body.src_lang, body.tgt_lang)
 
 
 @app.patch("/api/projects/{project_id}")
@@ -2004,11 +1999,11 @@ def export_project(project_id: int):
 
 
 @app.post("/api/import")
-async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True), project_id: int | None = Form(None),
-                        annotate: bool = Form(True), passphrase: str = Form("")):
+async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True), annotate: bool = Form(True),
+                        passphrase: str = Form("")):
     """Import an export zip (or its data.json). A dry run (the default) returns the same conflict report
     without writing anything. With `annotate`, the re-annotation job starts for every corpus that received
-    documents, which rebuilds tokens and aligned segments. `project_id` puts everything into that project.
+    documents, which rebuilds tokens and aligned segments.
     An encrypted export (POST /api/backup/encrypted) needs its `passphrase`."""
     data = await file.read(backup.MAX_BACKUP_BYTES + 1)
     try:
@@ -2023,9 +2018,7 @@ async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True)
         del data
         conn = db.connect()
         try:
-            if project_id is not None:
-                _project(conn, project_id)
-            report = backup.import_payload(conn, payload, project_id=project_id)
+            report = backup.import_payload(conn, payload)
             if dry_run:
                 conn.rollback()
             else:

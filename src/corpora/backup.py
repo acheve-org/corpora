@@ -2,10 +2,11 @@
 
 A backup zip holds
 - `manifest.json`: what it is (format, version, schema, date, counts);
-- `data.json`: the portable form, readable by any Corpora version that knows `format_version` 1: projects,
-  corpora, documents (text and metadata, tags, aligned-partner links), termbase entries and the candidate stop
-  list. Tokens are NOT stored (they are by far the largest part and can be rebuilt): the import starts the
-  existing re-annotation job, which recreates tokens and segments from the texts;
+- `data.json`: the portable form, readable by any Corpora version that knows `format_version` 2: projects (with
+  their language pair), corpora (a project's carry their side, `role`), documents (text and metadata, tags,
+  aligned-partner links), termbase entries and the candidate stop list. Tokens are NOT stored (they are by far
+  the largest part and can be rebuilt): the import starts the existing re-annotation job, which recreates tokens
+  and segments from the texts;
 - `corpus.db` (whole-database backup only): a consistent SQLite copy made with the backup API, tokens included,
   for disaster recovery (stop Corpora, put it in place of `corpus.db`).
 
@@ -16,6 +17,7 @@ transaction; a dry run runs the same code and rolls it back, so the report is ex
 """
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -25,10 +27,10 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
-from . import dedup, ingest, metadata, nlp, termbase, trash
+from . import db, dedup, ingest, metadata, nlp, termbase, trash
 
 FORMAT = "corpora-export"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2          # 2: projects carry src_lang/tgt_lang, corpora their role (source/target)
 MAX_BACKUP_BYTES = int(os.environ.get("MAX_BACKUP_MB", "512")) * 1024 * 1024        # uploaded file
 MAX_JSON_BYTES = 4 * MAX_BACKUP_BYTES                                               # data.json once decompressed
 MAX_MEMBERS = 16
@@ -56,14 +58,15 @@ def build_payload(conn: sqlite3.Connection, project_id: int | None = None) -> di
     that is not in the Trash. Links to aligned partners outside the export are dropped and counted."""
     if project_id is None:
         live = "project_id IN (SELECT id FROM projects WHERE deleted_at IS NULL)"
-        projects = _rows(conn, "SELECT id, name, notes FROM projects WHERE deleted_at IS NULL ORDER BY id")
-        corpora = _rows(conn, f"""SELECT id, name, lang, description, is_reference, project_id FROM corpora c
+        projects = _rows(conn, "SELECT id, name, notes, src_lang, tgt_lang FROM projects WHERE deleted_at IS NULL "
+                                "ORDER BY id")
+        corpora = _rows(conn, f"""SELECT id, name, lang, description, is_reference, project_id, role FROM corpora c
                                   WHERE {trash.live_corpus('c')} ORDER BY id""")
         terms = _rows(conn, f"SELECT * FROM terms WHERE deleted_at IS NULL AND {live} ORDER BY id")
         rejections = _rows(conn, f"SELECT project_id, lang, term FROM term_rejections WHERE {live} ORDER BY id")
     else:
-        projects = _rows(conn, "SELECT id, name, notes FROM projects WHERE id=?", (project_id,))
-        corpora = _rows(conn, """SELECT id, name, lang, description, is_reference, project_id FROM corpora
+        projects = _rows(conn, "SELECT id, name, notes, src_lang, tgt_lang FROM projects WHERE id=?", (project_id,))
+        corpora = _rows(conn, """SELECT id, name, lang, description, is_reference, project_id, role FROM corpora
                                  WHERE deleted_at IS NULL AND project_id=? ORDER BY id""", (project_id,))
         terms = _rows(conn, "SELECT * FROM terms WHERE deleted_at IS NULL AND project_id=? ORDER BY id",
                       (project_id,))
@@ -88,9 +91,11 @@ def build_payload(conn: sqlite3.Connection, project_id: int | None = None) -> di
             d["pair_doc_id"] = None
     return {
         "format": FORMAT, "format_version": FORMAT_VERSION, "scope": "database" if project_id is None else "project",
-        "projects": [{"ref": p["id"], "name": p["name"], "notes": p["notes"]} for p in projects],
+        "projects": [{"ref": p["id"], "name": p["name"], "notes": p["notes"], "src_lang": p["src_lang"],
+                      "tgt_lang": p["tgt_lang"]} for p in projects],
         "corpora": [{"ref": c["id"], "name": c["name"], "lang": c["lang"], "description": c["description"],
-                     "is_reference": bool(c["is_reference"]), "project_ref": c["project_id"]} for c in corpora],
+                     "is_reference": bool(c["is_reference"]), "project_ref": c["project_id"], "role": c["role"]}
+                    for c in corpora],
         "documents": [{"ref": d["id"], "corpus_ref": d["corpus_id"], "title": d["title"], "source": d["source"],
                        "kind": d["kind"], "text": d["text"], "text_type": d["text_type"], "doc_date": d["doc_date"],
                        "author": d["author"], "tags": d["tags"], "lang_check": d["lang_check"], "added": d["added"],
@@ -181,10 +186,16 @@ def read_backup(data: bytes) -> dict:
         raise BackupError("data.json is not valid JSON") from exc
     if not isinstance(payload, dict) or payload.get("format") != FORMAT:
         raise BackupError("This is not a Corpora export")
-    if payload.get("format_version") != FORMAT_VERSION:
-        raise BackupError(f"Unsupported export version {payload.get('format_version')!r} "
-                          f"(this Corpora reads version {FORMAT_VERSION})")
+    check_version(payload)
     return payload
+
+
+def check_version(payload: dict) -> None:
+    version = payload.get("format_version")
+    if isinstance(version, int) and not isinstance(version, bool) and version < FORMAT_VERSION:
+        raise BackupError("This export comes from an older version of Corpora and can't be imported")
+    if version != FORMAT_VERSION:
+        raise BackupError(f"Unsupported export version {version!r} (this Corpora reads version {FORMAT_VERSION})")
 
 
 # --------------------------------------------------------------------------- importing
@@ -231,13 +242,43 @@ def _ref(value: Any):
     return value if isinstance(value, int | str) and not isinstance(value, bool) else None
 
 
-def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int | None = None) -> _Report:
+def _place_project(conn: sqlite3.Connection, rep: _Report, name: str, notes: str, src: str, tgt: str) -> dict:
+    """The project the file's project goes to: the live one of the same name and pair (merged into), else a new
+    one under the first free name of `name`, `name (2)`, `name (3)`…; a project in the Trash is never merged into.
+    Returns `id`, `src_lang`, `tgt_lang`, `sides` ({role: corpus id}) and `created`."""
+    for n in itertools.count(1):
+        candidate = name if n == 1 else f"{name} ({n})"
+        rows = conn.execute("SELECT id, src_lang, tgt_lang, deleted_at FROM projects WHERE name=? COLLATE NOCASE",
+                            (candidate,)).fetchall()
+        same = next((r for r in rows if r["deleted_at"] is None and (r["src_lang"], r["tgt_lang"]) == (src, tgt)),
+                    None)
+        if same:
+            rep.existing["projects"] += 1
+            rep.conflict("project", f"Project “{candidate}” already exists: its contents are merged into it",
+                         name=candidate)
+            sides = dict(conn.execute("SELECT role, id FROM corpora WHERE project_id=? AND role IS NOT NULL",
+                                      (same["id"],)).fetchall())
+            return {"id": same["id"], "src_lang": src, "tgt_lang": tgt, "sides": sides, "created": False}
+        if not rows:
+            made = db.create_project(conn, candidate, notes, src, tgt)
+            rep.created["projects"] += 1
+            rep.created["corpora"] += 2
+            if candidate != name:
+                rep.conflict("project", f"Project “{name}” already exists with another language pair or in the "
+                                        f"Trash: imported as “{candidate}”", name=candidate)
+            return {"id": made["id"], "src_lang": src, "tgt_lang": tgt, "created": True,
+                    "sides": {"source": made["source_corpus_id"], "target": made["target_corpus_id"]}}
+    raise AssertionError("unreachable")
+
+
+def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
     """Write the payload into the database (the caller commits, or rolls back for a dry run).
 
-    `project_id`: put everything into this existing project instead of the projects named in the file.
-    Merging rules: a project is matched by name, a corpus by (project, name, language), a document by its text
-    inside the corpus and a termbase entry by (project, languages, source, translation); whatever exists is kept
-    and reported, never overwritten."""
+    Merging rules: a project is matched by name and language pair (see `_place_project`) and its corpora map onto
+    its two sides by `role`, a base corpus by language, a document by its text inside the corpus and a termbase
+    entry by (project, source, translation); whatever exists is kept and reported, never overwritten. Terms take
+    their project's pair."""
+    check_version(payload)
     rep = _Report()
     projects = _list(payload, "projects", 10_000)
     corpora = _list(payload, "corpora", 10_000)
@@ -245,48 +286,30 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
     terms = _list(payload, "terms", MAX_TERMS)
     rejections = _list(payload, "rejections", MAX_TERMS)
 
-    # projects
-    pmap: dict[Any, int | None] = {None: project_id}
+    # projects (each with both sides, created through the same path as POST /api/projects)
+    pmap: dict[Any, dict] = {}
     for p in projects:
         try:
             name = " ".join(_str(p, "name", 120).split())
             if not name:
                 raise ValueError("a project has no name")
             notes = _str(p, "notes", 20_000)
+            src, tgt = _str(p, "src_lang", 8), _str(p, "tgt_lang", 8)
+            if src not in nlp.SUPPORTED or tgt not in nlp.SUPPORTED or src == tgt:
+                raise ValueError(f"project “{name}”: its language pair ({src or '?'} → {tgt or '?'}) is not two "
+                                 "different installed languages")
         except ValueError as exc:
             rep.rejected += 1
             rep.conflict("project", str(exc))
             continue
-        if project_id is not None:
-            pmap[_ref(p.get("ref"))] = project_id
-            continue
-        row = conn.execute("SELECT id FROM projects WHERE name=? COLLATE NOCASE", (name,)).fetchone()
-        if row:
-            pmap[_ref(p.get("ref"))] = row["id"]
-            rep.existing["projects"] += 1
-            rep.conflict("project", f"Project “{name}” already exists: its contents are merged into it",
-                         name=name)
-        else:
-            pmap[_ref(p.get("ref"))] = conn.execute("INSERT INTO projects (name, notes) VALUES (?, ?)",
-                                                    (name, notes)).lastrowid
-            rep.created["projects"] += 1
+        pmap[_ref(p.get("ref"))] = _place_project(conn, rep, name, notes, src, tgt)
 
-    # corpora: a working corpus always belongs to a project, so one left without goes to General
-    general: list[int] = []
+    def project_of(row: dict) -> dict | None:
+        return pmap.get(_ref(row.get("project_ref"))) if row.get("project_ref") is not None else None
 
-    def general_project() -> int:
-        if not general:
-            row = conn.execute("SELECT id FROM projects WHERE name='General' COLLATE NOCASE").fetchone()
-            if row:
-                general.append(row["id"])
-            else:
-                new_id = conn.execute("INSERT INTO projects (name) VALUES ('General')").lastrowid
-                assert new_id is not None
-                general.append(new_id)
-                rep.created["projects"] += 1
-        return general[0]
-
+    # corpora: a base corpus is matched by language; a project's corpus is one of its two sides
     cmap: dict[Any, int] = {}
+    filled: set[int] = set()                    # sides of new projects already given a corpus of the file
     for c in corpora:
         try:
             name = " ".join(_str(c, "name", 120).split())
@@ -298,34 +321,42 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
                 raise ValueError(f"corpus “{name}”: language “{lang}” is not set up; "
                                  "add it in the Languages screen first")
             is_ref = bool(c.get("is_reference"))
+            proj = None if is_ref else project_of(c)
+            if not is_ref:
+                role = c.get("role")
+                if proj is None:
+                    raise ValueError(f"corpus “{name}”: it belongs to no imported project")
+                if role not in ("source", "target") or role not in proj["sides"]:
+                    raise ValueError(f"corpus “{name}”: it is not the source or target side of its project")
+                side_lang = proj["src_lang"] if role == "source" else proj["tgt_lang"]
+                if lang != side_lang:
+                    raise ValueError(f"corpus “{name}”: its language ({lang}) is not the language of the "
+                                     f"project's {role} side ({side_lang})")
         except ValueError as exc:
             rep.rejected += 1
             rep.conflict("corpus", str(exc))
             continue
-        pid = pmap.get(_ref(c.get("project_ref")), project_id) if c.get("project_ref") is not None else project_id
-        if not is_ref and pid is None:
-            pid = general_project()
-        if is_ref:
-            pid = None
-            row = conn.execute("SELECT id FROM corpora WHERE lang=? AND is_reference=1", (lang,)).fetchone()
-            if row:
-                rep.existing["corpora"] += 1
-                cmap[_ref(c.get("ref"))] = row["id"]
-                rep.conflict("corpus", f"A base corpus for {lang} already exists: documents of “{name}” are "
-                                       "merged into it", name=name)
-                continue
-        else:
-            row = conn.execute("""SELECT id FROM corpora WHERE name=? COLLATE NOCASE AND lang=? AND is_reference=0
-                                  AND deleted_at IS NULL AND IFNULL(project_id,0)=?""",
-                               (name, lang, pid or 0)).fetchone()
-            if row:
-                cmap[_ref(c.get("ref"))] = row["id"]
+        if proj is not None:
+            side = proj["sides"][role]
+            cmap[_ref(c.get("ref"))] = side
+            if proj["created"] and side not in filled:
+                filled.add(side)
+                if desc:
+                    conn.execute("UPDATE corpora SET description=? WHERE id=?", (desc, side))
+            else:
                 rep.existing["corpora"] += 1
                 rep.conflict("corpus", f"Corpus “{name}” already exists: its documents are merged into it", name=name)
-                continue
+            continue
+        row = conn.execute("SELECT id FROM corpora WHERE lang=? AND is_reference=1", (lang,)).fetchone()
+        if row:
+            rep.existing["corpora"] += 1
+            cmap[_ref(c.get("ref"))] = row["id"]
+            rep.conflict("corpus", f"A base corpus for {lang} already exists: documents of “{name}” are "
+                                   "merged into it", name=name)
+            continue
         cmap[_ref(c.get("ref"))] = conn.execute(
-            "INSERT INTO corpora (name, lang, description, is_reference, project_id) VALUES (?,?,?,?,?)",
-            (name, lang, desc, int(is_ref), pid)).lastrowid or 0
+            "INSERT INTO corpora (name, lang, description, is_reference) VALUES (?,?,?,1)",
+            (name, lang, desc)).lastrowid or 0
         rep.created["corpora"] += 1
 
     # documents
@@ -387,11 +418,19 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
     # termbase (the concepts of the file become concepts here: rows that were synonyms stay synonyms)
     concepts: dict[Any, int] = {}
     for t in terms:
+        proj = project_of(t)
         try:
+            if proj is None:                                # the general termbase is gone (schema v17)
+                raise ValueError("it belongs to no imported project")
             fields = {k: t.get(k, "") for k in _TERM_FIELDS}
             for k, v in fields.items():
                 if v is not None and not isinstance(v, str):
                     raise ValueError(f"{k} must be text")
+            pair = (fields["src_lang"] or proj["src_lang"], fields["tgt_lang"] or proj["tgt_lang"])
+            if pair != (proj["src_lang"], proj["tgt_lang"]):
+                raise ValueError(f"its pair ({pair[0]} → {pair[1]}) is not its project's language pair "
+                                 f"({proj['src_lang']} → {proj['tgt_lang']})")
+            fields["src_lang"], fields["tgt_lang"] = pair
             entry = termbase.clean({k: v for k, v in fields.items() if v})
             entry.setdefault("status", "candidate")
             entry.setdefault("tgt_term", "")
@@ -400,15 +439,11 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
             rep.rejected += 1
             rep.conflict("term", f"Term “{str(t.get('src_term'))[:60]}”: {exc}")
             continue
-        pid = pmap.get(_ref(t.get("project_ref")), project_id) if t.get("project_ref") is not None else project_id
-        if pid is None:                                     # the general termbase is gone (schema v17)
-            rep.rejected += 1
-            rep.conflict("term", f"Term “{entry['src_term'][:60]}”: it belongs to no project")
-            continue
+        pid = proj["id"]
         twin = conn.execute(
             """SELECT id, status, deleted_at FROM terms WHERE IFNULL(project_id,0)=? AND src_lang=? AND tgt_lang=?
                AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?)""",
-            (pid or 0, entry["src_lang"], entry["tgt_lang"], entry["src_term"], entry["tgt_term"])).fetchone()
+            (pid, entry["src_lang"], entry["tgt_lang"], entry["src_term"], entry["tgt_term"])).fetchone()
         if twin and not twin["deleted_at"]:
             rep.existing["terms"] += 1
             if twin["status"] != entry.get("status", "candidate"):
@@ -447,12 +482,12 @@ def import_payload(conn: sqlite3.Connection, payload: dict, *, project_id: int |
         except ValueError:
             rep.rejected += 1
             continue
-        pid = pmap.get(_ref(r.get("project_ref")), project_id) if r.get("project_ref") is not None else project_id
-        if pid is None:
+        proj = project_of(r)
+        if proj is None:
             rep.rejected += 1
             continue
         cur = conn.execute("INSERT OR IGNORE INTO term_rejections (project_id, lang, term) VALUES (?,?,?)",
-                           (pid, lang, term))
+                           (proj["id"], lang, term))
         rep.created["rejections"] += cur.rowcount
         rep.existing["rejections"] += 1 - cur.rowcount
 

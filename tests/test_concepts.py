@@ -226,11 +226,13 @@ def test_tbx_round_trip_keeps_synonyms_together_and_genders(client, concept):
 
 def test_portable_backup_keeps_concepts(client, concept):
     zip_bytes = client.get(f"/api/projects/{concept}/export").content
-    other = project(client)
-    r = client.post("/api/import", data={"dry_run": "false", "project_id": str(other), "annotate": "false"},
+    name = next(p["name"] for p in client.get("/api/projects").json() if p["id"] == concept)
+    assert client.patch(f"/api/projects/{concept}", json={"name": f"{name} (old)"}).status_code == 200
+    r = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
                     files={"file": ("p.zip", zip_bytes)})
     assert r.status_code == 200, r.text
-    assert shape(client, other) == shape(client, concept)
+    other = next(p["id"] for p in client.get("/api/projects").json() if p["name"] == name)
+    assert other != concept and shape(client, other) == shape(client, concept)
 
 
 def test_deleted_rows_do_not_hold_a_concept_open(client):
