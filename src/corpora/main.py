@@ -1827,6 +1827,10 @@ def update_term(term_id: int, body: TermPatch):
                 raise termbase.TermError("The source term is required")
         except termbase.TermError as exc:
             raise _term_error(exc) from exc
+        if "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower():
+            # another word: the bench's measure and the target example were of the old one
+            changes["evidence"] = ""
+            changes.setdefault("tgt_context", "")
         if changes:
             cols = ", ".join(f"{k}=?" for k in changes)
             merged = {**dict(row), **changes}

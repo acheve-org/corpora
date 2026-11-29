@@ -537,3 +537,44 @@ def test_a_second_save_within_the_second_shows_in_the_target_termbase(client):
     assert status() == "approved"
     assert save(client, p["id"], concept, {str(found["id"]): "admitted"}).status_code == 200
     assert status() == "admitted"
+
+
+def measured(client, p) -> tuple[int, dict]:
+    """A concept whose one translation, *moschettone*, was saved with its evidence and target example."""
+    concept = term(client, p["id"], "mosquetón")["concept_id"]
+    row = add_candidate(client, p["id"], concept, "moschettone").json()
+    assert save(client, p["id"], concept, {}).status_code == 200
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["evidence"]["hits"] == 4 and c["tgt_context"]
+    return concept, row
+
+
+def test_renaming_the_translation_drops_its_evidence_and_target_example(client):
+    p = target_project(client)
+    concept, row = measured(client, p)
+
+    assert client.patch(f"/api/terms/{row['id']}", json={"tgt_term": "sedia"}).status_code == 200
+
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["tgt_term"] == "sedia" and c["evidence"] is None and c["tgt_context"] == ""
+
+
+def test_renaming_the_translation_keeps_a_target_example_sent_with_it(client):
+    p = target_project(client)
+    concept, row = measured(client, p)
+
+    r = client.patch(f"/api/terms/{row['id']}", json={"tgt_term": "sedia", "tgt_context": "Una sedia comoda."})
+
+    assert r.status_code == 200
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["evidence"] is None and c["tgt_context"] == "Una sedia comoda."
+
+
+def test_changing_only_the_case_of_the_translation_keeps_its_evidence(client):
+    p = target_project(client)
+    concept, row = measured(client, p)
+
+    assert client.patch(f"/api/terms/{row['id']}", json={"tgt_term": "Moschettone"}).status_code == 200
+
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["evidence"]["hits"] == 4 and c["tgt_context"]

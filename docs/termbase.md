@@ -58,12 +58,12 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, Job gaps, key term
 | Docs | Target documents it appears in, out of all (`11/41`). |
 | Share | Its hits as a share of all the candidates' hits. |
 | Domain | `domain`: clearly more frequent here than in the target language's base corpus (log-likelihood ≥ 3.84). `general`: not. `not found`: no hits (*Not found in the target documents*: more documents may find it). `no base corpus`: the language has none. |
-| Status | candidate, approved, admitted, superseded, forbidden. Nothing changes until *Save and next*. |
+| Status | candidate, approved, admitted, forbidden, superseded. Nothing changes until *Save and next*. |
 
-- **Matching**: a candidate is counted by lemma, so inflected forms count too. The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
+- **Matching**: a candidate is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and a candidate with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
 - **Lines**: the first 20 concordance lines of the chosen candidate, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
 - **Save and next** measures every candidate again on the server and stores, in one step, each status, the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and one **target example sentence**; then it opens the next entry. *Skip* moves on without saving the statuses (the candidates are already saved).
-- **Evidence ages**: the numbers are those of the day they were measured (*Saved: N hits on date* under the candidate) and are shown only on the bench, never exported. Add target documents and save again to refresh them.
+- **Evidence ages**: the numbers are those of the day they were measured (*Saved: N hits on date* under the candidate) and are shown only on the bench, never exported. Add target documents and save again to refresh them. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
 - **Rejected candidates**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
 - The target example sentence shows as *Target example* in the Termbase detail strip and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
 
