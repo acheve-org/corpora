@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { newCorpus, openScreen, pasteText } from './helpers';
+import { startProject, openScreen, pasteText } from './helpers';
 
-test('aligned texts: import a two-column file, then search source + target', async ({ page }) => {
-  await newCorpus(page, 'Alineados');
+// Skipped: aligned texts are hidden in this version; see docs/aligned-texts.md.
+test.skip('aligned texts: import a two-column file, then search source + target', async ({ page }) => {
+  await startProject(page, 'Alineados');
 
   await page.getByRole('link', { name: '+ Add documents' }).click();
   await page.getByRole('tab', { name: 'Aligned texts' }).click();
@@ -35,7 +36,7 @@ test('aligned texts: import a two-column file, then search source + target', asy
 });
 
 test('job analysis: paste a text and read the coverage report', async ({ page }) => {
-  await newCorpus(page, 'Trabajo');
+  await startProject(page, 'Trabajo');
   await pasteText(page, 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.', {
     row: /Pasted text|Untitled|parque/i,
     timeout: 60_000,
@@ -48,8 +49,9 @@ test('job analysis: paste a text and read the coverage report', async ({ page })
   await expect(page.getByRole('link', { name: /csv/i }).first()).toBeVisible();
 });
 
-test('segment lookup: a segment with one word changed finds its stored match and translation', async ({ page }) => {
-  await newCorpus(page, 'Memoria');
+// Skipped: aligned texts are hidden in this version; see docs/aligned-texts.md.
+test.skip('segment lookup: a segment with one word changed finds its stored match and translation', async ({ page }) => {
+  await startProject(page, 'Memoria');
   await page.getByRole('link', { name: '+ Add documents' }).click();
   await page.getByRole('tab', { name: 'Aligned texts' }).click();
   await page.getByLabel('Aligned file').setInputFiles(join(import.meta.dirname, 'aligned.tsv'));
@@ -70,7 +72,7 @@ test('segment lookup: a segment with one word changed finds its stored match and
 });
 
 test('related terms: words that keep similar company, learned from the corpus', async ({ page }) => {
-  await newCorpus(page, 'Animales');
+  await startProject(page, 'Animales');
   const animals = ['perro', 'gato', 'caballo', 'conejo'];
   const things = ['coche', 'camión', 'autobús', 'furgón'];
   const withAnimals = ['come carne fresca', 'duerme cerca del jardín', 'tiene mucho pelo suave', 'corre por el campo verde'];

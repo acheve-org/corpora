@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { addDocuments, newCorpus, openScreen, pasteText } from './helpers';
+import { addDocuments, startProject, openScreen, pasteText } from './helpers';
 
 const TERM = 'parque eólico';
 
@@ -15,7 +15,7 @@ async function modifier(page: Page): Promise<'Meta' | 'Control'> {
 }
 
 test('translator workflow', async ({ page }) => {
-  await newCorpus(page, 'Eolica');
+  await startProject(page, 'Eolica');
 
   await addDocuments(page, join(import.meta.dirname, 'seed.txt'));
 
@@ -58,7 +58,7 @@ test('translator workflow', async ({ page }) => {
 });
 
 test('a document title is shown as literal text', async ({ page }) => {
-  await newCorpus(page, 'Escape');
+  await startProject(page, 'Escape');
   const title = '<script>x</script>';
 
   await pasteText(page, 'Un texto breve sobre el parque eólico.', { title, row: /<script>x<\/script>/ });

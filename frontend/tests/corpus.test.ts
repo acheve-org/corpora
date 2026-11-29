@@ -21,7 +21,10 @@ async function load(corpora: unknown[], parallelDocs = 0) {
 
 const c = (id: number) => ({ id, name: `c${id}`, lang: 'en', project_id: null, docs: 1, tokens: 10 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 describe('corpusStore', () => {
   it('has a null currentId with no corpora', async () => {
@@ -66,6 +69,24 @@ describe('corpusStore', () => {
     const base = { ...c(1), is_reference: 1, role: null };
     const { corpusStore } = await load([base, { ...c(5), project_id: 8, role: 'source' }]);
     corpusStore.currentId = 99;
+    await corpusStore.reload();
+    expect(corpusStore.currentId).toBe(5);
+  });
+
+  it('a fresh page comes back to the working side chosen before (remembered in localStorage)', async () => {
+    const source = { ...c(3), project_id: 7, role: 'source' };
+    const target = { ...c(4), project_id: 7, role: 'target' };
+    const first = await load([source, target]);
+    await first.corpusStore.reload();
+    await first.corpusStore.select(4);
+    const again = await load([source, target]); // a new module: what a page reload gets
+    await again.corpusStore.reload();
+    expect(again.corpusStore.currentId).toBe(4);
+  });
+
+  it('a remembered corpus that is gone falls back to a project source side', async () => {
+    localStorage.setItem('corpora.corpus', '99');
+    const { corpusStore } = await load([{ ...c(5), project_id: 8, role: 'source' }]);
     await corpusStore.reload();
     expect(corpusStore.currentId).toBe(5);
   });

@@ -17,8 +17,8 @@ test('the interface switches between English, Spanish and Italian and remembers 
   await setInterfaceLanguage(page, 'IT');
   await expect(title).toHaveText('Fonti');
   await page.goto('/#/projects');
-  await expect(page.getByRole('button', { name: 'New corpus' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Nuovo corpus' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New project' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nuovo progetto' })).toBeVisible();
 
   await setInterfaceLanguage(page, 'EN');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');

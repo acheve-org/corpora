@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { newCorpus, openScreen, pasteText } from './helpers';
+import { startProject, openScreen, pasteText } from './helpers';
 
 test('a long concordance renders a window of rows and still scrolls to the end', async ({ page }) => {
-  await newCorpus(page, 'Larga');
+  await startProject(page, 'Larga');
 
   const sentence = 'El contrato número N se firma hoy en la oficina del cliente con todos los socios presentes.';
   const text = Array.from({ length: 1200 }, (_, i) => sentence.replace('N', String(i))).join(' ');

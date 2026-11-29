@@ -5,7 +5,7 @@
 - Data lives in the `corpora-data` volume (`CORPORA_DATA_DIR`).
 - **Backup and Trash** screen:
   - Whole database: zip with a consistent copy of the database.
-  - Single projects: export and import.
+  - Single projects: export and import. An export (format version 2) carries the project's pair and both sides. On import, a project merges into an existing live project with the same name **and** the same pair; a same-name project with another pair is created as `name (2)`, `name (3)`… Each side lands on the matching side by its role. A file without a pair, or from an older version of Corpora, is refused.
   - Optional passphrase for encrypted backups: [security.md](security.md#encrypted-backups).
 - Volume-level backup:
 
@@ -13,15 +13,17 @@
 docker run --rm -v corpora-data:/d -v $PWD:/b alpine tar czf /b/corpora-backup.tgz -C /d .
 ```
 
-- Deleted corpora, documents and terms stay in the Trash 30 days (adjustable), then are removed.
+- Deleted projects, base corpora, documents and terms stay in the Trash 30 days (adjustable), then are removed.
+  - A deleted project is **one** row (*Projects*), with its pair: both sides, their documents, its termbase, stop list and job reports go and come back with it. A project's side cannot be trashed or restored on its own.
+  - *Base corpora* are listed apart. Documents and terms trashed one by one stay listed while their project is live; they are hidden, and purged, with the project.
 
 ## Database upgrades
 
 - Schema versioned with `PRAGMA user_version`; migrations in `db.py`.
 - Before migrating, a copy is written beside the database: `corpus.db.bak-v<old version>`.
 - A database from a newer Corpora is refused, not corrupted.
-- Projects are mandatory for working corpora. The first start of this version (migration v15) creates a project named `General` (only if a working corpus had no project) and moves those corpora into it. Termbase entries without a project stay in the general termbase shared by all projects. An unsaved candidate basket kept in the browser for a project-less corpus is not carried over to `General`.
-- Importing a backup puts working corpora without a project into `General`.
+- **v17 (projects with a language pair)**: a project now translates from a fixed source language into a fixed target language and owns two sides. Projects made before it have no pair and cannot be given one, so the first start of this version **deletes** all projects, their working corpora (documents, annotations, job reports, trashed ones included), every termbase entry and every stop list. Languages, base corpora (live or trashed) and settings are kept. The general termbase is gone with it. Nothing is lost for good: the usual pre-migration copy (`corpus.db.bak-v16`) holds the old data. To keep working on an old project, create it again with its pair and re-add its documents.
+- Before v17, migration v15 made projects mandatory for working corpora and created a project named `General` for corpora without one; v17 deletes it with the rest.
 
 ## Logging
 

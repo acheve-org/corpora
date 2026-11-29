@@ -14,6 +14,27 @@ export interface Scope {
 
 const emptyScope = (): Scope => ({ tags: '', type: '', from: '', to: '' });
 
+// The working corpus (a project's side) is remembered in localStorage, so a reload comes back to it.
+const KEY = 'corpora.corpus';
+
+function remembered(): number | null {
+  try {
+    const v = Number(localStorage.getItem(KEY));
+    return Number.isInteger(v) && v > 0 ? v : null;
+  } catch {
+    return null; // storage unavailable: start from the first project
+  }
+}
+
+function remember(id: number | null): void {
+  try {
+    if (id === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, String(id));
+  } catch {
+    // the choice just won't survive a reload
+  }
+}
+
 interface CorpusStore {
   list: Corpus[];
   currentId: number | null;
@@ -46,8 +67,11 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
       corpusStore.list = await get<Corpus[]>('/api/corpora');
       corpusStore.failed = false;
       const keep = corpusStore.list.some((c) => c.id === corpusStore.currentId);
-      // Otherwise the first project's source side; never a base corpus, nothing without a project.
-      const fallback = corpusStore.list.find((c) => c.role === 'source')?.id ?? null;
+      // On a fresh page, the side worked on before; otherwise the first project's source side.
+      // Never a base corpus, nothing without a project.
+      const saved = remembered();
+      const savedSide = corpusStore.list.some((c) => c.id === saved && c.role);
+      const fallback = savedSide ? saved : (corpusStore.list.find((c) => c.role === 'source')?.id ?? null);
       const target = keep ? corpusStore.currentId : fallback;
       if (target !== corpusStore.currentId) await corpusStore.select(target);
       else await loadAligned();
@@ -61,6 +85,7 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
 
   async select(id) {
     corpusStore.currentId = id;
+    remember(id);
     corpusStore.scope = emptyScope();
     corpusStore.aligned = false;
     corpusStore.loaded = false;

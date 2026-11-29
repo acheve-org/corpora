@@ -5,17 +5,18 @@
   </picture>
 </h1>
 
-Self-hosted tool for translators: build **monolingual reference corpora** (in the languages you set up) from chosen URLs and client documents, then explore them.
+Self-hosted tool for translators. A **project** is one translation job, from one language into another: its **Source** side holds the texts to translate, its **Target** side the target-language reference documents (from chosen URLs and client documents) you explore to find how each concept is said.
 
 - Local only: one SQLite file in a Docker volume.
 - No external services, except fetching the URLs you ask for.
 
 ## Features
 
-- **Corpora** from URLs (single, lists, or an index page), uploads (DOCX, PDF with OCR, XLSX/CSV, XLIFF, SRT…) and pasted text; projects, tags, text types and dates to group and filter.
+- **Projects** with a fixed language pair (e.g. `es → it`) and two sides, Source and Target, switched in the header.
+- **Documents** from URLs (single, lists, or an index page), uploads (DOCX, PDF with OCR, XLSX/CSV, XLIFF, SRT…) and pasted text; tags, text types and dates to filter.
 - **Analyses**: frequency, concordance (KWIC, wildcards, an advanced token query language), collocations, n-grams, keyness, dispersion plot, word cloud, related terms.
-- **Aligned texts**: import TMX/XLIFF or align two documents, search source and target side by side, find equivalents, look up segments by match percentage, export TMX.
-- **Termbase**: build terminology from any result, concepts with synonyms, TBX/Excel/CSV import and export, term checks in concordances.
+- **Aligned texts** (TMX/XLIFF import, aligning two documents, equivalents, segment lookup) are not available in this version: see [docs/aligned-texts.md](docs/aligned-texts.md).
+- **Termbase** per project, in the project's direction: build terminology from any result, concepts with synonyms, TBX/Excel/CSV import and export, term checks in concordances.
 - **Job analysis**: coverage, gaps, key terms and known terms of a text you are about to translate, with a leverage estimate.
 - **Languages** you choose: add, edit or remove them, with a spaCy model, OCR data and a base corpus for each.
 - Interface in English, Spanish and Italian; optional password and encrypted backups.
@@ -36,15 +37,15 @@ Configuration: [Getting started](docs/getting-started.md). Backups: [Operations]
 
 | Page | Contents |
 |---|---|
-| [Getting started](docs/getting-started.md) | Install and run, the basic workflow, projects, document details and filters |
+| [Getting started](docs/getting-started.md) | Install and run, the basic workflow, projects and their two sides, document details and filters |
 | [Importing documents](docs/importing.md) | Supported formats, PDF layout and quality, OCR, language check, near-duplicates, limits |
 | [Analyses](docs/analysis.md) | Frequency, concordance, collocations, n-grams, keyness, **advanced query language**, related terms |
-| [Aligned texts](docs/aligned-texts.md) | Translation memories (TMX, XLIFF), aligning documents, equivalents, segment lookup, TMX export |
+| [Aligned texts](docs/aligned-texts.md) | Not available in this version; how translation memories, aligning documents, equivalents and segment lookup worked |
 | [Termbase](docs/termbase.md) | Adding, reviewing, importing and exporting terminology (TBX, Excel, CSV) |
 | [Job analysis](docs/job-analysis.md) | Analysing a text before translating it; saved reports |
 | [Languages](docs/languages.md) | Setting up languages, their models, OCR data and base corpora |
 | [Base corpora](docs/base-corpora.md) | General-language reference corpora and how to build a reliable one |
-| [The interface](docs/interface.md) | Layout, keyboard shortcuts, interface language |
+| [The interface](docs/interface.md) | Layout, the context header and side switch, first-run checklist, keyboard shortcuts, interface language |
 | [Accessibility](docs/accessibility.md) | Colour contrast (checked by the test suite), non-colour cues, keyboard and screen readers |
 | [Password and encryption](docs/security.md) | Login, reverse proxy, encrypted backups, what is and is not protected |
 | [Operations](docs/operations.md) | Backup and trash, upgrades, logging, offline model installs, performance, known limitations |
