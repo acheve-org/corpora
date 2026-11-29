@@ -11,8 +11,8 @@
   import { act, still, watch, work } from '../lib/addDocuments.svelte';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { hrefFor } from '../lib/router.svelte';
-  import { t, fmt } from '../lib/i18n';
-  import { JOBS_DONE, jobLogs } from '../lib/jobs.svelte';
+  import { t, fmt, fmtDateTime } from '../lib/i18n';
+  import { JOBS_DONE, dismissJobs, undismissedJobs } from '../lib/jobs.svelte';
   import { sideOf } from '../lib/projects.svelte';
   import { messages } from '../lib/messages.svelte';
   import { viewport } from '../lib/viewport.svelte';
@@ -25,7 +25,8 @@
   import Button from '../lib/ui/Button.svelte';
   import CorpusSizeGauge from '../lib/ui/CorpusSizeGauge.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
-  import { cellValue, rowMatchesFilter, type Column } from '../lib/ui/DataTable.types';
+  import ImportSummary from '../lib/ui/ImportSummary.svelte';
+  import { cellValue, rowMatchesFilter, type Column, type SortState } from '../lib/ui/DataTable.types';
   import Dialog from '../lib/ui/Dialog.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
@@ -41,14 +42,20 @@
   // Compared by key (id) inside DataTable, never by identity.
   let selected = $state.raw<Doc | null>(null);
   let filter = $state('');
+  // Newest first by default, so a fresh import is at the top; the header click still cycles the order.
+  let sort = $state<SortState | null>({ key: 'added', dir: 'desc' });
   let loading = $state(false);
   let loadedOnce = $state(false);
   let facets = $state.raw<Facets>(emptyFacets());
   // Jobs are followed app-wide (lib/jobs): leaving this screen does not stop them.
-  const jobLog = $derived.by(() => {
+  // Summarised in one toolbar chip (with the details in its popover) until dismissed.
+  const jobLog = $derived(corpusStore.currentId === null ? [] : undismissedJobs(corpusStore.currentId));
+
+  function dismissJobLog(): void {
     const id = corpusStore.currentId;
-    return id === null ? [] : (jobLogs.by[id] ?? []).slice(-8).reverse();
-  });
+    const top = Math.max(0, ...jobLog.map((j) => j.id));
+    if (id !== null && top) dismissJobs(id, top);
+  }
   let tableEl: HTMLElement | undefined = $state();
   let seq = 0;
 
@@ -137,6 +144,7 @@
     { key: 'doc_date', label: t('src.col.date'), width: '6.5rem' },
     { key: 'tags', label: t('src.col.tags'), width: 'minmax(8rem, 1fr)', value: (d) => d.tags.join(', ') },
     { key: 'n_tokens', label: t('src.col.words'), num: true, width: '6rem' },
+    { key: 'added', label: t('src.added'), width: '11rem', value: (d) => fmtDateTime(d.added), sortValue: (d) => `${d.added} ${String(d.id).padStart(10, '0')}` },
     { key: 'checks', label: t('src.col.checks'), width: '10rem', value: (d) => checks(d).map((c) => c.label).join(' ') },
   ];
 
@@ -348,6 +356,8 @@
     <span class="muted">{d.doc_date}</span>
   {:else if col.key === 'tags'}
     <span class="badges">{#each d.tags as tag (tag)}<Badge kind="neutral" label={tag} />{/each}</span>
+  {:else if col.key === 'added'}
+    <span class="muted">{fmtDateTime(d.added)}</span>
   {:else if col.key === 'n_tokens'}
     {fmt(d.n_tokens)}
   {:else if col.key === 'checks'}
@@ -415,6 +425,7 @@
         <span class="count" aria-live="polite">{checked.size ? t('src.selected', { n: checked.size }) : count}</span>
       {/if}
       <CorpusSizeGauge {docs} side={sideOf(corpusStore.current)} />
+      <ImportSummary jobs={jobLog} row={jobRow} ondismiss={dismissJobLog} />
       {#if docs.length}
         <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
       {/if}
@@ -442,12 +453,6 @@
       {/if}
     </div>
 
-    {#if jobLog.length}
-      <ul class="jobs" aria-live="polite" aria-label={t('jobs.label')}>
-        {#each jobLog as j (j.id)}{@render jobRow(j)}{/each}
-      </ul>
-    {/if}
-
     <!-- The table scrolls on its own; the selected document's panel sits beside it (over it when narrower). -->
     <div class="split">
       <!-- svelte-ignore a11y_no_static_element_interactions (Esc in the documents grid closes the panel, Space ticks) -->
@@ -463,6 +468,7 @@
             rowKey={(d) => d.id}
             bind:selected
             bind:filter
+            bind:sort
             {loading}
             {cell}
             onactivate={openEdit}
@@ -494,7 +500,7 @@
             <dd>{d.lang_check}</dd>
             {#if d.segmented && d.pair_doc_id}<dt>{t('src.check.aligned')}</dt><dd>{t('src.check.alignedHint')}</dd>{/if}
             <dt>{t('src.added')}</dt>
-            <dd>{d.added}</dd>
+            <dd>{fmtDateTime(d.added)}</dd>
           </dl>
           <div class="panel-actions">
             <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id) })}>{t('src.read')}</a>
@@ -625,14 +631,9 @@
     gap: var(--s-2);
     padding: var(--s-1) 0;
   }
-  .jobs {
-    margin: 0;
-    padding: var(--s-1) var(--s-3);
-    list-style: none;
-    font-size: var(--fs-small);
-  }
   .job {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s-2);
   }

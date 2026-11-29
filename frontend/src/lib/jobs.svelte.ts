@@ -99,6 +99,24 @@ export const JOBS_DONE = 'jobs-done';
 /** The last job list seen per tracked corpus, for the job logs of Sources and Base corpora. */
 export const jobLogs = $state<{ by: Record<number, Job[]> }>({ by: {} });
 
+/**
+ * Per corpus, the highest job id the user dismissed from the import summary of Sources: jobs up to it are no
+ * longer summarised there (they stay on the server). Kept here so a dismissal survives leaving the screen.
+ */
+export const dismissedJobs = $state<{ by: Record<number, number> }>({ by: {} });
+
+/** Hides the jobs of a corpus up to `upTo` (a job id) from the import summary. */
+export function dismissJobs(corpusId: number, upTo: number): void {
+  if ((dismissedJobs.by[corpusId] ?? 0) >= upTo) return;
+  dismissedJobs.by = { ...dismissedJobs.by, [corpusId]: upTo };
+}
+
+/** The jobs of a corpus the import summary shows: those after the last dismissal, oldest first. */
+export function undismissedJobs(corpusId: number): Job[] {
+  const upTo = dismissedJobs.by[corpusId] ?? 0;
+  return (jobLogs.by[corpusId] ?? []).filter((j) => j.id > upTo);
+}
+
 // One live watcher per corpus, owned by this module so it survives screen changes.
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- stop functions, not state
 const tracked = new Map<number, () => void>();
@@ -139,6 +157,9 @@ export function untrackJobs(corpusId: number): void {
   const { [corpusId]: _gone, ...rest } = jobLogs.by;
   void _gone;
   jobLogs.by = rest;
+  const { [corpusId]: _upTo, ...kept } = dismissedJobs.by;
+  void _upTo;
+  dismissedJobs.by = kept;
 }
 
 /** Stops every tracked watcher and forgets the logs (app teardown, tests). */
@@ -146,6 +167,7 @@ export function stopAllJobs(): void {
   for (const stop of tracked.values()) stop();
   tracked.clear();
   jobLogs.by = {};
+  dismissedJobs.by = {};
 }
 
 /**

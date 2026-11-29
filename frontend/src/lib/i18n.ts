@@ -24,3 +24,14 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 export function fmt(n: number, opts?: Intl.NumberFormatOptions): string {
   return n.toLocaleString(locale.code, opts);
 }
+
+/**
+ * A stored UTC timestamp (SQLite `CURRENT_TIMESTAMP`, "YYYY-MM-DD HH:MM:SS") as a local date and time in the
+ * conventions of the interface language. Anything that is not such a timestamp is returned unchanged.
+ */
+export function fmtDateTime(utc: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(utc);
+  if (!m) return utc;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)));
+  return d.toLocaleString(locale.code, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
