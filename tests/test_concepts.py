@@ -196,9 +196,10 @@ def shape(client, pid):
 def test_spreadsheet_round_trip_keeps_concepts_and_term_data(client, concept):
     other = project(client)
     data = export(client, concept, "xlsx")
-    pre = client.post("/api/terms/import/preview", files={"file": ("t.xlsx", data)}).json()
+    pre = client.post("/api/terms/import/preview", files={"file": ("t.xlsx", data)},
+                      data={"project_id": str(other)}).json()
     assert {"src_gender", "tgt_note", "concept"} <= set(pre["mapping"])
-    r = do_import(client, "t.xlsx", data, project_id=str(other), src_lang="es", tgt_lang="it", mapping=pre["mapping"])
+    r = do_import(client, "t.xlsx", data, project_id=str(other), mapping=pre["mapping"])
     assert r.status_code == 200 and r.json()["rejected"] == 0, r.text
     assert shape(client, other) == shape(client, concept)
     a = {t["src_term"]: t for t in rows(client, concept)}

@@ -1801,18 +1801,17 @@ def export_terms(format: str = "tbx", project: str = "", status: str = "approved
 
 
 # --------------------------------------------------------------------------- glossary import (T03)
-async def _import_input(file: UploadFile, project_id: int | None):
+async def _import_input(file: UploadFile, project_id: int):
     data = await file.read(termimport.MAX_BYTES + 1)
-    if project_id is not None:
-        with db.session() as conn:
-            _project(conn, project_id)
+    with db.session() as conn:
+        _project(conn, project_id)
     return data, file.filename or ""
 
 
 @app.post("/api/terms/import/preview")
-async def import_preview(file: UploadFile = File(...)):
+async def import_preview(file: UploadFile = File(...), project_id: int = Form(...)):
     """The first rows of a spreadsheet and a guessed column mapping (or just `kind: tbx`)."""
-    data, name = await _import_input(file, None)
+    data, name = await _import_input(file, project_id)
     try:
         return termimport.preview(data, name)
     except termimport.ImportFailure as exc:
@@ -1820,12 +1819,13 @@ async def import_preview(file: UploadFile = File(...)):
 
 
 @app.post("/api/terms/import")
-async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True), project_id: int | None = Form(None),
-                       src_lang: str = Form(""), tgt_lang: str = Form(""), mapping: str = Form("{}"),
-                       header: bool = Form(True), default_status: str = Form("candidate")):
-    """Import a glossary (.xlsx, .csv, .tsv, .tbx). `dry_run` (the default) only reports what would be added,
-    skipped as duplicates and rejected; send the same request with dry_run=false to store the new rows.
-    `mapping` is JSON {field: column index (0-based)} for a spreadsheet; a TBX file needs none."""
+async def import_terms(file: UploadFile = File(...), project_id: int = Form(...), dry_run: bool = Form(True),
+                       mapping: str = Form("{}"), header: bool = Form(True), default_status: str = Form("candidate")):
+    """Import a glossary (.xlsx, .csv, .tsv, .tbx) into the project, in its language pair. `dry_run` (the default)
+    only reports what would be added, skipped as duplicates and rejected; send the same request with dry_run=false
+    to store the new rows. `mapping` is JSON {field: column index (0-based)} for a spreadsheet, whose columns are
+    read the project's way; a TBX file needs none, is swapped when written the other way round (`swapped`), and
+    its terms in other languages are rejected."""
     data, name = await _import_input(file, project_id)
     try:
         columns = json.loads(mapping or "{}")
@@ -1835,8 +1835,8 @@ async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True),
         raise HTTPException(400, "mapping must be a JSON object {field: column index}") from exc
     try:
         with db.session() as conn:
-            return termimport.run(conn, data, name, project_id=project_id, src_lang=src_lang, tgt_lang=tgt_lang,
-                                  mapping=columns, header=header, default_status=default_status, dry_run=dry_run)
+            return termimport.run(conn, data, name, project_id=project_id, mapping=columns, header=header,
+                                  default_status=default_status, dry_run=dry_run)
     except termimport.ImportFailure as exc:
         raise _term_error(exc) from exc
 
