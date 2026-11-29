@@ -95,13 +95,14 @@ const AREA_OF: Record<string, string> = {
   Candidates: 'Terms',
   'Check text': 'Terms',
   Job: 'Job',
+  Validate: 'Job',
   Languages: 'Settings',
   Projects: 'Settings',
   'Backup and Trash': 'Settings',
 };
 
 /** Single-screen areas have no tab strip. */
-const SINGLE = new Set(['Corpus', 'Job']);
+const SINGLE = new Set(['Corpus']);
 
 /** Opens a screen by its display name: the rail area first, then its tab (through More when folded). */
 export async function openScreen(page: Page, name: string): Promise<void> {
@@ -116,8 +117,13 @@ export async function openScreen(page: Page, name: string): Promise<void> {
   await expect(strip).toBeVisible();
   const tab = strip.getByRole('link', { name, exact: true });
   const more = strip.getByRole('button', { name: 'More' });
-  await expect(tab.or(more).first()).toBeVisible(); // the strip measures itself after it renders
-  if (!(await tab.isVisible())) await more.click();
+  // The strip measures itself after it renders, and right after a change of area it may still show the previous
+  // area's More for a moment: retry until the tab itself is visible, opening More only when it is really there.
+  await expect(async () => {
+    if (await tab.isVisible()) return;
+    await more.click({ timeout: 1_000 });
+    await expect(tab).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await tab.click();
   // The route changes after the click: wait for it, or the next step may act on the screen being left.
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
