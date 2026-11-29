@@ -24,7 +24,7 @@ def _clean(client):
 
 
 def add(client, **fields):
-    body = {"src_lang": "es", "src_term": "vivienda", "tgt_term": "abitazione", "status": "approved", **fields}
+    body = {"src_term": "vivienda", "tgt_term": "abitazione", "status": "approved", **fields}
     r = client.post("/api/terms", json=body)
     assert r.status_code == 201, r.text
     return r.json()
@@ -78,12 +78,11 @@ def test_a_source_synonym_joins_the_concept_by_id(client):
     assert listed == {"vivienda": first["concept_id"], "domicilio": first["concept_id"]}
 
 
-def test_joining_a_concept_checks_project_and_language_pair(client):
+def test_joining_a_concept_checks_the_project(client):
     p1, p2 = project(client), project(client)
     first = add(client, project_id=p1)
-    for body in (dict(project_id=p2), dict(project_id=p1, src_lang="it", src_term="abitazione", tgt_term="vivienda"),
-                 dict(project_id=p1, concept_id=999999)):
-        r = client.post("/api/terms", json={"src_lang": "es", "src_term": "domicilio", "tgt_term": "x",
+    for body in (dict(project_id=p2), dict(project_id=p1, concept_id=999999)):
+        r = client.post("/api/terms", json={"src_term": "domicilio", "tgt_term": "x",
                                             "concept_id": first["concept_id"], **body})
         assert r.status_code == 400 and "concept" in r.json()["detail"].lower()
 
@@ -104,17 +103,17 @@ def test_gender_number_and_notes_are_stored_per_term(client):
 @pytest.mark.parametrize("word,expected", [("m", "masculine"), ("F", "feminine"), ("femminile", "feminine"),
                                             ("maschile", "masculine"), ("femenino", "feminine"), ("", "")])
 def test_friendly_gender_words(word, expected):
-    assert termbase.clean({"src_term": "x", "src_lang": "es", "src_gender": word})["src_gender"] == expected
+    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_lang": "it", "src_gender": word})["src_gender"] == expected
 
 
 @pytest.mark.parametrize("word,expected", [("sg", "singular"), ("PL", "plural"), ("plurale", "plural"), ("mass", "mass")])
 def test_friendly_number_words(word, expected):
-    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_number": word})["tgt_number"] == expected
+    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_lang": "it", "tgt_number": word})["tgt_number"] == expected
 
 
 def test_bad_values_are_refused(client):
     for body in ({"src_gender": "robot"}, {"tgt_number": "many"}, {"src_note": "x" * 2001}):
-        r = client.post("/api/terms", json={"src_lang": "es", "src_term": "a", "tgt_term": "b", **body})
+        r = client.post("/api/terms", json={"project_id": project(client), "src_term": "a", "tgt_term": "b", **body})
         assert r.status_code == 400, body
 
 

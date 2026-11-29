@@ -1589,7 +1589,10 @@ def list_rejections(corpus_id: int):
 @app.post("/api/corpora/{corpus_id}/rejections")
 def reject_terms(corpus_id: int, body: RejectionIn):
     with db.session() as conn:
-        return {"added": candidates.reject(conn, _corpus(conn, corpus_id), body.terms)}
+        corpus = _corpus(conn, corpus_id)
+        if corpus["project_id"] is None:
+            raise HTTPException(400, "A base corpus has no stop list: drop terms in a project")
+        return {"added": candidates.reject(conn, corpus, body.terms)}
 
 
 @app.post("/api/corpora/{corpus_id}/rejections/restore")
@@ -1607,9 +1610,7 @@ def term_status(corpus_id: int, body: RejectionIn):
 
 
 class TermIn(BaseModel):
-    project_id: int | None = None
-    src_lang: str
-    tgt_lang: str = ""
+    project_id: int                    # the entry takes the project's language pair
     src_term: str
     tgt_term: str = ""
     pos: str = ""
@@ -1655,16 +1656,14 @@ def _term_error(exc: Exception) -> HTTPException:
 
 
 @app.get("/api/terms")
-def list_terms(project: str = "", src_lang: str = "", tgt_lang: str = "", status: str = "", q: str = "",
-               limit: int = Query(5000, le=20000), sort: str = "", dir: str = "asc", domain: str = "",
-               pos: str = "", modified_since: str = ""):
-    """Termbase entries. project: '' (all), 'none' (general termbase) or a project id. status: comma list.
+def list_terms(project: str = "", status: str = "", q: str = "", limit: int = Query(5000, le=20000), sort: str = "",
+               dir: str = "asc", domain: str = "", pos: str = "", modified_since: str = ""):
+    """Termbase entries. project: '' (every live project) or a project id. status: comma list.
     sort: a column name (src_term, tgt_term, pos, status, domain, updated...), dir: asc or desc;
     domain, pos and modified_since (YYYY-MM-DD) filter."""
     try:
         with db.session() as conn:
-            return termbase.list_terms(conn, project, src_lang, tgt_lang,
-                                       tuple(x for x in status.split(",") if x), q, limit, sort=sort,
+            return termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x), q, limit, sort=sort,
                                        desc=dir == "desc", domain=domain, pos=pos, modified_since=modified_since)
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
@@ -1672,14 +1671,14 @@ def list_terms(project: str = "", src_lang: str = "", tgt_lang: str = "", status
 
 @app.post("/api/terms", status_code=201)
 def create_term(body: TermIn):
-    try:
-        entry = termbase.clean(body.model_dump(exclude={"project_id", "concept_id"}))
-        termbase.check_consistency(entry)
-    except termbase.TermError as exc:
-        raise _term_error(exc) from exc
     with db.session() as conn:
-        if body.project_id is not None:
-            _project(conn, body.project_id)
+        project = _project(conn, body.project_id)
+        try:
+            entry = termbase.clean({**body.model_dump(exclude={"project_id", "concept_id"}),
+                                    "src_lang": project["src_lang"], "tgt_lang": project["tgt_lang"]})
+            termbase.check_consistency(entry)
+        except termbase.TermError as exc:
+            raise _term_error(exc) from exc
         termbase.drop_trashed_twin(conn, body.project_id, entry["src_lang"], entry["tgt_lang"], entry["src_term"],
                                    entry["tgt_term"])
         try:
@@ -1773,8 +1772,7 @@ _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
 
 
 @app.get("/api/terms/export")
-def export_terms(format: str = "tbx", project: str = "", src_lang: str = "", tgt_lang: str = "",
-                 status: str = "approved,admitted", ids: str = ""):
+def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted", ids: str = ""):
     """Download the termbase as `tbx` (ISO 30042:2019), `tbx2` (ISO 30042:2008, most CAT tools),
     `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates.
     `ids=1,2,3` exports exactly those entries (any status), e.g. the glossary of an analysed job."""
@@ -1784,10 +1782,9 @@ def export_terms(format: str = "tbx", project: str = "", src_lang: str = "", tgt
         with db.session() as conn:
             if ids:
                 wanted = {int(x) for x in ids.split(",") if x.strip().isdigit()}
-                rows = [r for r in termbase.list_terms(conn, project, src_lang, tgt_lang) if r["id"] in wanted]
+                rows = [r for r in termbase.list_terms(conn, project) if r["id"] in wanted]
             else:
-                rows = termbase.list_terms(conn, project, src_lang, tgt_lang,
-                                           tuple(x for x in status.split(",") if x))
+                rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
     if format == "csv":
@@ -1845,18 +1842,22 @@ async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True),
 # --------------------------------------------------------------------------- check text (termbase hits)
 class CheckTextIn(BaseModel):
     text: str = Field(max_length=termhits.MAX_CHECK_CHARS)
-    lang: str = ""            # language of the text: the corpus's (a source segment) or the other (a draft translation)
+    lang: str = ""            # the project's source language (a source segment) or target one (a draft translation)
 
 
 @app.post("/api/corpora/{corpus_id}/check-text")
 def check_text(corpus_id: int, body: CheckTextIn):
-    """Mark the termbase hits of the corpus's project (and the general termbase) in a pasted source segment or
-    draft translation, and flag forbidden translations. Returns the text per line with character offsets."""
+    """Mark the termbase hits of the corpus's project in a pasted source segment or draft translation, and flag
+    forbidden translations. `lang` is the project's source or target language (default: the corpus's). Returns the
+    text per line with character offsets."""
     with db.session() as conn:
         corpus = _corpus(conn, corpus_id)
+        if corpus["project_id"] is None:
+            raise HTTPException(400, "A base corpus has no termbase: check the text in a project")
+        project = _project(conn, corpus["project_id"])
         lang = body.lang or corpus["lang"]
-        if lang not in nlp.SUPPORTED:
-            raise HTTPException(400, f"lang must be one of {', '.join(nlp.SUPPORTED)}")
+        if lang not in (project["src_lang"], project["tgt_lang"]):
+            raise HTTPException(400, f"lang must be {project['src_lang']} or {project['tgt_lang']}")
         if not body.text.strip():
             raise HTTPException(400, "Paste the text to check")
         return termhits.check(conn, corpus["project_id"], lang, body.text)

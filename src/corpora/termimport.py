@@ -381,7 +381,7 @@ def run(conn, data: bytes, filename: str, *, project_id: int | None, src_lang: s
     else:
         if not src_lang:
             raise ImportFailure("Choose the source language")
-        default = tgt_lang or termbase.other_lang(src_lang)
+        default = tgt_lang or next((code for code in nlp.SUPPORTED if code != src_lang), None)
         if not default:
             raise ImportFailure("A termbase needs two languages: add a second one in the Languages screen")
         tgt_lang = default

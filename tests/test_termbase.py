@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 
 from corpora import analysis, db, termbase, termexport
 
-from .test_api import ES_TEXT, default_project, make_corpus
+from .test_api import ES_TEXT, default_project, make_corpus, make_project
 from .test_migrations import stop_at
 from .test_projects import doc, project
 
@@ -16,7 +16,7 @@ NS3 = "{urn:iso:std:iso:30042:ed-2}"
 
 
 def term(client, **fields):
-    body = {"src_lang": "es", "src_term": "contrato", "tgt_term": "contratto", "status": "approved",
+    body = {"src_term": "contrato", "tgt_term": "contratto", "status": "approved",
             "project_id": default_project(client), **fields}
     return client.post("/api/terms", json=body)
 
@@ -28,6 +28,33 @@ def _clean_terms(client):
 
 
 # --------------------------------------------------------------------------- CRUD & validation
+def test_term_languages_come_from_the_project(client):
+    p = make_project(client, "it", "es")
+    r = client.post("/api/terms", json={"project_id": p["id"], "src_term": "abitazione", "tgt_term": "vivienda",
+                                        "status": "approved"})
+    assert r.status_code == 201, r.text
+    [row] = client.get("/api/terms", params={"project": p["id"]}).json()
+    assert (row["src_lang"], row["tgt_lang"]) == ("it", "es")
+
+
+def test_term_without_project_is_refused(client):
+    assert client.post("/api/terms", json={"src_term": "x"}).status_code == 422
+    assert client.get("/api/terms", params={"project": "none"}).status_code == 400
+
+
+def test_all_projects_means_the_live_ones(client):
+    gone = make_project(client)
+    term(client, project_id=gone["id"])
+    term(client, src_term="plazo")
+    with db.session() as conn:
+        conn.execute("UPDATE projects SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", (gone["id"],))
+    try:
+        assert [t["src_term"] for t in client.get("/api/terms").json()] == ["plazo"]
+    finally:
+        with db.session() as conn:
+            conn.execute("UPDATE projects SET deleted_at=NULL WHERE id=?", (gone["id"],))
+
+
 def test_create_list_update_delete(client):
     pid = project(client)
     r = term(client, project_id=pid, pos="NOUN", domain="legal", context="El contrato establece las reglas.",
@@ -52,8 +79,6 @@ def test_validation(client):
     assert term(client, src_term="  ").status_code == 400
     assert term(client, status="maybe").status_code == 400
     assert term(client, pos="gerund").status_code == 400
-    assert term(client, src_lang="fr").status_code == 400
-    assert term(client, tgt_lang="es").status_code == 400                               # same as source
     assert term(client, src_term="x" * 201).status_code == 400
     assert term(client, project_id=9999).status_code == 404
     r = term(client, tgt_term="", status="approved")
@@ -95,7 +120,7 @@ def test_list_filters(client):
     assert ids(project=default) == ["Garantía", "plazo"] and ids(project=str(pid)) == ["contrato"]
     assert ids(status="approved,forbidden") == ["contrato", "Garantía"]
     assert ids(q="garan") == ["Garantía"] and ids(q="TERMINE") == ["plazo"] and ids(q="%") == []
-    assert ids(src_lang="it") == [] and client.get("/api/terms", params={"project": "abc"}).status_code == 400
+    assert client.get("/api/terms", params={"project": "abc"}).status_code == 400
 
 
 # --------------------------------------------------------------------------- examples
@@ -156,7 +181,7 @@ def test_tbx2_structure():
 
 def test_tbx_strips_control_characters_and_handles_empty():
     rows = [{**ROWS[0], "src_term": "con\x0btrato", "tgt_term": "ok"}]
-    clean = termbase.clean({"src_term": rows[0]["src_term"], "src_lang": "es"})
+    clean = termbase.clean({"src_term": rows[0]["src_term"], "src_lang": "es", "tgt_lang": "it"})
     assert clean["src_term"] == "contrato"
     assert ET.fromstring(termexport.to_tbx([], 3)).findall(f".//{NS3}conceptEntry") == []
     with pytest.raises(ValueError):

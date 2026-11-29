@@ -336,14 +336,14 @@ def test_bilingual_lines_mark_the_hit_and_the_likely_equivalent(client, pair):
 def test_an_approved_termbase_translation_beats_the_statistical_guess(client, pair):
     es, _, _ = pair
     pid = next(c for c in client.get("/api/corpora").json() if c["id"] == es)["project_id"]
-    assert client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato", "tgt_term": "obblighi",
-                                           "status": "approved", "project_id": pid}).status_code == 201
+    assert client.post("/api/terms", json={"src_term": "contrato", "tgt_term": "obblighi", "status": "approved",
+                                           "project_id": pid}).status_code == 201
     line = client.get(f"/api/corpora/{es}/bilingual", params={"q": "contrato"}).json()["lines"][0]
     assert _marked(line["target"], line["target_marks"]) == ["obblighi"]
     assert line["target_marks"][0]["guess"] is False
     # a forbidden entry is not a recommended translation: the statistical guess is used instead
-    client.post("/api/terms", json={"src_lang": "es", "src_term": "plazo", "tgt_term": "scadenza",
-                                    "status": "forbidden", "project_id": pid})
+    client.post("/api/terms", json={"src_term": "plazo", "tgt_term": "scadenza", "status": "forbidden",
+                                    "project_id": pid})
     plazo = client.get(f"/api/corpora/{es}/bilingual", params={"q": "plazo"}).json()["lines"][0]
     assert plazo["target_marks"] and all(m["guess"] for m in plazo["target_marks"])
     assert "scadenza" not in _marked(plazo["target"], plazo["target_marks"])
@@ -374,7 +374,8 @@ def test_csv_export_of_a_bilingual_search_is_unchanged(client, pair):
 
 def test_a_termbase_translation_missing_from_a_segment_falls_back_to_the_guess(client, pair):
     es, _, _ = pair
-    client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato", "tgt_term": "accordo",
-                                    "status": "approved"})
+    pid = next(c for c in client.get("/api/corpora").json() if c["id"] == es)["project_id"]
+    assert client.post("/api/terms", json={"src_term": "contrato", "tgt_term": "accordo", "status": "approved",
+                                           "project_id": pid}).status_code == 201
     line = client.get(f"/api/corpora/{es}/bilingual", params={"q": "contrato"}).json()["lines"][0]
     assert _marked(line["target"], line["target_marks"]) == ["contratto"] and line["target_marks"][0]["guess"]

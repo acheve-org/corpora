@@ -35,29 +35,24 @@ def _text(value, field: str, *, multiline: bool = False) -> str:
     return value
 
 
-def assign_concept(conn, project_id: int | None, src_lang: str, tgt_lang: str, src_term: str,
+def assign_concept(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str,
                    explicit: int | None = None) -> int:
     """The concept a new row belongs to. `explicit` joins an existing concept of the same project and language pair
     (a synonym of it); otherwise the row joins the concept of the rows with the same source term (any case), or
     starts a new one."""
     if explicit is not None:
-        row = conn.execute("""SELECT 1 FROM terms WHERE concept_id=? AND IFNULL(project_id, 0)=? AND src_lang=?
+        row = conn.execute("""SELECT 1 FROM terms WHERE concept_id=? AND project_id=? AND src_lang=?
                               AND tgt_lang=? AND deleted_at IS NULL""",
-                           (explicit, project_id or 0, src_lang, tgt_lang)).fetchone()
+                           (explicit, project_id, src_lang, tgt_lang)).fetchone()
         if not row:
             raise TermError("That concept does not exist in this project and language pair")
         return explicit
-    row = conn.execute("""SELECT concept_id FROM terms WHERE IFNULL(project_id, 0)=? AND src_lang=? AND tgt_lang=?
+    row = conn.execute("""SELECT concept_id FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
                           AND lower(src_term)=lower(?) AND concept_id IS NOT NULL AND deleted_at IS NULL
-                          ORDER BY id LIMIT 1""", (project_id or 0, src_lang, tgt_lang, src_term)).fetchone()
+                          ORDER BY id LIMIT 1""", (project_id, src_lang, tgt_lang, src_term)).fetchone()
     if row:
         return row[0]
     return conn.execute("SELECT COALESCE(MAX(concept_id), 0) + 1 FROM terms").fetchone()[0]
-
-
-def other_lang(lang: str) -> str | None:
-    """The default target language: the first supported language that is not the source (None when there is none)."""
-    return next((code for code in nlp.SUPPORTED if code != lang), None)
 
 
 def clean(fields: dict, *, partial: bool = False) -> dict:
@@ -91,18 +86,15 @@ def clean(fields: dict, *, partial: bool = False) -> dict:
     if "origin" in fields:
         out["origin"] = fields["origin"] if fields["origin"] in ORIGINS else "manual"
     for name in ("src_lang", "tgt_lang"):
-        if fields.get(name):          # an empty tgt_lang means "the default" and is filled in below
+        if fields.get(name):
             if fields[name] not in nlp.SUPPORTED:
                 raise TermError(f"{name} must be one of {', '.join(nlp.SUPPORTED)}")
             out[name] = fields[name]
     if not partial:
         if not out.get("src_term"):
             raise TermError("The source term is required")
-        if "tgt_lang" not in out:
-            default = other_lang(out["src_lang"])
-            if default is None:
-                raise TermError("A termbase entry needs two languages: add a second one in the Languages screen")
-            out["tgt_lang"] = default
+        if "src_lang" not in out or "tgt_lang" not in out:
+            raise TermError("A termbase entry needs a source and a target language")
         if out["tgt_lang"] == out["src_lang"]:
             raise TermError("The target language must differ from the source language")
     return out
@@ -115,13 +107,11 @@ def check_consistency(entry: dict) -> None:
 
 
 def project_where(project: str) -> tuple[str, list]:
-    """'' = every project, 'none' = the general termbase, otherwise a project id."""
+    """'' = every live project, otherwise a project id."""
     if project == "":
-        return "1=1", []
-    if project == "none":
-        return "t.project_id IS NULL", []
+        return "t.project_id IN (SELECT id FROM projects WHERE deleted_at IS NULL)", []
     if not project.isdigit():
-        raise TermError("project must be empty, 'none' or a project id")
+        raise TermError("project must be empty or a project id")
     return "t.project_id=?", [int(project)]
 
 
@@ -131,18 +121,14 @@ SORT_COLUMNS = {"src_term": "lower(t.src_term)", "tgt_term": "lower(t.tgt_term)"
                 "context": "lower(t.context)"}
 
 
-def list_terms(conn, project: str = "", src_lang: str = "", tgt_lang: str = "",
-               statuses: tuple[str, ...] = (), q: str = "", limit: int = 5000, *, sort: str = "", desc: bool = False,
-               domain: str = "", pos: str = "", modified_since: str = "") -> list[dict]:
-    """Entries of a project, filtered and sorted in SQL so a large termbase is cut after sorting, not before.
-    `domain` matches exactly (case-insensitive), `pos` exactly, `modified_since` is an ISO date (YYYY-MM-DD)."""
-    where, params = [project_where(project)[0], "t.deleted_at IS NULL"], project_where(project)[1]
-    if src_lang:
-        where.append("t.src_lang=?")
-        params.append(src_lang)
-    if tgt_lang:
-        where.append("t.tgt_lang=?")
-        params.append(tgt_lang)
+def list_terms(conn, project: str = "", statuses: tuple[str, ...] = (), q: str = "", limit: int = 5000, *,
+               sort: str = "", desc: bool = False, domain: str = "", pos: str = "",
+               modified_since: str = "") -> list[dict]:
+    """Entries of a project (or of every live project), filtered and sorted in SQL so a large termbase is cut after
+    sorting, not before. `domain` matches exactly (case-insensitive), `pos` exactly, `modified_since` is an ISO date
+    (YYYY-MM-DD)."""
+    scope, params = project_where(project)
+    where = [scope, "t.deleted_at IS NULL"]
     if statuses:
         where.append(f"t.status IN ({','.join('?' * len(statuses))})")
         params += statuses
@@ -167,7 +153,7 @@ def list_terms(conn, project: str = "", src_lang: str = "", tgt_lang: str = "",
     if sort:
         order = f"{SORT_COLUMNS[sort]} {'DESC' if desc else 'ASC'}, "
     rows = conn.execute(
-        f"""SELECT t.*, p.name AS project FROM terms t LEFT JOIN projects p ON p.id=t.project_id
+        f"""SELECT t.*, p.name AS project FROM terms t JOIN projects p ON p.id=t.project_id
             WHERE {' AND '.join(where)} ORDER BY {order}lower(t.src_term), lower(t.tgt_term), t.id LIMIT ?""",
         [*params, limit]).fetchall()
     return [dict(r) for r in rows]
@@ -201,9 +187,9 @@ def bulk_delete(conn, ids: list[int]) -> int:
     return trash.trash_terms(conn, ids)
 
 
-def drop_trashed_twin(conn, project_id: int | None, src_lang: str, tgt_lang: str, src_term: str, tgt_term: str,
+def drop_trashed_twin(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str, tgt_term: str,
                       keep_id: int | None = None) -> None:
     """A trashed entry still occupies its place in the unique index; a live entry with the same key replaces it."""
-    conn.execute("""DELETE FROM terms WHERE deleted_at IS NOT NULL AND IFNULL(project_id,0)=? AND src_lang=?
+    conn.execute("""DELETE FROM terms WHERE deleted_at IS NOT NULL AND project_id=? AND src_lang=?
                     AND tgt_lang=? AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?) AND id IS NOT ?""",
-                 (project_id or 0, src_lang, tgt_lang, src_term, tgt_term, keep_id))
+                 (project_id, src_lang, tgt_lang, src_term, tgt_term, keep_id))

@@ -99,8 +99,7 @@ def test_projects_list_counts_each_side_and_the_live_termbase(client):
     add(client, p["target_corpus_id"], "Il contratto stabilisce gli obblighi del locatore.")
     gone = client.post(f"/api/corpora/{p['source_corpus_id']}/documents", json={"title": "x", "text": MANUAL})
     client.delete(f"/api/documents/{gone.json()['id']}")                       # trashed: not counted
-    mk = lambda t, **f: client.post("/api/terms", json={"src_lang": "es", "tgt_lang": "it", "src_term": t,  # noqa: E731
-                                                       "project_id": p["id"], **f}).json()["id"]
+    mk = lambda t, **f: client.post("/api/terms", json={"src_term": t, "project_id": p["id"], **f}).json()["id"]  # noqa: E731
     mk("casa", tgt_term="x", status="approved")
     mk("plazo")
     trashed = mk("perro", tgt_term="y", status="approved")

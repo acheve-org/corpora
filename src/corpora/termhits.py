@@ -36,11 +36,11 @@ def _lemmatise(terms: list[str], lang: str) -> None:
 
 
 def _index(conn, project_id: int | None, lang: str) -> tuple[dict, int]:
-    """token tuple -> [(entry, role)] for the entries of this project (and the general termbase) that can be
-    matched in a text of `lang`, plus the longest key. Rebuilt only when the termbase changed."""
+    """token tuple -> [(entry, role)] for the entries of this project that can be matched in a text of `lang`, plus
+    the longest key. Rebuilt only when the termbase changed."""
     rows = [dict(r) for r in conn.execute(
         """SELECT id, src_term, tgt_term, status, src_lang, tgt_lang FROM terms
-           WHERE (project_id IS NULL OR project_id IS ?) AND (src_lang=? OR tgt_lang=?) AND deleted_at IS NULL
+           WHERE project_id=? AND (src_lang=? OR tgt_lang=?) AND deleted_at IS NULL
            ORDER BY id""",
         (project_id, lang, lang))]
     fingerprint = hash(tuple(tuple(r.values()) for r in rows))

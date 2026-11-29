@@ -1,6 +1,6 @@
 import pytest
 
-from corpora import db
+from corpora import db, languages
 
 from .test_api import add, make_corpus, make_project, wait_for_jobs
 from .test_parallel import build_pairs, import_tmx, tmx
@@ -11,7 +11,7 @@ def term(client, cid=None, **fields):
     if cid is not None:
         corpus = next(c for c in client.get("/api/corpora").json() if c["id"] == cid)
         fields.setdefault("project_id", corpus["project_id"])
-    body = {"src_lang": "es", "src_term": "contrato", "tgt_term": "contratto", "status": "approved", **fields}
+    body = {"src_term": "contrato", "tgt_term": "contratto", "status": "approved", **fields}
     r = client.post("/api/terms", json=body)
     assert r.status_code == 201, r.text
     return r.json()
@@ -86,6 +86,20 @@ def test_check_text_validation(client):
     assert client.post(f"/api/corpora/{cid}/check-text", json={"text": "  "}).status_code == 400
     assert client.post(f"/api/corpora/{cid}/check-text", json={"text": "x", "lang": "xx"}).status_code == 400
     assert client.post("/api/corpora/99999/check-text", json={"text": "x"}).status_code == 404
+
+
+def test_check_text_refuses_a_language_outside_the_pair(client):
+    cid = make_corpus(client, "es", "chk4")                                   # es -> it
+    with languages._session() as conn:
+        conn.execute("INSERT OR IGNORE INTO languages (code,name,model_size,tesseract) VALUES ('fr','French',NULL,'')")
+    languages._invalidate()
+    try:
+        r = client.post(f"/api/corpora/{cid}/check-text", json={"text": "Le contrat.", "lang": "fr"})
+        assert r.status_code == 400 and "es" in r.json()["detail"] and "it" in r.json()["detail"]
+    finally:
+        with languages._session() as conn:
+            conn.execute("DELETE FROM languages WHERE code='fr'")
+        languages._invalidate()
 
 
 def test_bilingual_lines_carry_term_and_forbidden_offsets(client, pair):

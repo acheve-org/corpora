@@ -382,7 +382,7 @@ def test_invalid_records_are_reported_not_stored(client):
                              {"ref": 3, "corpus_ref": 2, "title": "fine", "text": ES_TEXT, "tags": ["a"]}],
                "terms": [{"src_lang": "es", "tgt_lang": "es", "src_term": "a", "tgt_term": "b", "project_ref": 2},
                          {"src_lang": "es", "src_term": "x" * 500, "project_ref": 2},
-                         {"src_lang": "es", "src_term": "ok", "project_ref": 2}]}
+                         {"src_lang": "es", "tgt_lang": "it", "src_term": "ok", "project_ref": 2}]}
     rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
                       files={"file": ("p.json", json.dumps(payload).encode())}).json()
     assert rep["created"]["documents"] == 1 and rep["created"]["corpora"] == 1

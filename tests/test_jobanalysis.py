@@ -40,7 +40,7 @@ def report(client, cid, text=JOB, **params):
 def term(client, **fields):
     # terms default to the shared default project, whose source side is the `corpus` fixture: the report reads the
     # termbase of the corpus's project
-    body = {"src_lang": "es", "status": "approved", "project_id": default_project(client), **fields}
+    body = {"status": "approved", "project_id": default_project(client), **fields}
     assert client.post("/api/terms", json=body).status_code == 201, body
 
 
