@@ -50,6 +50,7 @@ from . import (
     termhits,
     termimport,
     tmxexport,
+    translations,
     trash,
 )
 
@@ -336,6 +337,14 @@ def delete_project(project_id: int):
     with db.session() as conn:
         _project(conn, project_id)
         trash.trash_project(conn, project_id)
+
+
+@app.get("/api/projects/{project_id}/translations")
+def translations_worklist(project_id: int, filter: Literal["open", "all"] = "open"):
+    """The Translations bench worklist: the project's concepts ("open": the unsettled ones), most frequent in the
+    Source corpus first, with how many are settled."""
+    with db.session() as conn:
+        return translations.worklist(conn, _project(conn, project_id), filter)
 
 
 # --------------------------------------------------------------------------- corpora
