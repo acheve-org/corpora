@@ -1,13 +1,15 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ApiError, get } from '../lib/api';
+  import { ApiError, del, get } from '../lib/api';
+  import { corpusStore } from '../lib/corpus.svelte';
   import { findText } from '../lib/findText';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
-  import { route } from '../lib/router.svelte';
+  import { go, route } from '../lib/router.svelte';
   import type { Doc, DocBlocks, Facets } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
+  import Dialog from '../lib/ui/Dialog.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
   import EditDocumentDialog from './EditDocumentDialog.svelte';
 
@@ -34,6 +36,9 @@
   let editOpen = $state(false);
   let editing = $state.raw<Doc | null>(null);
   let facets = $state.raw<Facets>({ tags: [], text_types: [], date_min: '', date_max: '' });
+  // Remove: asks first, then moves the document to the Trash and goes back to Sources.
+  let delOpen = $state(false);
+  let removing = $state(false);
   // Answers for a document left behind (or a page asked before it) are dropped.
   let seq = 0;
   // The page request on its way, so that loading the whole document waits for it instead of asking twice.
@@ -114,6 +119,7 @@
       total = 0;
       loading = false;
       editOpen = false;
+      delOpen = false;
       pageError = null;
       query = '';
       current = 0;
@@ -224,6 +230,23 @@
     }
   }
 
+  async function confirmDelete(): Promise<void> {
+    const d = doc;
+    delOpen = false;
+    if (!d || removing) return;
+    removing = true;
+    try {
+      await del(`/api/documents/${d.id}`);
+      messages.say(t('src.docRemoved'), 'ok');
+      if (corpusStore.currentId === d.corpus_id) corpusStore.reload().catch(fail);
+      go('sources');
+    } catch (err) {
+      fail(err);
+    } finally {
+      removing = false;
+    }
+  }
+
   async function reloadMeta(): Promise<void> {
     const d = doc;
     if (!d) return;
@@ -260,6 +283,7 @@
           <span class="find-count" aria-live="polite">{findStatus}</span>
         </span>
         <Button onclick={openEdit}>{t('src.edit')}</Button>
+        <Button variant="danger" disabled={removing} onclick={() => (delOpen = true)}>{t('src.remove')}</Button>
       </div>
     </div>
     <p class="meta">
@@ -297,9 +321,20 @@
 
 <EditDocumentDialog bind:open={editOpen} doc={editing} {facets} onsaved={reloadMeta} />
 
+<Dialog bind:open={delOpen} title={t('src.confirmTitle')}>
+  <p class="confirm">{t('src.confirmBody', { title: doc?.title ?? '' })}</p>
+  {#snippet footer()}
+    <Button onclick={() => (delOpen = false)}>{t('common.cancel')}</Button>
+    <Button variant="danger" onclick={confirmDelete}>{t('src.remove')}</Button>
+  {/snippet}
+</Dialog>
+
 <style>
   .page {
     padding-bottom: var(--s-6);
+  }
+  .confirm {
+    margin: 0;
   }
   .missing {
     padding: var(--s-4) var(--page-pad);
