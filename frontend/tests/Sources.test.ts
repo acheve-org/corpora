@@ -10,7 +10,9 @@ import type { Doc, Job } from '../src/lib/types';
 const doc = (id: number, over: Partial<Doc> = {}): Doc => ({
   id, title: `Doc ${id}`, source: `https://example.org/${id}`, kind: 'url', text_type: 'contract',
   doc_date: '2024', author: '', n_tokens: 1000 * id, pipeline: 'es_core_news_sm-3.8', lang_check: 'ok',
-  added: '2026-01-01', segmented: 0, pair_doc_id: null, chars: 5000, tags: ['legal'], stale: false, ...over,
+  // Lower ids are newer, so the default order (Added, newest first) lists Doc 1 first.
+  added: `2026-01-${String(28 - id).padStart(2, '0')} 10:00:00`, segmented: 0, pair_doc_id: null, chars: 5000, tags: ['legal'],
+  stale: false, ...over,
 });
 const job = (id: number, status: string, over: Partial<Job> = {}): Job => ({
   id, corpus_id: 1, kind: 'import', label: `job${id}`, status, progress: 0.5, error: '', code: '', result: {}, ...over,
@@ -455,6 +457,55 @@ describe('Sources', () => {
     expect(screen.queryByText('old corpus')).not.toBeInTheDocument();
   });
 
+  describe('import summary', () => {
+    it('summarises running jobs in one toolbar chip, with the details in its popover', async () => {
+      jobList = [[job(7, 'done'), job(8, 'running'), job(9, 'queued')]];
+      await ready();
+      const chip = await screen.findByRole('button', { name: 'Importing 1 of 3' });
+      expect(screen.queryByText('job8')).toBeNull();   // no list above the table any more
+      await fireEvent.click(chip);
+      const pop = screen.getByRole('dialog', { name: 'Background jobs' });
+      expect(within(pop).getByText('job8')).toBeInTheDocument();
+      await fireEvent.click(within(pop).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: 'Background jobs' })).toBeNull();
+    });
+
+    it('a finished batch with a failure says so and stays until dismissed, also after a remount', async () => {
+      jobList = [[job(7, 'done'), job(8, 'error', { error: 'Bad file' })]];
+      const first = render(Sources);
+      expect(await screen.findByRole('button', { name: '1 done, 1 failed' })).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByRole('button', { name: '1 done, 1 failed' })).toBeNull();
+      first.unmount();
+      render(Sources);
+      await waitFor(() => expect(bodyRows().length).toBe(2));
+      expect(screen.queryByRole('button', { name: '1 done, 1 failed' })).toBeNull();
+    });
+
+    it('a clean finished batch goes away by itself', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        jobList = [[job(7, 'done')]];
+        await ready();
+        expect(await screen.findByRole('button', { name: '1 done' })).toBeInTheDocument();
+        await vi.advanceTimersByTimeAsync(15_000);
+        await waitFor(() => expect(screen.queryByRole('button', { name: '1 done' })).toBeNull());
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('shows when each document was added and lists the newest first', async () => {
+    docs = { status: 200, body: [doc(1, { added: '2026-01-01 08:00:00' }), doc(2, { added: '2026-03-01 08:00:00' }),
+                                 doc(3, { added: '2026-02-01 08:00:00' })] };
+    render(Sources);
+    await waitFor(() => expect(bodyRows().length).toBe(3));
+    const added = screen.getByRole('columnheader', { name: /Added/ });
+    expect(added).toHaveAttribute('aria-sort', 'descending');
+    expect(bodyRows().map((r) => within(r).getByText(/^Doc \d$/).textContent)).toEqual(['Doc 2', 'Doc 3', 'Doc 1']);
+  });
+
   describe('near-duplicates', () => {
     const held = job(5, 'error', {
       code: 'near_duplicate', error: 'Very similar', progress: 1,
@@ -465,6 +516,7 @@ describe('Sources', () => {
     it('shows what overlaps in a held import and sends the decision', async () => {
       jobList = [[held]];   // the job log of the list shows the held import found on load
       await ready();
+      expect(await screen.findByRole('button', { name: '1 needs a decision' })).toHaveAttribute('aria-expanded', 'true');
       expect(await screen.findByText('“Contract v1” — 93% alike')).toBeInTheDocument();
       expect(screen.getByText('11 of 12 paragraphs also appear there.')).toBeInTheDocument();
       expect(screen.getByText('A new clause replaces the old one.')).toBeInTheDocument();
