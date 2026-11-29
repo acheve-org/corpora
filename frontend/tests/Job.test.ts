@@ -49,7 +49,7 @@ let submit: { status: number; body: unknown };
 let savedList: unknown[];
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
-const corpus = (id: number) => ({ id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 });
+const corpus = (id: number) => ({ id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 });
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

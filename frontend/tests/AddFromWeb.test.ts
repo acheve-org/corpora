@@ -26,7 +26,7 @@ beforeEach(() => {
   previewReply = { url: 'https://example.org/final', title: 'Fetched title', text: 'one two three' };
   cleanReply = { text: 'Inicio\none two three\nCompartir', removed: [], repaired: {}, warnings: [] };
   discovered = { links: [], max_per_request: 20, truncated: false };
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 }];
+  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();

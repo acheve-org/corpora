@@ -1,18 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
-import { projectOf, projectStore } from '../src/lib/projects.svelte';
+import { projectOf, projectStore, sideOf } from '../src/lib/projects.svelte';
 import type { Corpus } from '../src/lib/types';
+import { project } from './fixtures';
 
-const corpus = (project_id: number | null): Corpus => ({
-  id: 1, name: 'c', lang: 'es', project_id, is_reference: 0, docs: 0, tokens: 0,
+const corpus = (project_id: number | null, role: Corpus['role'] = 'source'): Corpus => ({
+  id: 1, name: 'c', lang: 'es', project_id, is_reference: 0, role, docs: 0, tokens: 0,
 });
 
 describe('projectOf', () => {
   it('finds the corpus project, or null', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+    projectStore.list = [project({ id: 7, name: 'Acme' })];
     expect(projectOf(corpus(7))?.name).toBe('Acme');
     expect(projectOf(corpus(null))).toBeNull();
     expect(projectOf(corpus(99))).toBeNull();
     expect(projectOf(null)).toBeNull();
+  });
+});
+
+describe('sideOf', () => {
+  it('is the side of a project corpus, null for a base corpus or none', () => {
+    expect(sideOf(corpus(7, 'source'))).toBe('source');
+    expect(sideOf(corpus(7, 'target'))).toBe('target');
+    expect(sideOf({ ...corpus(null, null), is_reference: 1 })).toBeNull();
+    expect(sideOf(null)).toBeNull();
   });
 });
 

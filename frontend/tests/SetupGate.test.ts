@@ -7,9 +7,10 @@ import { projectStore } from '../src/lib/projects.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { setupStep, setupReady } from '../src/lib/setup.svelte';
+import { project } from './fixtures';
 
 const corpus = (id: number, is_reference = 0) => ({
-  id, name: 'C' + id, lang: 'es', project_id: is_reference ? null : 7, is_reference, docs: 1, tokens: 1,
+  id, name: 'C' + id, lang: 'es', project_id: is_reference ? null : 7, is_reference, role: null, docs: 1, tokens: 1,
 });
 
 let languages: Record<string, string>;
@@ -51,14 +52,14 @@ describe('SetupGate', () => {
   });
 
   it('a project but no working corpus: asks for a corpus', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     render(GateHost);
     expect(screen.getByText('Create a corpus')).toBeInTheDocument();
     expect(link('New corpus')).toHaveAttribute('href', '#/projects');
   });
 
   it('only base corpora do not count as a working corpus', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1, 1)];
     corpusStore.currentId = 1;
     render(GateHost);
@@ -66,7 +67,7 @@ describe('SetupGate', () => {
   });
 
   it('with a working corpus the children render unchanged', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;
     render(GateHost);
@@ -84,7 +85,7 @@ describe('SetupGate', () => {
   });
 
   it('after the first settle a corpus switch (loaded false for a moment) keeps the screen mounted', async () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;
     render(GateHost);
@@ -125,7 +126,7 @@ describe('setupStep', () => {
     expect(setupStep()).toBe('language');
     await setLanguages({ es: 'Spanish' });
     expect(setupStep()).toBe('project');
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     expect(setupStep()).toBe('corpus');
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;

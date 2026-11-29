@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TermImport from '../src/screens/TermImport.svelte';
+import { project } from './fixtures';
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
 let sent: { path: string; form: FormData }[];
@@ -28,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('TermImport', () => {
   it('previews, runs a dry run, then applies the import', async () => {
     const onimported = vi.fn();
-    render(TermImport, { open: true, projects: [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }], scope: '7', onimported });
+    render(TermImport, { open: true, projects: [project()], scope: '7', onimported });
     const input = screen.getByLabelText(/File \(/) as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['Source,Translation\na,b\n'], 'g.csv')] } });
     await waitFor(() => expect(screen.getByLabelText('Meaning of column 1')).toBeTruthy());

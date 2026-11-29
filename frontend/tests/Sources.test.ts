@@ -16,7 +16,7 @@ const job = (id: number, status: string, over: Partial<Job> = {}): Job => ({
   id, corpus_id: 1, kind: 'import', label: `job${id}`, status, progress: 0.5, error: '', code: '', result: {}, ...over,
 });
 const corpus = (id: number, lang = 'es', project_id: number | null = null) => ({
-  id, name: `C${id}`, lang, project_id, is_reference: 0, docs: 2, tokens: 10,
+  id, name: `C${id}`, lang, project_id, is_reference: 0, role: null, docs: 2, tokens: 10,
 });
 
 interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }

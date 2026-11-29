@@ -2,16 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { ensureLanguageName, loadLanguageNames, workingContext } from '../src/lib/context.svelte';
+import { project } from './fixtures';
 
 const corpus = (id: number, lang: string, project_id: number | null) => ({
-  id, name: `c${id}`, lang, project_id, is_reference: 0, docs: 1, tokens: 1,
+  id, name: `c${id}`, lang, project_id, is_reference: project_id === null ? 1 : 0, role: project_id === null ? null : ('source' as const), docs: 1, tokens: 1,
 });
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({
     ok: true, status: 200, statusText: 'OK', json: async () => ({ es: 'Spanish' }),
   })));
-  projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+  projectStore.list = [project({ id: 7, name: 'Acme', source_corpus_id: 1, target_corpus_id: 3 })];
   corpusStore.list = [corpus(1, 'es', 7), corpus(2, 'es', null), corpus(3, 'xx', 7)];
   corpusStore.currentId = null;
 });
@@ -30,6 +31,7 @@ describe('workingContext', () => {
     expect(c?.language).toBe('es');
     expect(c?.project?.name).toBe('Acme');
     expect(c?.corpus.id).toBe(1);
+    expect(c?.side).toBe('source');
   });
 
   it('tolerates a missing project and an unknown language', async () => {

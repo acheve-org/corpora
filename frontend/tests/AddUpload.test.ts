@@ -27,7 +27,7 @@ beforeEach(() => {
   uploadReply = { status: 202, body: [{ file: 'a.txt', ok: true, job_id: 7 }, { file: 'b.docx', ok: true, job_id: 8 }] };
   previewFileReply = { source: 'two.pdf', title: 'two', text: 'La primera columna\nLa segunda columna', warnings: [] };
   cleanReply = { text: 'Página 1\nUna columna', removed: [], repaired: {}, warnings: [] };
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 }];
+  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 }];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();

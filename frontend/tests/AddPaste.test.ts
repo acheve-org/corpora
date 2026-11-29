@@ -19,8 +19,8 @@ beforeEach(() => {
   documentsStatus = 202;
   documentsGate = null;
   corpusStore.list = [
-    { id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 },
-    { id: 2, name: 'Sun', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 },
+    { id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
+    { id: 2, name: 'Sun', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
   ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;

@@ -4,12 +4,10 @@ import { corpusStore } from '../src/lib/corpus.svelte';
 import { setLang } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { basket, syncBasket } from '../src/lib/candidates.svelte';
-import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { scopeView } from '../src/lib/scope.svelte';
 import Candidates from '../src/screens/Candidates.svelte';
 import Concordance from '../src/screens/Concordance.svelte';
-import Projects from '../src/screens/Projects.svelte';
 import Termbase from '../src/screens/Termbase.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
 
@@ -58,7 +56,7 @@ afterEach(() => {
   route.params = {};
 });
 
-let projects: unknown[] = [];
+const projects: unknown[] = [];
 const searches = () => calls.filter((c) => c.path.endsWith('/concordance'));
 
 async function search(q: string) {
@@ -162,20 +160,5 @@ describe('Candidates empty', () => {
     render(Candidates);
     expect(screen.getByText('No candidates yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency');
-  });
-});
-
-describe('Project without corpora', () => {
-  it('New corpus in the card opens the new-corpus dialog', async () => {
-    projects = [{ id: 9, name: 'Empty', corpora: 0, trashed: 0, terms: 0 }];
-    corpusStore.list = [];
-    corpusStore.currentId = null;
-    projectStore.list = [];
-    render(Projects);
-    await screen.findByText('Create a corpus');
-    const buttons = screen.getAllByRole('button', { name: 'New corpus' });
-    expect(buttons).toHaveLength(2);
-    await fireEvent.click(buttons[buttons.length - 1]);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

@@ -12,7 +12,7 @@ import { go, route } from '../src/lib/router.svelte';
 import { termStore } from '../src/lib/term.svelte';
 
 const corpus = (id: number, lang = 'es') => ({
-  id, name: `C${id}`, lang, project_id: null, is_reference: 0, docs: 2, tokens: 100,
+  id, name: `C${id}`, lang, project_id: null, is_reference: 0, role: null, docs: 2, tokens: 100,
 });
 
 const freqRows = [

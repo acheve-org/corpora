@@ -2,13 +2,28 @@
 
 import type { TermMark } from "./highlight";
 
+/** A translation job: a fixed language pair and its two corpora (GET /api/projects). */
 export interface Project {
   id: number;
   name: string;
-  corpora: number;
-  trashed: number;
+  notes: string;
+  src_lang: string;
+  tgt_lang: string;
+  /** The Source side: the texts to translate. */
+  source_corpus_id: number;
+  /** The Target side: target-language reference documents. */
+  target_corpus_id: number;
+  source_docs: number;
+  source_tokens: number;
+  target_docs: number;
+  target_tokens: number;
   terms: number;
+  terms_approved: number;
+  terms_candidate: number;
 }
+
+/** Which side of its project a corpus is; null for base corpora. */
+export type Side = 'source' | 'target';
 
 export interface Corpus {
   id: number;
@@ -16,6 +31,7 @@ export interface Corpus {
   lang: string;
   project_id: number | null;
   is_reference: number;
+  role: Side | null;
   docs: number;
   tokens: number;
 }

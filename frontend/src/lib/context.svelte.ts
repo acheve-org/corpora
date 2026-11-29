@@ -1,13 +1,14 @@
 import { get } from './api';
 import { corpusStore } from './corpus.svelte';
-import { projectOf } from './projects.svelte';
-import type { Corpus, Languages, Project } from './types';
+import { projectOf, sideOf } from './projects.svelte';
+import type { Corpus, Languages, Project, Side } from './types';
 
-/** Where the user is working: the language of the working corpus, its project and the corpus. */
+/** Where the user is working: the language of the working corpus, its project, the side of the project and the corpus. */
 export interface WorkingContext {
   language: string;
   languageName: string;
   project: Project | null;
+  side: Side | null;
   corpus: Corpus;
 }
 
@@ -70,6 +71,7 @@ export function workingContext(): WorkingContext | null {
     language: corpus.lang,
     languageName: languageNames.names[corpus.lang] ?? corpus.lang,
     project: projectOf(corpus),
+    side: sideOf(corpus),
     corpus,
   };
 }

@@ -14,7 +14,7 @@ import type { ConcLine } from '../src/lib/types';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
 
 const corpus = (id: number) => ({
-  id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 100,
+  id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, role: null, docs: 2, tokens: 100,
 });
 
 const line = (i: number, over: Partial<ConcLine> = {}): ConcLine => ({

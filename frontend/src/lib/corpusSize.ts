@@ -48,6 +48,11 @@ function readiness(band: SizeBand, total: number): Readiness[] {
   return [ok('concordance'), ok('collocations'), ok('keyness'), ok('related')];
 }
 
+/** The size band of a corpus of `total` words. */
+export function sizeBand(total: number): SizeBand {
+  return BANDS[EDGES.filter((e) => total >= e).length];
+}
+
 /** How big the corpus is (Σ words of its documents), what that size supports, and whether one document dominates. */
 export function corpusSize(docs: Pick<Doc, 'title' | 'n_tokens'>[]): CorpusSize | null {
   const total = docs.reduce((sum, d) => sum + d.n_tokens, 0);

@@ -26,7 +26,7 @@ const res = (status: number, body: unknown) => ({
 });
 
 const corpus = (id: number, project_id: number | null) => ({
-  id, name: `C${id}`, lang: 'es', project_id, is_reference: 0, docs: 1, tokens: 10,
+  id, name: `C${id}`, lang: 'es', project_id, is_reference: 0, role: null, docs: 1, tokens: 10,
 });
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import { get } from './api';
-import type { Corpus, Project } from './types';
+import type { Corpus, Project, Side } from './types';
 
-/** Projects (clients). `loaded` tells "not fetched yet" from "no projects". */
+/** Projects: one translation job each, from a fixed source language into a fixed target language. `loaded` tells "not fetched yet" from "no projects". */
 export const projectStore = $state<{ list: Project[]; loaded: boolean; failed: boolean }>({
   list: [],
   loaded: false,
@@ -32,4 +32,9 @@ export async function reloadProjects(): Promise<void> {
 export function projectOf(c: Corpus | null): Project | null {
   if (!c || c.project_id === null || c.project_id === undefined) return null;
   return projectStore.list.find((p) => p.id === c.project_id) ?? null;
+}
+
+/** Which side of its project a corpus is: the texts to translate or the target-language references; null for a base corpus. */
+export function sideOf(c: Corpus | null): Side | null {
+  return c?.role ?? null;
 }

@@ -16,7 +16,7 @@ const NO_META = 'no tags, type, date or author';
 const NAMES = ['From the web', 'Upload files', 'Paste text', 'Aligned texts'];
 
 beforeEach(() => {
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 }];
+  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   work.busy = null;
