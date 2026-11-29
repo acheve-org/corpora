@@ -573,6 +573,36 @@ describe('Sources', () => {
       expect(screen.queryByRole('link', { name: 'Read' })).toBeNull();
     });
 
+    it('ticking a box closes an open side panel; choosing a row opens it again', async () => {
+      await ready();
+      await fireEvent.click(bodyRows()[0]);
+      expect(screen.getByRole('complementary', { name: 'Doc 1' })).toBeInTheDocument();
+      await fireEvent.click(tick('Doc 2'));
+      expect(screen.queryByRole('complementary')).toBeNull();
+      await fireEvent.click(bodyRows()[0]);
+      expect(screen.getByRole('complementary', { name: 'Doc 1' })).toBeInTheDocument();
+    });
+
+    it('select all closes an open side panel', async () => {
+      await ready();
+      await fireEvent.click(bodyRows()[0]);
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Select all documents shown' }));
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+
+    it('Space ticks the highlighted document and closes the panel, keeping the highlight', async () => {
+      await ready();
+      await fireEvent.click(bodyRows()[0]);
+      const grid = screen.getByRole('grid');
+      await fireEvent.keyDown(grid, { key: ' ' });
+      expect(tick('Doc 1')).toBeChecked();
+      expect(screen.queryByRole('complementary')).toBeNull();
+      expect(bodyRows()[0]).toHaveAttribute('aria-selected', 'true');
+      await fireEvent.keyDown(grid, { key: 'ArrowDown' });
+      await fireEvent.keyDown(grid, { key: ' ' });
+      expect(tick('Doc 2')).toBeChecked();
+    });
+
     it('removes the selected documents after confirming', async () => {
       await ready();
       await fireEvent.click(tick('Doc 1'));

@@ -41,6 +41,10 @@
   let docs = $state.raw<Doc[]>([]);
   // Compared by key (id) inside DataTable, never by identity.
   let selected = $state.raw<Doc | null>(null);
+  // Ticking a document closes the details panel (the highlight stays, so the arrow keys and Space go on
+  // from there); choosing a row again opens it.
+  let panelOpen = $state(true);
+  const showPanel = $derived(selected !== null && panelOpen);
   let filter = $state('');
   // Newest first by default, so a fresh import is at the top; the header click still cycles the order.
   let sort = $state<SortState | null>({ key: 'added', dir: 'desc' });
@@ -156,11 +160,13 @@
   const checkedIds = $derived([...checked]);
 
   function toggleRow(id: number, on: boolean): void {
+    panelOpen = false;
     if (on) checked.add(id);
     else checked.delete(id);
   }
 
   function toggleAll(on: boolean): void {
+    panelOpen = false;
     for (const d of shownDocs) toggleRow(d.id, on);
   }
 
@@ -467,6 +473,7 @@
             rows={docs}
             rowKey={(d) => d.id}
             bind:selected
+            onselect={(row) => (panelOpen = row !== null)}
             bind:filter
             bind:sort
             {loading}
@@ -479,8 +486,8 @@
 
       <!-- Selecting with the arrow keys opens the panel but leaves focus in the table, so Enter still edits.
            Below 640px the panel covers the page, so it takes focus there. -->
-      <SidePanel open={selected !== null} title={selected?.title ?? ''} focusOnOpen={viewport.narrow} onclose={() => (selected = null)}>
-        {#if selected}
+      <SidePanel open={showPanel} title={selected?.title ?? ''} focusOnOpen={viewport.narrow} onclose={() => (selected = null)}>
+        {#if selected && showPanel}
           {@const d = selected}
           <dl>
             <dt>{t('src.col.title')}</dt>

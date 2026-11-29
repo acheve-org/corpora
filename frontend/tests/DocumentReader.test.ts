@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DocumentReader from '../src/screens/DocumentReader.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
-import { go } from '../src/lib/router.svelte';
+import { go, route } from '../src/lib/router.svelte';
+import { messages } from '../src/lib/messages.svelte';
 import type { DocBlocks } from '../src/lib/types';
 
 const meta = (id: number, over: Partial<DocBlocks['document']> = {}): DocBlocks['document'] => ({
@@ -234,6 +235,27 @@ describe('DocumentReader', () => {
     await fireEvent.input(input, { target: { value: 'Renamed' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Renamed' })).toBeInTheDocument();
+  });
+
+  it('Remove asks first, then deletes the document and goes back to Sources', async () => {
+    open('7');
+    await screen.findByText('D7 p0');
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove this document?' });
+    expect(within(dialog).getByText(/Move “Doc 7” to the Trash/)).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(route.screen).toBe('sources'));
+    expect(urls.some((u) => u.pathname === '/api/documents/7')).toBe(true);
+    expect(messages.current?.text).toBe('Document removed.');
+  });
+
+  it('cancelling Remove deletes nothing', async () => {
+    open('7');
+    await screen.findByText('D7 p0');
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(urls.some((u) => u.pathname === '/api/documents/7')).toBe(false);
+    expect(route.screen).toBe('sources-read');
   });
 
   describe('Find in document', () => {
