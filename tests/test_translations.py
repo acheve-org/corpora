@@ -1,4 +1,6 @@
-"""The Translations bench: the worklist of a project's concepts."""
+"""The Translations bench: the worklist of a project's concepts, comparing candidates and saving them."""
+import datetime
+
 from tests.test_api import add, make_project, wait_for_jobs
 
 SOURCE_TEXT = (
@@ -233,3 +235,210 @@ def test_compare_searches_the_candidate_as_written_before_its_base_form(client):
     [row] = compare(client, p["id"], ["porta"])      # alone, sm lemmatises "porta" as the verb "portare"
 
     assert row["hits"] == 1 and row["base_form"] == "porta"
+
+
+# --------------------------------------------------------------------------- candidates and save
+def bench(client, project_id, concept_id) -> dict:
+    r = client.get(f"/api/projects/{project_id}/translations/{concept_id}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def add_candidate(client, project_id, concept_id, text):
+    return client.post(f"/api/projects/{project_id}/translations/{concept_id}/candidates", json={"candidate": text})
+
+
+def save(client, project_id, concept_id, statuses, filter="open"):
+    return client.post(f"/api/projects/{project_id}/translations/{concept_id}/save",
+                       json={"statuses": statuses, "filter": filter})
+
+
+def rows_of(client, project_id) -> list[dict]:
+    return client.get("/api/terms", params={"project": project_id}).json()
+
+
+def test_entry_header_uses_stored_context_else_a_source_example(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    hamaca = term(client, p["id"], "hamaca", pos="noun", src_gender="feminine")["concept_id"]
+    term(client, p["id"], "chinchorro", concept_id=hamaca)
+    stored = term(client, p["id"], "reunión", context="Una reunión breve.")["concept_id"]
+    nothing = term(client, p["id"], "ancla")["concept_id"]
+
+    head = bench(client, p["id"], hamaca)["entry"]
+
+    assert head == {"concept_id": hamaca, "src_term": "hamaca", "synonyms": ["chinchorro"], "pos": "noun",
+                    "src_gender": "feminine", "source_hits": 3, "source_docs": 1, "example": head["example"]}
+    assert "hamaca" in head["example"].lower()
+    assert bench(client, p["id"], stored)["entry"]["example"] == "Una reunión breve."
+    assert bench(client, p["id"], nothing)["entry"]["example"] == ""
+    assert bench(client, p["id"], nothing)["candidates"] == []
+    assert client.get(f"/api/projects/{p['id']}/translations/999999").status_code == 404
+
+
+def test_first_candidate_fills_the_empty_row(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+
+    r = add_candidate(client, p["id"], concept, "  amaca ")
+
+    assert r.status_code == 201, r.text
+    assert r.json()["tgt_term"] == "amaca" and r.json()["status"] == "candidate" and r.json()["evidence"] is None
+    [row] = rows_of(client, p["id"])
+    assert row["tgt_term"] == "amaca" and row["id"] == r.json()["id"]
+    assert bench(client, p["id"], concept)["candidates"] == [r.json()]
+
+
+def test_more_candidates_add_rows_and_limit_is_10(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    for i in range(10):
+        assert add_candidate(client, p["id"], concept, f"amaca {i}").status_code == 201
+
+    r = add_candidate(client, p["id"], concept, "amaca 10")
+
+    assert r.status_code == 409 and r.json()["detail"] == "At most 10 candidates per entry"
+    rows = rows_of(client, p["id"])
+    assert len(rows) == 10 and {x["src_term"] for x in rows} == {"hamaca"}
+    assert {x["concept_id"] for x in rows} == {concept}
+    assert [c["tgt_term"] for c in bench(client, p["id"], concept)["candidates"]] == [f"amaca {i}" for i in range(10)]
+    assert add_candidate(client, p["id"], concept, "  ").status_code == 400
+
+
+def test_duplicate_candidate_is_409(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+
+    r = add_candidate(client, p["id"], concept, "Amaca")
+
+    assert r.status_code == 409 and r.json()["detail"] == "That candidate is already there"
+    assert len(rows_of(client, p["id"])) == 1
+
+
+def test_removing_the_last_candidate_keeps_the_entry(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    first = add_candidate(client, p["id"], concept, "amaca").json()
+    second = add_candidate(client, p["id"], concept, "branda").json()
+    url = f"/api/projects/{p['id']}/translations/{concept}/candidates"
+
+    assert client.delete(f"{url}/{second['id']}").status_code == 204
+    assert [r["id"] for r in rows_of(client, p["id"])] == [first["id"]]     # the other one went to the Trash
+    assert client.delete(f"{url}/{first['id']}").status_code == 204
+
+    [row] = rows_of(client, p["id"])
+    assert row["id"] == first["id"] and row["tgt_term"] == "" and row["status"] == "candidate"
+    assert row["evidence"] == "" and row["tgt_context"] == ""
+    [item] = worklist(client, p["id"])["items"]
+    assert item["concept_id"] == concept and item["candidates"] == 0
+    assert client.delete(f"{url}/{first['id']}").status_code == 404
+
+
+def test_source_synonym_rows_are_untouched(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    synonym = term(client, p["id"], "chinchorro", concept_id=concept)
+
+    added = add_candidate(client, p["id"], concept, "amaca").json()
+    assert client.delete(f"/api/projects/{p['id']}/translations/{concept}/candidates/{synonym['id']}").status_code \
+        == 404
+
+    rows = {r["id"]: r for r in rows_of(client, p["id"])}
+    assert rows[synonym["id"]]["tgt_term"] == "" and rows[synonym["id"]]["src_term"] == "chinchorro"
+    assert rows[added["id"]]["src_term"] == "hamaca" and len(rows) == 2
+    assert [c["id"] for c in bench(client, p["id"], concept)["candidates"]] == [added["id"]]
+
+
+def test_save_writes_status_evidence_and_target_example(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón")["concept_id"]
+    found = add_candidate(client, p["id"], concept, "moschettone").json()
+    missing = add_candidate(client, p["id"], concept, "tenda pensile").json()
+
+    r = save(client, p["id"], concept, {str(found["id"]): "approved"})
+
+    assert r.status_code == 200, r.text
+    found, missing = bench(client, p["id"], concept)["candidates"]
+    assert found["status"] == "approved" and missing["status"] == "candidate"
+    assert set(found["evidence"]) == {"hits", "docs", "total_docs", "per_million", "domain", "measured"}
+    assert found["evidence"]["hits"] == 4 and found["evidence"]["docs"] == 1 and found["evidence"]["total_docs"] == 2
+    assert found["evidence"]["domain"] == "no base corpus"
+    assert found["evidence"]["measured"] == datetime.date.today().isoformat()
+    assert "moschettone" in found["tgt_context"].lower()
+    assert missing["evidence"]["domain"] == "not found" and missing["tgt_context"] == ""
+
+
+def test_save_keeps_the_target_example_when_not_found(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca", tgt_context="Una amaca tra due alberi.")["concept_id"]
+
+    assert save(client, p["id"], concept, {}).status_code == 200
+
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["tgt_context"] == "Una amaca tra due alberi." and c["evidence"]["hits"] == 0
+
+
+def test_saved_approved_translation_is_in_the_termbase_on_the_target_side(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón")["concept_id"]
+    found = add_candidate(client, p["id"], concept, "moschettone").json()
+    status = lambda: client.post(f"/api/corpora/{p['target_corpus_id']}/term-status",  # noqa: E731
+                                 json={"terms": ["moschettone"]}).json()[0]["in_termbase"]
+    assert status() == "candidate"
+
+    assert save(client, p["id"], concept, {str(found["id"]): "approved"}).status_code == 200
+
+    assert status() == "approved"
+
+
+def test_save_refuses_a_foreign_term_id(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+    synonym = term(client, p["id"], "chinchorro", concept_id=concept)
+    other = make_project(client)
+    foreign = term(client, other["id"], "vela", tgt_term="vela")
+    [own] = [r for r in rows_of(client, p["id"]) if r["tgt_term"]]
+
+    for bad in (foreign["id"], synonym["id"]):
+        r = save(client, p["id"], concept, {str(own["id"]): "approved", str(bad): "approved"})
+        assert r.status_code == 400, r.text
+
+    assert {r["status"] for r in rows_of(client, p["id"])} == {"candidate"}
+    assert all(r["evidence"] == "" for r in rows_of(client, p["id"]))
+    assert rows_of(client, other["id"])[0]["status"] == "candidate"
+    assert save(client, p["id"], concept, {str(own["id"]): "settled"}).status_code == 400
+
+
+def test_save_returns_next_open_entry(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    hamaca = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]          # 3 hits
+    term(client, p["id"], "reunión", tgt_term="riunione", status="approved")           # 1 hit, settled
+    ancla = term(client, p["id"], "ancla")["concept_id"]                                # 0 hits
+    [own] = [r for r in rows_of(client, p["id"]) if r["concept_id"] == hamaca]
+
+    assert save(client, p["id"], hamaca, {str(own["id"]): "approved"}).json() == {"next": ancla}
+    assert save(client, p["id"], ancla, {}).json() == {"next": None}
+    reunion = worklist(client, p["id"], filter="all")["items"][1]["concept_id"]
+    assert save(client, p["id"], hamaca, {}, filter="all").json() == {"next": reunion}
+
+
+def test_save_on_trashed_project_is_404(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+
+    assert save(client, p["id"], concept, {}).status_code == 404
+    assert client.get(f"/api/projects/{p['id']}/translations/{concept}").status_code == 404
+    assert add_candidate(client, p["id"], concept, "branda").status_code == 404
+
+
+def test_stored_evidence_that_cannot_be_read_is_none(client):
+    from corpora import db
+
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+    for bad in ("not json", "[1, 2]", '{"hits": ' + "1" * 3000 + "}"):
+        with db.session() as conn:
+            conn.execute("UPDATE terms SET evidence=? WHERE concept_id=?", (bad, concept))
+        assert bench(client, p["id"], concept)["candidates"][0]["evidence"] is None
