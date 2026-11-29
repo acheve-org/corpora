@@ -15,7 +15,7 @@ An entry is a (source term, translation) pair.
 | Field | Values |
 |---|---|
 | Status | `candidate` (to review; translation may be empty), `approved` (preferred), `admitted` (acceptable alternative), `superseded` (obsolete), `forbidden` (must not be used; exported as deprecated) |
-| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*) |
+| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*, or by a glossary import) |
 | Languages | The project's pair (source term in `src_lang`, translation in `tgt_lang`), set by the server, never chosen per entry |
 
 - Every status except `candidate` needs a translation.
@@ -48,8 +48,8 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, Job gaps, key term
 
 - **Worklist** (left): the project's entries (concepts), most frequent in the texts to translate first, with *{settled} of {total} settled* and a bar. An entry is **settled** when it has an `approved` translation. *To settle* (default) or *All*; each row shows the source term, its hits in the Source texts and *N candidates* or *settled*.
 - **Entry header**: the source term (and its synonyms, part of speech, gender), *N in K texts to translate* and one example sentence (the entry's own, or the first found).
-- **Candidates**: type one in *Add a candidate* and press Enter. It is saved at once as a `candidate` translation of the entry; multi-word candidates are allowed, the same one is not added twice (any case), at most 10 per entry. × removes it (to the Trash). The entry's existing translations show as candidates with their current status.
-- **Comparison table**: one row per translation, measured on the whole Target corpus (the document filter does not apply). It runs again whenever the candidates change.
+- **Candidates**: type one in *Add a candidate* and press Enter. It is saved at once as a `candidate` translation of the entry; multi-word candidates are allowed, the same one is not added twice (any case), at most 10 per entry. The first candidate fills the entry's empty translation rather than adding a second one. × moves it to the Trash, except the last translation of its source term: that one is emptied instead, so the entry stays in the worklist. The entry's existing translations show as candidates with their current status. There is one chip per distinct translation (any case): when several rows carry the same translation (synonyms, imports), its status and × apply to all of them.
+- **Comparison table**: one row per distinct translation, measured on the whole Target corpus (the document filter does not apply). It runs again whenever the candidates change. An entry with more than 10 translations compares only the first 10, and says so under the table (*Only the first 10 translations are compared.*).
 
 | Column | Meaning |
 |---|---|
