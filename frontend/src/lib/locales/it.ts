@@ -1153,7 +1153,7 @@ export const it: Messages = {
   'tr.inTexts': "{n} in {k} testi da tradurre",
   'tr.inTexts1': "{n} in 1 testo da tradurre",
   'tr.add': "Aggiungi un candidato",
-  'tr.addPlaceholder': "+ aggiungi un candidato",
+  'tr.addPlaceholder': "Aggiungi un candidato",
   'tr.remove': "Rimuovi {term}",
   'tr.col.candidate': "Candidato",
   'tr.col.hits': "Occorrenze · /M",
@@ -1170,7 +1170,7 @@ export const it: Messages = {
   'tr.verdict.general': "generale",
   'tr.verdict.notFound': "non trovato",
   'tr.verdict.noBase': "senza corpus di base",
-  'tr.footnote': "Di dominio: nettamente più frequente nei documenti di destinazione che nella lingua generale ({lang}, il suo corpus di base). I conteggi includono le forme flesse.",
+  'tr.footnote': "Di dominio: molto più frequente qui che nella lingua generale ({language}, corpus di base). I conteggi includono le forme flesse.",
   'tr.lines': "Righe di «{term}»",
   'tr.allLines': "Tutte le righe ({n}) nella Concordanza",
   'tr.linesHint': "Fai clic su un candidato per vedere le sue righe nei documenti di destinazione.",
@@ -1180,4 +1180,5 @@ export const it: Messages = {
   'tr.empty': "Ancora nessuna voce nella base terminologica",
   'tr.emptyHint': "Le voci nascono esplorando il lato di origine: aggiungi alla base terminologica i termini dei testi da tradurre, poi risolvi qui le loro traduzioni.",
   'tr.allSettled': "Tutte le voci sono risolte.",
+  'tr.firstCompared': "Si confrontano solo le prime {n} traduzioni.",
 };

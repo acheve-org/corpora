@@ -13,11 +13,12 @@
     loadWorklist,
     removeCandidate,
     saveEntry,
+    MAX_CANDIDATES,
     TRANSLATION_STATUSES,
     verdictKey,
     type WorkFilter,
   } from '../lib/translations.svelte';
-  import type { CompareRow, ConcordanceLine, TranslationEntry, Worklist } from '../lib/types';
+  import type { CompareRow, ConcordanceLine, TranslationCandidate, TranslationEntry, Worklist } from '../lib/types';
   import Button from '../lib/ui/Button.svelte';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
   import ListPanel from '../lib/ui/ListPanel.svelte';
@@ -59,12 +60,39 @@
 
   const items = $derived(worklist?.items ?? []);
   const open = $derived(worklist ? worklist.total - worklist.settled : 0);
-  const candidates = $derived(entry?.candidates ?? []);
+  // One per distinct translation (any case): synonyms or imports can carry the same translation on several rows.
+  const candidates = $derived(groupTranslations(entry?.candidates ?? []));
+  // The translations compared: at most MAX_CANDIDATES (the server measures no more).
+  const compared = $derived(candidates.slice(0, MAX_CANDIDATES));
   const measured = $derived(new Map(rows.map((r) => [r.candidate.toLowerCase(), r])));
   const nextItem = $derived.by(() => {
     const at = items.findIndex((i) => i.concept_id === conceptId);
     return items[at + 1] ?? null;
   });
+
+  interface Translation {
+    /** The translation as its first row writes it. */
+    term: string;
+    key: string;
+    /** Every termbase row of the concept carrying it. */
+    ids: number[];
+  }
+
+  function groupTranslations(rows: TranslationCandidate[]): (Translation & { first: TranslationCandidate })[] {
+    const groups: (Translation & { first: TranslationCandidate })[] = [];
+    for (const c of rows) {
+      const key = c.tgt_term.toLowerCase();
+      const g = groups.find((x) => x.key === key);
+      if (g) g.ids.push(c.id);
+      else groups.push({ term: c.tgt_term, key, ids: [c.id], first: c });
+    }
+    return groups;
+  }
+
+  /** The status of a translation is set on every row carrying it. */
+  function setStatus(g: Translation, status: string): void {
+    for (const id of g.ids) statuses[id] = status;
+  }
 
   // A new project (another side of the same project keeps the bench as it is).
   $effect(() => {
@@ -124,7 +152,7 @@
     const n = ++compareSeq;
     comparing = true;
     try {
-      const found = await compare(pid, entry.candidates.map((c) => c.tgt_term));
+      const found = await compare(pid, compared.map((g) => g.term));
       if (n !== compareSeq) return;
       rows = found;
       if (!shownCand || !found.some((r) => r.candidate.toLowerCase() === shownCand)) {
@@ -163,7 +191,7 @@
   /** The candidate count of the open entry in its worklist row, kept in step after an add or a removal. */
   function recount(): void {
     if (!worklist || !entry) return;
-    const n = entry.candidates.length;
+    const n = candidates.length;
     worklist = { ...worklist, items: worklist.items.map((i) => (i.concept_id === conceptId ? { ...i, candidates: n } : i)) };
   }
 
@@ -187,13 +215,16 @@
     }
   }
 
-  async function remove(termId: number): Promise<void> {
+  /** Removes a translation: every row of the concept carrying it. */
+  async function remove(g: Translation): Promise<void> {
     const pid = projectId;
     if (pid === null || conceptId === null || !entry) return;
     try {
-      await removeCandidate(pid, conceptId, termId);
-      entry = { ...entry, candidates: entry.candidates.filter((c) => c.id !== termId) };
-      delete statuses[termId];
+      for (const id of g.ids) {
+        await removeCandidate(pid, conceptId, id);
+        entry = { ...entry, candidates: entry.candidates.filter((c) => c.id !== id) };
+        delete statuses[id];
+      }
       recount();
       await runCompare();
     } catch (err) {
@@ -306,10 +337,10 @@
           </header>
 
           <div class="cands">
-            {#each candidates as c (c.id)}
+            {#each candidates as g (g.key)}
               <span class="cand">
-                {c.tgt_term}
-                <button type="button" class="x" aria-label={t('tr.remove', { term: c.tgt_term })} onclick={() => void remove(c.id)}>×</button>
+                {g.term}
+                <button type="button" class="x" aria-label={t('tr.remove', { term: g.term })} onclick={() => void remove(g)}>×</button>
               </span>
             {/each}
             <input
@@ -342,9 +373,10 @@
                 </tr>
               </thead>
               <tbody>
-                {#each candidates as c (c.id)}
-                  {@const r = measured.get(c.tgt_term.toLowerCase())}
-                  <tr class:shown={shownCand === c.tgt_term.toLowerCase()}>
+                {#each candidates as g, i (g.key)}
+                  {@const c = g.first}
+                  {@const r = measured.get(g.key)}
+                  <tr class:shown={shownCand === g.key}>
                     <td>
                       <button type="button" class="cname" onclick={() => void showLines(c.tgt_term)}>{c.tgt_term}</button>
                       {#if r && r.base_form.toLowerCase() !== c.tgt_term.toLowerCase()}
@@ -354,7 +386,9 @@
                         <span class="saved">{t('tr.measured', { hits: fmt(c.evidence.hits), date: c.evidence.measured })}</span>
                       {/if}
                     </td>
-                    {#if !r}
+                    {#if i >= MAX_CANDIDATES}
+                      <td class="num muted" colspan="3">—</td>
+                    {:else if !r}
                       <td class="num muted" colspan="3">…</td>
                     {:else if r.hits === 0}
                       <td colspan="3">
@@ -373,7 +407,11 @@
                     {/if}
                     <td>{#if r}<span class="verdict {r.domain.replace(/ /g, '-')}">{t(verdictKey(r.domain))}</span>{/if}</td>
                     <td>
-                      <select bind:value={statuses[c.id]} aria-label={t('tr.statusOf', { term: c.tgt_term })}>
+                      <select
+                        value={statuses[c.id]}
+                        onchange={(ev) => setStatus(g, ev.currentTarget.value)}
+                        aria-label={t('tr.statusOf', { term: g.term })}
+                      >
                         {#each TRANSLATION_STATUSES as s (s)}<option value={s}>{t(`badge.${s}`)}</option>{/each}
                       </select>
                     </td>
@@ -381,13 +419,14 @@
                 {/each}
               </tbody>
             </table>
-            <p class="note">{t('tr.footnote', { lang: languageName(target?.lang ?? '') })}</p>
+            {#if candidates.length > MAX_CANDIDATES}<p class="note">{t('tr.firstCompared', { n: MAX_CANDIDATES })}</p>{/if}
+            <p class="note">{t('tr.footnote', { language: languageName(target?.lang ?? '') })}</p>
 
             {#if shownCand}
               {@const r = measured.get(shownCand)}
               <section class="lines" aria-labelledby="{uid}-lines">
                 <div class="lh">
-                  <h3 id="{uid}-lines">{t('tr.lines', { term: candidates.find((c) => c.tgt_term.toLowerCase() === shownCand)?.tgt_term ?? shownCand })}</h3>
+                  <h3 id="{uid}-lines">{t('tr.lines', { term: candidates.find((g) => g.key === shownCand)?.term ?? shownCand })}</h3>
                   {#if r && r.hits > 0}
                     <a
                       href={hrefFor('concordance', { q: r.base_form, unit: 'lemma' })}

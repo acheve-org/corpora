@@ -1153,7 +1153,7 @@ export const es: Messages = {
   'tr.inTexts': "{n} en {k} textos por traducir",
   'tr.inTexts1': "{n} en 1 texto por traducir",
   'tr.add': "Añadir una candidata",
-  'tr.addPlaceholder': "+ añadir una candidata",
+  'tr.addPlaceholder': "Añadir una candidata",
   'tr.remove': "Quitar {term}",
   'tr.col.candidate': "Candidata",
   'tr.col.hits': "Apariciones · /M",
@@ -1170,7 +1170,7 @@ export const es: Messages = {
   'tr.verdict.general': "general",
   'tr.verdict.notFound': "no encontrada",
   'tr.verdict.noBase': "sin corpus base",
-  'tr.footnote': "Del dominio: claramente más frecuente en los documentos de destino que en la lengua general ({lang}, su corpus base). Los recuentos incluyen las formas flexionadas.",
+  'tr.footnote': "Del dominio: mucho más frecuente aquí que en el {language} general (corpus base). Los recuentos incluyen las formas flexionadas.",
   'tr.lines': "Líneas de «{term}»",
   'tr.allLines': "Todas las líneas ({n}) en la Concordancia",
   'tr.linesHint': "Haz clic en una candidata para ver sus líneas en los documentos de destino.",
@@ -1180,4 +1180,5 @@ export const es: Messages = {
   'tr.empty': "Todavía no hay entradas en la base terminológica",
   'tr.emptyHint': "Las entradas salen de explorar el lado de origen: añade a la base terminológica los términos de los textos por traducir y resuelve aquí sus traducciones.",
   'tr.allSettled': "Todas las entradas están resueltas.",
+  'tr.firstCompared': "Solo se comparan las {n} primeras traducciones.",
 };

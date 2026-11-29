@@ -153,7 +153,10 @@ describe('Translations', () => {
     expect(within(top).queryByText('→')).toBeNull();
     expect(within(rowOf('amache')).getByText('general')).toBeInTheDocument();
     expect(within(rowOf('tenda pensile')).getByText('Not found in the target documents')).toBeInTheDocument();
-    expect(screen.getByText(/Italian/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Domain: far more frequent here than in general Italian (base corpus). Counts include inflected forms.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Add a candidate')).toHaveAttribute('placeholder', 'Add a candidate');
   });
 
   it('adds a candidate with Enter and compares again; a refusal is shown', async () => {
@@ -208,6 +211,29 @@ describe('Translations', () => {
     expect(save.path).toBe('/api/projects/7/translations/1/save');
     expect(save.body).toEqual({ statuses: { 11: 'approved', 12: 'candidate', 13: 'forbidden' }, filter: 'open' });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'cuerda' })).toBeInTheDocument());
+  });
+
+  it('shows a translation held by several rows once, and saves its status on each', async () => {
+    candidates[1] = [cand(11, 'portaledge'), cand(12, 'amache'), cand(14, 'Portaledge')];
+    render(Translations);
+    await waitFor(() => expect(compareCalls()).toHaveLength(1));
+    expect(compareCalls()[0].body).toEqual({ candidates: ['portaledge', 'amache'] });
+    await waitFor(() => expect(within(rowOf('portaledge')).getByText('42')).toBeInTheDocument());
+    expect(within(table()).getAllByRole('row')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2);
+    await fireEvent.change(screen.getByLabelText('Status of portaledge'), { target: { value: 'approved' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save and next' }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/save'))).toBe(true));
+    expect(calls.find((c) => c.path.endsWith('/save'))!.body!.statuses).toEqual({ 11: 'approved', 12: 'candidate', 14: 'approved' });
+  });
+
+  it('compares only the first 10 translations, and says so', async () => {
+    candidates[1] = Array.from({ length: 12 }, (_, i) => cand(200 + i, `word${i}`));
+    render(Translations);
+    await waitFor(() => expect(compareCalls()).toHaveLength(1));
+    expect(compareCalls()[0].body!.candidates).toEqual(Array.from({ length: 10 }, (_, i) => `word${i}`));
+    expect(await screen.findByText('Only the first 10 translations are compared.')).toBeInTheDocument();
+    expect(within(table()).getAllByRole('row')).toHaveLength(13);
   });
 
   it('cannot save while the comparison loads', async () => {

@@ -1154,7 +1154,7 @@ export const en: Messages = {
   'tr.inTexts': "{n} in {k} texts to translate",
   'tr.inTexts1': "{n} in 1 text to translate",
   'tr.add': "Add a candidate",
-  'tr.addPlaceholder': "+ add a candidate",
+  'tr.addPlaceholder': "Add a candidate",
   'tr.remove': "Remove {term}",
   'tr.col.candidate': "Candidate",
   'tr.col.hits': "Hits · /M",
@@ -1171,7 +1171,7 @@ export const en: Messages = {
   'tr.verdict.general': "general",
   'tr.verdict.notFound': "not found",
   'tr.verdict.noBase': "no base corpus",
-  'tr.footnote': "Domain: clearly more frequent in the target documents than in general {lang} (its base corpus). Counts include inflected forms.",
+  'tr.footnote': "Domain: far more frequent here than in general {language} (base corpus). Counts include inflected forms.",
   'tr.lines': "Lines of “{term}”",
   'tr.allLines': "All lines ({n}) in the Concordance",
   'tr.linesHint': "Click a candidate to see its lines in the target documents.",
@@ -1181,4 +1181,5 @@ export const en: Messages = {
   'tr.empty': "No termbase entries yet",
   'tr.emptyHint': "Entries come from exploring the Source side: add the terms of the texts to translate to the termbase, then settle their translations here.",
   'tr.allSettled': "Every entry is settled.",
+  'tr.firstCompared': "Only the first {n} translations are compared.",
 };
