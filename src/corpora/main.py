@@ -296,6 +296,16 @@ def list_projects():
         return [dict(r) for r in rows]
 
 
+def _check_project_name(conn, name: str, project_id: int = 0) -> None:
+    """Project names are unique (case-insensitively), the Trash included: a clash with a trashed project says so."""
+    clash = conn.execute("SELECT deleted_at FROM projects WHERE name=? COLLATE NOCASE AND id<>?",
+                         (name, project_id)).fetchone()
+    if clash and clash["deleted_at"]:
+        raise HTTPException(409, f"A project called '{name}' is in the Trash. Restore it or delete it there first.")
+    if clash:
+        raise HTTPException(409, f"A project called '{name}' already exists")
+
+
 @app.post("/api/projects", status_code=201)
 def create_project(body: ProjectIn):
     """A project and its two sides: a source corpus in `src_lang` and a target corpus in `tgt_lang`."""
@@ -303,8 +313,7 @@ def create_project(body: ProjectIn):
         raise HTTPException(400, "Choose two different installed languages")
     with db.session() as conn:
         name = body.name.strip()
-        if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE", (name,)).fetchone():
-            raise HTTPException(409, f"A project called '{name}' already exists")
+        _check_project_name(conn, name)
         return db.create_project(conn, name, body.notes, body.src_lang, body.tgt_lang)
 
 
@@ -314,10 +323,8 @@ def update_project(project_id: int, body: ProjectPatch):
         _project(conn, project_id)
         if body.name is not None:
             name = body.name.strip()
-            if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE AND id<>?",
-                            (name, project_id)).fetchone():
-                raise HTTPException(409, f"A project called '{name}' already exists")
-            conn.execute("UPDATE projects SET name=? WHERE id=?", (name, project_id))
+            _check_project_name(conn, name, project_id)
+            db.rename_project(conn, project_id, name)
         if body.notes is not None:
             conn.execute("UPDATE projects SET notes=? WHERE id=?", (body.notes, project_id))
     return {"ok": True}
@@ -1223,7 +1230,8 @@ def save_report(job_id: int, body: ReportSave):
     if job.status != "done" or job.payload is None:
         raise HTTPException(409, "The job has no result (yet)")
     with db.session() as conn:
-        corpus = conn.execute("SELECT id FROM corpora WHERE id=? AND deleted_at IS NULL", (job.corpus_id,)).fetchone()
+        corpus = conn.execute(f"SELECT id FROM corpora c WHERE id=? AND {trash.live_corpus()}",
+                              (job.corpus_id,)).fetchone()
         if not corpus:
             raise HTTPException(404, "Corpus not found")
         if job.report_id is not None and jobreports.get(conn, job.report_id):

@@ -40,6 +40,36 @@ def test_project_crud(client):
     assert (p["name"], p["notes"]) == ("Client Y", "NDA")
 
 
+def test_renaming_a_project_renames_its_sides(client):
+    p = make_project(client, name="Bianchi lease")
+    assert client.patch(f"/api/projects/{p['id']}", json={"name": "Bianchi rental"}).status_code == 200
+    corpora = {c["id"]: c["name"] for c in client.get("/api/corpora").json()}
+    assert corpora[p["source_corpus_id"]] == "Bianchi rental · source"
+    assert corpora[p["target_corpus_id"]] == "Bianchi rental · target"
+    # notes alone leave the names as they are
+    assert client.patch(f"/api/projects/{p['id']}", json={"notes": "n"}).status_code == 200
+    assert {c["id"]: c["name"] for c in client.get("/api/corpora").json()}[p["source_corpus_id"]] == \
+        "Bianchi rental · source"
+
+
+def test_a_trashed_project_name_is_reported_as_in_the_trash(client):
+    trashed = project(client, "Verdi appeal")
+    assert client.delete(f"/api/projects/{trashed}").status_code == 204
+    r = client.post("/api/projects", json={"name": "verdi appeal", "src_lang": "es", "tgt_lang": "it"})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "A project called 'verdi appeal' is in the Trash. Restore it or delete it there first."
+    other = project(client, "Verdi other")
+    r = client.patch(f"/api/projects/{other}", json={"name": "Verdi appeal"})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "A project called 'Verdi appeal' is in the Trash. Restore it or delete it there first."
+    # a live clash keeps its message
+    r = client.patch(f"/api/projects/{other}", json={"name": "Verdi other"})
+    assert r.status_code == 200
+    live = project(client, "Verdi live")
+    r = client.patch(f"/api/projects/{live}", json={"name": "verdi other"})
+    assert r.status_code == 409 and r.json()["detail"] == "A project called 'verdi other' already exists"
+
+
 def test_project_creates_its_two_sides(client):
     r = client.post("/api/projects", json={"name": "Rossi lease", "src_lang": "es", "tgt_lang": "it"})
     assert r.status_code == 201

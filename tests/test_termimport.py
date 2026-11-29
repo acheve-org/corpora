@@ -291,6 +291,20 @@ def tbx(*concepts, root_lang="es"):
             f"<text><body>{body}</body></text></tbx>").encode()
 
 
+def test_a_deprecated_source_synonym_does_not_set_the_translation_status(client):
+    pid = project(client)                                  # es -> it, the file too: not swapped
+    file = (b'<?xml version="1.0"?><tbx xmlns="urn:iso:std:iso:30042:ed-2" xml:lang="es"><text><body>'
+            b'<conceptEntry id="a"><langSec xml:lang="es">'
+            b'<termSec><term>trato</term><termNote type="administrativeStatus">deprecatedTerm-admn-sts</termNote>'
+            b'</termSec></langSec><langSec xml:lang="it"><termSec><term>contratto</term></termSec></langSec>'
+            b'</conceptEntry></body></text></tbx>')
+    r = do_import(client, "x.tbx", file, project_id=str(pid))
+    assert r.status_code == 200, r.text
+    assert r.json()["swapped"] is False
+    rows = client.get("/api/terms", params={"project": str(pid)}).json()
+    assert [(x["src_term"], x["tgt_term"], x["status"]) for x in rows] == [("trato", "contratto", "candidate")]
+
+
 def test_other_pairs_are_rejected_with_reason(client):
     pid = project(client)                                  # es -> it
     three = tbx({"es": ["contrato"], "it": ["contratto"], "fr": ["contrat"]})

@@ -399,6 +399,19 @@ def session():
         conn.close()
 
 
+def side_name(project_name: str, role: str) -> str:
+    """The name a project's side (`role` 'source' or 'target') gets from the project's name."""
+    return f"{project_name} · {role}"
+
+
+def rename_project(conn: sqlite3.Connection, project_id: int, name: str) -> None:
+    """Rename a project and its two sides with it; the caller has checked the name."""
+    conn.execute("UPDATE projects SET name=? WHERE id=?", (name, project_id))
+    for role in ("source", "target"):
+        conn.execute("UPDATE corpora SET name=? WHERE project_id=? AND role=?",
+                     (side_name(name, role), project_id, role))
+
+
 def create_project(conn: sqlite3.Connection, name: str, notes: str, src_lang: str, tgt_lang: str) -> dict[str, int]:
     """Insert a project and its two sides (a source corpus in `src_lang`, a target corpus in `tgt_lang`); the caller
     has checked the name and the pair. Returns `id`, `source_corpus_id` and `target_corpus_id`."""
@@ -406,6 +419,6 @@ def create_project(conn: sqlite3.Connection, name: str, notes: str, src_lang: st
                        (name, notes, src_lang, tgt_lang)).lastrowid
     assert pid is not None
     sides = {role: conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES (?, ?, ?, ?)",
-                                (f"{name} · {role}", lang, pid, role)).lastrowid or 0
+                                (side_name(name, role), lang, pid, role)).lastrowid or 0
              for role, lang in (("source", src_lang), ("target", tgt_lang))}
     return {"id": pid, "source_corpus_id": sides["source"], "target_corpus_id": sides["target"]}

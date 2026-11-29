@@ -126,6 +126,16 @@ def test_a_report_of_a_trashed_project_is_hidden(client, own_corpus):
     assert client.get(f"/api/reports/{rid}/result").status_code == 404
 
 
+def test_a_report_cannot_be_saved_into_a_trashed_project(client, own_corpus):
+    jid, _ = analyse(client, own_corpus)
+    with db.session() as conn:
+        pid = conn.execute("SELECT project_id FROM corpora WHERE id=?", (own_corpus,)).fetchone()[0]
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
+    assert save(client, jid).status_code == 404
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM job_reports").fetchone()[0] == 0
+
+
 def test_save_needs_a_finished_job(client, corpus):
     assert save(client, 987654).status_code == 404
 

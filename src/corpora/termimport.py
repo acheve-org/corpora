@@ -279,8 +279,8 @@ def tbx_records(data: bytes, src_lang: str, tgt_lang: str) -> tuple[list[dict], 
         for src in sources:
             for tgt in targets or [None]:
                 pos = (tgt or {}).get("pos") or src["pos"]
-                file_tgt, file_src_term = (src, tgt or {}) if swapped else (tgt or {}, src)
-                admin = file_tgt.get("admin") or file_src_term.get("admin", "")
+                file_tgt = src if swapped else (tgt or {})
+                admin = file_tgt.get("admin", "")      # a translation's status is its own, never its source's
                 status = _TBX_STATUS.get(re.sub(r"-admn-sts$", "", admin).lower(), "candidate")
                 records.append({
                     **base, "src_term": src["term"], "tgt_term": tgt["term"] if tgt else "",
