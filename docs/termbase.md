@@ -15,7 +15,7 @@ An entry is a (source term, translation) pair.
 | Field | Values |
 |---|---|
 | Status | `candidate` (to review; translation may be empty), `approved` (preferred), `admitted` (acceptable alternative), `superseded` (obsolete), `forbidden` (must not be used; exported as deprecated) |
-| Other | part of speech, domain, definition, notes, example sentence |
+| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*) |
 | Languages | The project's pair (source term in `src_lang`, translation in `tgt_lang`), set by the server, never chosen per entry |
 
 - Every status except `candidate` needs a translation.
@@ -42,6 +42,31 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, Job gaps, key term
 | **→ Candidates** | Keeps the term in *Candidates* (stored in this browser, per project and language). |
 | **Accept** (in *Candidates*) | With a translation typed: saves as `approved`. Without: opens the pre-filled dialog. |
 
+## Translations
+
+*Terms › Translations* settles each entry against the **Target** documents. The bench does not suggest translations: you bring the candidates (from your dictionaries and tools), and the target documents show which ones the domain really uses.
+
+- **Worklist** (left): the project's entries (concepts), most frequent in the texts to translate first, with *{settled} of {total} settled* and a bar. An entry is **settled** when it has an `approved` translation. *To settle* (default) or *All*; each row shows the source term, its hits in the Source texts and *N candidates* or *settled*.
+- **Entry header**: the source term (and its synonyms, part of speech, gender), *N in K texts to translate* and one example sentence (the entry's own, or the first found).
+- **Candidates**: type one in *Add a candidate* and press Enter. It is saved at once as a `candidate` translation of the entry; multi-word candidates are allowed, the same one is not added twice (any case), at most 10 per entry. × removes it (to the Trash). The entry's existing translations show as candidates with their current status.
+- **Comparison table**: one row per translation, measured on the whole Target corpus (the document filter does not apply). It runs again whenever the candidates change.
+
+| Column | Meaning |
+|---|---|
+| Candidate | Click it to see its lines below the table. *→ form* when it was counted under its base form. |
+| Hits · /M | Occurrences, inflected forms included, and per million words of the Target corpus. |
+| Docs | Target documents it appears in, out of all (`11/41`). |
+| Share | Its hits as a share of all the candidates' hits. |
+| Domain | `domain`: clearly more frequent here than in the target language's base corpus (log-likelihood ≥ 3.84). `general`: not. `not found`: no hits (*Not found in the target documents*: more documents may find it). `no base corpus`: the language has none. |
+| Status | candidate, approved, admitted, superseded, forbidden. Nothing changes until *Save and next*. |
+
+- **Matching**: a candidate is counted by lemma, so inflected forms count too. The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
+- **Lines**: the first 20 concordance lines of the chosen candidate, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
+- **Save and next** measures every candidate again on the server and stores, in one step, each status, the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and one **target example sentence**; then it opens the next entry. *Skip* moves on without saving the statuses (the candidates are already saved).
+- **Evidence ages**: the numbers are those of the day they were measured (*Saved: N hits on date* under the candidate) and are shown only on the bench, never exported. Add target documents and save again to refresh them.
+- **Rejected candidates**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
+- The target example sentence shows as *Target example* in the Termbase detail strip and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
+
 ## Importing a glossary
 
 *Termbase → Import glossary*: `.xlsx`, `.csv`/`.tsv` (map columns, header row optional), `.tbx` (2008 and 2019; XML entities refused). Entries go into the current project (`project_id` is required).
@@ -67,7 +92,7 @@ Termbase screen (the current project's entries) or `GET /api/terms/export?format
 |---|---|
 | `tbx` | TBX 2019 (`conceptEntry / langSec / termSec`), TBX-Basic categories only. |
 | `tbx2` | TBX 2008 (`termEntry / langSet / tig`), read by most CAT tools. |
-| `xlsx`, `csv` | Status written as a word. Extra columns after *Project*: source and translation gender, number, note, *Concept* (round trip keeps grouping). |
+| `xlsx`, `csv` | Status written as a word. *Target context* holds the target example sentence. Extra columns after *Project*: source and translation gender, number, note, *Concept* (round trip keeps grouping). |
 
 - Default: `approved` and `admitted` only. Tick *include candidates* to add them.
 - **TBX mapping**:

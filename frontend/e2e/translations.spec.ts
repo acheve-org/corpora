@@ -1,0 +1,77 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { openScreen, startProject } from './helpers';
+
+// Words chosen to lemmatise predictably with the small (sm) spaCy models the e2e run uses: "portaledge" and
+// "tenda pensile" keep their written forms as lemmas in context (it_core_news_sm turns "amaca" into "amaco" in
+// some sentences, so it is not used). Counts: portaledge 3 hits in 2/2 documents, tenda pensile 1 hit in 1/2.
+const SOURCE = 'Colgamos la hamaca en la pared. La hamaca aguanta dos noches.';
+const TARGET = [
+  'Il portaledge è appeso alla parete. Abbiamo dormito sul portaledge per tre notti.',
+  'Alcuni usano una tenda pensile, ma è più pesante del portaledge.',
+];
+
+/** Adds a text to a corpus through the API (annotated before it answers). */
+async function addText(request: APIRequestContext, corpusId: number, title: string, text: string): Promise<void> {
+  const r = await request.post(`/api/corpora/${corpusId}/documents`, { data: { title, text } });
+  expect(r.ok(), await r.text()).toBeTruthy();
+}
+
+test('settle a term: compare candidates in the target documents, approve one, forbid the other', async ({ page }) => {
+  const name = await startProject(page, 'Hamaca');
+  const projects: { id: number; name: string; source_corpus_id: number; target_corpus_id: number }[] = await (
+    await page.request.get('/api/projects')
+  ).json();
+  const project = projects.find((p) => p.name === name)!;
+
+  await addText(page.request, project.source_corpus_id, 'pared', SOURCE);
+  for (const [i, text] of TARGET.entries()) await addText(page.request, project.target_corpus_id, `parete ${i}`, text);
+  const term = await page.request.post('/api/terms', { data: { project_id: project.id, src_term: 'hamaca' } });
+  expect(term.ok(), await term.text()).toBeTruthy();
+
+  await openScreen(page, 'Translations');
+  await expect(page.getByText('0 of 1 settled')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
+
+  const add = page.getByRole('textbox', { name: 'Add a candidate' });
+  await add.fill('portaledge');
+  await add.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove portaledge' })).toBeVisible();
+  await add.fill('tenda pensile');
+  await add.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove tenda pensile' })).toBeVisible();
+
+  const table = page.getByRole('table');
+  const portaledge = table.getByRole('row').filter({ has: page.getByRole('button', { name: 'portaledge', exact: true }) });
+  const tenda = table.getByRole('row').filter({ has: page.getByRole('button', { name: 'tenda pensile', exact: true }) });
+  await expect(portaledge).toContainText('2/2');
+  await expect(portaledge).toContainText('75%');
+  await expect(tenda).toContainText('1/2');
+  await expect(tenda).toContainText('25%');
+  await expect(portaledge.getByRole('cell').nth(1)).toHaveText(/^3 · /);
+
+  // The lines of the first candidate found show under the table, with a link to the full Concordance.
+  await expect(page.getByRole('heading', { name: 'Lines of “portaledge”' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'All lines (3) in the Concordance' })).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Status of portaledge' }).selectOption('approved');
+  await page.getByRole('combobox', { name: 'Status of tenda pensile' }).selectOption('forbidden');
+  await page.getByRole('button', { name: 'Save and next' }).click();
+
+  await expect(page.getByText('1 of 1 settled')).toBeVisible();
+  await expect(page.getByText('Every entry is settled.')).toBeVisible();
+
+  await openScreen(page, 'Termbase');
+  const rows = page.getByRole('row').filter({ has: page.getByRole('textbox', { name: 'Translation of hamaca' }) });
+  await expect(rows).toHaveCount(2);
+  const saved = await rows.evaluateAll((trs) =>
+    trs.map((tr) => [
+      (tr.querySelector('input.inline') as HTMLInputElement).value,
+      (tr.querySelector('select.status') as HTMLSelectElement).value,
+    ]),
+  );
+  expect(Object.fromEntries(saved)).toEqual({ portaledge: 'approved', 'tenda pensile': 'forbidden' });
+
+  // The target example sentence saved with the evidence shows in the detail strip.
+  await rows.filter({ has: page.locator('select.status.approved') }).getByText('hamaca').click();
+  await expect(page.locator('dt:text-is("Target example") + dd')).toContainText('portaledge');
+});

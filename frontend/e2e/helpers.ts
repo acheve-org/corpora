@@ -91,6 +91,7 @@ const AREA_OF: Record<string, string> = {
   Equivalents: 'Explore',
   'Segment lookup': 'Explore',
   Termbase: 'Terms',
+  Translations: 'Terms',
   Candidates: 'Terms',
   'Check text': 'Terms',
   Job: 'Job',
