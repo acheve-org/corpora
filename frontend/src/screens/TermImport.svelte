@@ -8,6 +8,7 @@
     'definition',
     'notes',
     'context',
+    'tgt_context',
     'src_lang',
     'tgt_lang',
   ] as const;

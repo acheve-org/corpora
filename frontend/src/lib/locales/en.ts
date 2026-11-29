@@ -488,6 +488,7 @@ export const en: Messages = {
   'imp.field.definition': 'Definition',
   'imp.field.notes': 'Notes',
   'imp.field.context': 'Example',
+  'imp.field.tgt_context': 'Target example',
   'imp.field.src_lang': 'Source language',
   'imp.field.tgt_lang': 'Target language',
   'imp.check': 'Check file',

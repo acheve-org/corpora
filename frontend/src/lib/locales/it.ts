@@ -487,6 +487,7 @@ export const it: Messages = {
   'imp.field.definition': 'Definizione',
   'imp.field.notes': 'Note',
   'imp.field.context': 'Esempio',
+  'imp.field.tgt_context': 'Esempio (arrivo)',
   'imp.field.src_lang': 'Lingua di partenza',
   'imp.field.tgt_lang': 'Lingua di arrivo',
   'imp.check': 'Controlla file',
