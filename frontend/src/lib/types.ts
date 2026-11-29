@@ -500,10 +500,12 @@ export interface ValidationEvidence {
   target_docs: number;
   note: 'rare' | 'not found' | 'not found as a phrase' | string;
 }
+export type ValidationMarkKind = 'term' | 'forbidden' | 'variant';
 /** A paragraph of the translation with the marks of the entries found (offsets into `text`). */
 export interface ValidationParagraph {
   text: string;
-  marks: { start: number; end: number; kind: 'term' | 'forbidden' | 'variant'; concepts: number[] }[];
+  /** `kinds`: what the mark is to each of its concepts (by concept id). */
+  marks: { start: number; end: number; concepts: number[]; kinds: Record<number, ValidationMarkKind> }[];
 }
 /** GET /api/jobs/{id}/result of a validation, or a saved one (then without highlights). */
 export interface ValidationReport {
@@ -514,6 +516,10 @@ export interface ValidationReport {
   highlights: ValidationParagraph[];
   source_label: string;
   translation_label: string;
+  /** The word count of a pasted source passage (null for a document; absent on older reports). */
+  source_words?: number | null;
+  /** True when the translation was pasted (absent on older reports). */
+  translation_pasted?: boolean;
   /** Present when the report was opened from the saved reports. */
   report_id?: number;
   title?: string;
@@ -532,6 +538,8 @@ export interface SavedValidation {
   summary: Record<ValidationFlag, number>;
   source_label: string;
   translation_label: string;
+  source_words?: number | null;
+  translation_pasted?: boolean;
 }
 
 /** GET /api/documents/{id}/context: metadata and the text around one hit. */

@@ -26,6 +26,7 @@ from collections import defaultdict
 from . import analysis, importer, ingest, jobanalysis, langcheck, nlp, termhits
 
 MAX_EVIDENCE = 25
+MAX_PHRASE_LOOKUPS = 500        # at most this many repeated phrases are looked up in the Target corpus
 MAX_WORD_HITS = 1               # a word is listed when the Target corpus has it at most this often (by lemma)
 FLAGS = ("forbidden used", "missing", "mixed", "as expected", "not settled")
 _FLAG_ORDER = {"forbidden used": 0, "missing": 1, "mixed": 2}
@@ -38,7 +39,8 @@ def termbase_check(conn: sqlite3.Connection, project: sqlite3.Row, source_text: 
     `rows`: one per concept found in the source, {concept_id, src_term, source_count, approved: [{term, count}],
     variants: [{term, status, count, other_concept}], flag}, flagged ones first (forbidden used, missing, mixed),
     then by source count, most first, and source term. `highlights`: the translation's paragraphs holding a mark of
-    those concepts, [{text, marks: [{start, end, kind, concepts}]}]."""
+    those concepts, [{text, marks: [{start, end, concepts, kinds}]}], `kinds` giving what the mark is to each of
+    its concepts (`term`, `forbidden` or `variant`)."""
     pid, src, tgt = project["id"], project["src_lang"], project["tgt_lang"]
     terms = {r["id"]: r for r in conn.execute(
         """SELECT id, concept_id, src_term, tgt_term, status FROM terms
@@ -85,20 +87,20 @@ def termbase_check(conn: sqlite3.Connection, project: sqlite3.Row, source_text: 
             hit = {c: rows for c, rows in hit.items() if rows}
             if not hit:
                 continue
-            kinds = set()          # what the mark is to the concepts found, as their rows judge it
+            kinds = {}             # what the mark is to each concept found, as that concept's rows judge it
             for concept, rows in hit.items():
                 best = min(rows, key=lambda r: _STATUS_ORDER.get(r["status"], 99))
                 key = best["tgt_term"].lower()
                 if best["status"] == "approved":
                     approved[concept][key]["count"] += 1
-                    kinds.add("term")
+                    kinds[concept] = "term"
                 else:
                     variants[concept].setdefault(key, {"term": best["tgt_term"], "status": best["status"],
                                                        "count": 0})["count"] += 1
                     own = not approved_elsewhere.get(key, set()) - {concept}
-                    kinds.add("forbidden" if best["status"] == "forbidden" and own else "variant")
-            kind = next(k for k in ("forbidden", "term", "variant") if k in kinds)
-            marks.append({"start": mark["start"], "end": mark["end"], "kind": kind, "concepts": sorted(hit)})
+                    kinds[concept] = "forbidden" if best["status"] == "forbidden" and own else "variant"
+            marks.append({"start": mark["start"], "end": mark["end"], "concepts": sorted(hit),
+                          "kinds": {c: kinds[c] for c in sorted(kinds)}})
         if marks:
             highlights.append({"text": p["text"], "marks": marks})
 
@@ -127,14 +129,16 @@ def _flag(approved: list[dict], variants: list[dict]) -> str:
     return "as expected"
 
 
-def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_tokens: list[tuple]) -> dict:
+def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_tokens: list[tuple],
+                    progress=None) -> dict:
     """Words and phrases of the translation (`nlp.annotate` tokens) with little or no evidence in the project's
     Target corpus: {empty_target, items: [{item, words, target_hits, target_docs, note}]}.
 
     Words (by lemma; no stopwords, numbers or proper nouns) seen at most once in the Target corpus; phrases (2-4
-    words, repeated in the translation, no stopword at either edge) never seen there as a phrase, unless they hold a
-    word already listed as not found. Any translation in the termbase is left to the termbase check. At most 25,
-    least evidence first, then in order of first appearance."""
+    words, repeated in the translation, no stopword at either edge, no proper noun) never seen there as a phrase,
+    unless they hold a word already listed as not found. Any translation in the termbase is left to the termbase
+    check. At most 25, least evidence first, then in order of first appearance. `progress(fraction)` follows the
+    phrase lookups."""
     target = conn.execute("SELECT id FROM corpora WHERE project_id=? AND role='target'",
                           (project["id"],)).fetchone()["id"]
     if not analysis.n_docs(conn, target):
@@ -155,13 +159,25 @@ def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_
                                             "note": "rare" if hits[lemma] else "not found"}))
     not_found = {lemma for lemma, at in first.items() if not hits[lemma]}
 
+    # Phrases come in order of first appearance and a listed one has no hits, so once MAX_EVIDENCE of them are
+    # listed no later phrase can sort into the first MAX_EVIDENCE items: stop there.
     index_of = {t[0]: i for i, t in enumerate(translation_tokens)}
-    for words, _, at in jobanalysis.repeated_phrases(translation_tokens):
+    phrases = jobanalysis.repeated_phrases(translation_tokens)
+    listed = lookups = 0
+    for n, (words, _, at) in enumerate(phrases):
+        if listed >= MAX_EVIDENCE or lookups >= MAX_PHRASE_LOOKUPS:
+            break
+        if progress:
+            progress(n / len(phrases))
         start = index_of[at]
-        lemmas = tuple(t[4] for t in translation_tokens[start:start + len(words)])
-        if words in translations or lemmas in translations or not_found & set(lemmas):
+        span = translation_tokens[start:start + len(words)]
+        lemmas = tuple(t[4] for t in span)
+        if words in translations or lemmas in translations or not_found & set(lemmas) \
+                or any(t[5] == "PROPN" for t in span):
             continue
-        if not analysis._find_hits(conn, target, list(words), "norm"):
+        lookups += 1
+        if not analysis._find_hits(conn, target, list(words), "norm", limit=1):
+            listed += 1
             found.append((0, at, {"item": " ".join(words), "words": len(words), "target_hits": 0,
                                   "target_docs": 0, "note": "not found as a phrase"}))
     found.sort(key=lambda f: (f[0], f[1]))
@@ -208,7 +224,8 @@ def validate(conn: sqlite3.Connection, project: sqlite3.Row, source_text: str, t
     result = termbase_check(conn, project, source_text, translation_text)
     if progress:
         progress(0.6)
-    evidence = corpus_evidence(conn, project, list(nlp.annotate(translation_text, lang)))
+    evidence = corpus_evidence(conn, project, list(nlp.annotate(translation_text, lang)),
+                               progress=(lambda f: progress(0.6 + 0.4 * f)) if progress else None)
     if progress:
         progress(1.0)
     return {**result, "evidence": evidence, "source_label": source_label, "translation_label": translation_label,

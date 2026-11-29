@@ -1240,4 +1240,7 @@ export const en: Messages = {
   'val.emptyTarget': "Add target documents to check the wording",
   'val.noEvidence': "Every word of the translation has evidence in the Target documents.",
   'val.confirmBody': "Delete the report “{title}” for good? This cannot be undone.",
+  'val.label.passage': "pasted passage, {n} words",
+  'val.label.passage1': "pasted passage, {n} word",
+  'val.label.pasted': "pasted text",
 };

@@ -123,7 +123,7 @@ export async function openScreen(page: Page, name: string): Promise<void> {
     if (await tab.isVisible()) return;
     await more.click({ timeout: 1_000 });
     await expect(tab).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  }).toPass({ timeout: 10_000 });
   await tab.click();
   // The route changes after the click: wait for it, or the next step may act on the screen being left.
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

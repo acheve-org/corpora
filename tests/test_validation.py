@@ -142,12 +142,12 @@ def test_highlights_carry_kinds_and_concepts(client, project):
     result = check(project, "Los pies de gato, la cuerda y el cabo.", translation)
 
     def spans(p):
-        return [(p["text"][m["start"]:m["end"]], m["kind"], m["concepts"]) for m in p["marks"]]
+        return [(p["text"][m["start"]:m["end"]], m["kinds"], m["concepts"]) for m in p["marks"]]
 
+    s, r, e = shoes["concept_id"], rope["concept_id"], end["concept_id"]
     assert [spans(p) for p in result["highlights"]] == [
-        [("ramponi", "forbidden", [shoes["concept_id"]])],
-        [("scarpette", "term", [shoes["concept_id"]]),
-         ("corda", "term", sorted([rope["concept_id"], end["concept_id"]]))],
+        [("ramponi", {s: "forbidden"}, [s])],
+        [("scarpette", {s: "term"}, [s]), ("corda", {r: "term", e: "variant"}, sorted([r, e]))],
     ]
     assert result["highlights"][1]["text"] == "Le scarpette, la corda e l'imbracatura."
 
@@ -162,8 +162,18 @@ def test_forbidden_variant_approved_for_another_concept_sets_no_flag(client, pro
     assert rows["cabo"]["flag"] == "as expected" and rows["cuerda"]["flag"] == "as expected"
     # the highlight agrees with the rows: corda is B's approved term, not a forbidden one
     marks = result["highlights"][0]["marks"]
-    assert [(m["kind"], m["concepts"]) for m in marks] == [
-        ("term", sorted([rope["concept_id"], end["concept_id"]])), ("term", [end["concept_id"]])]
+    r, e = rope["concept_id"], end["concept_id"]
+    assert [m["kinds"] for m in marks] == [{r: "term", e: "variant"}, {e: "term"}]
+
+
+def test_highlight_kind_is_per_concept(client, project):
+    end = term(client, project, "cabo", "cima")                             # A: cima approved, corda admitted
+    term(client, project, "cabo", "corda", "admitted", end["concept_id"])
+    knot = term(client, project, "nudo", "nodo")                            # C: nodo approved, corda forbidden
+    term(client, project, "nudo", "corda", "forbidden", knot["concept_id"])
+    result = check(project, "El cabo y el nudo.", "La corda.")
+    a, c = end["concept_id"], knot["concept_id"]
+    assert [m["kinds"] for m in result["highlights"][0]["marks"]] == [{a: "variant", c: "forbidden"}]
 
 
 def test_highlight_ignores_concepts_absent_from_the_source(client, project):
@@ -172,14 +182,14 @@ def test_highlight_ignores_concepts_absent_from_the_source(client, project):
     term(client, project, "arnés", "corda", "forbidden")                    # ... forbids corda
     result = check(project, "La cuerda.", "La corda.")
     assert by_term(result)["cuerda"]["flag"] == "as expected"
-    assert [(m["kind"], m["concepts"]) for m in result["highlights"][0]["marks"]] == [("term", [rope["concept_id"]])]
+    assert [m["kinds"] for m in result["highlights"][0]["marks"]] == [{rope["concept_id"]: "term"}]
 
 
 def test_highlight_of_a_variant_only(client, project):
     term(client, project, "arnés", "imbrago")
     concept = term(client, project, "arnés", "imbracatura", "admitted")["concept_id"]
     result = check(project, "El arnés.", "Con imbracatura.")
-    assert [(m["kind"], m["concepts"]) for m in result["highlights"][0]["marks"]] == [("variant", [concept])]
+    assert [m["kinds"] for m in result["highlights"][0]["marks"]] == [{concept: "variant"}]
 
 
 # --------------------------------------------------------------------------- corpus evidence
@@ -232,6 +242,50 @@ def test_evidence_max_25_least_evidence_first(client, project):
     assert listed[:3] == ["albero", "cane", "gatto"]                 # then by first appearance
 
 
+def test_evidence_skips_phrases_with_a_proper_noun(client, project):
+    doc(client, project["target_corpus_id"], "La corda è lunga. Il monte è alto. Usiamo la corda.")
+    result = items(evidence(project, "Saliamo sul Monte Bianco con la corda. Dal Monte Bianco si vede tutto. "
+                                     "Usiamo Petzl Grigri spesso. Il Petzl Grigri tiene."))
+    assert "monte bianco" not in result and "petzl grigri" not in result
+
+
+def _many_phrases(client, project, n: int) -> str:
+    """A translation repeating `n` two-word phrases, each word known to the Target corpus but no phrase."""
+    doc(client, project["target_corpus_id"], "Rosso. " + " ".join(f"{w}." for w in NOUNS[:n]))
+    return " ".join(f"Il {w} rosso. Il {w} rosso." for w in NOUNS[:n])
+
+
+NOUNS = ["albero", "cane", "gatto", "lago", "mare", "monte", "luna", "stella", "vento", "neve", "pioggia",
+         "nuvola", "fiore", "foglia", "radice", "sasso", "isola", "collina", "strada", "ponte", "libro", "tavolo",
+         "sedia", "finestra", "porta", "muro", "tetto", "giardino", "bosco", "campo", "fiume", "prato"]
+
+
+def test_evidence_phrase_lookups_stop_once_the_list_is_full(client, project, monkeypatch):
+    translation = _many_phrases(client, project, 32)
+    calls = []
+
+    def no_hits(*args, **kwargs):
+        calls.append(args[2])
+        return []
+    monkeypatch.setattr(validation.analysis, "_find_hits", no_hits)
+    result = evidence(project, translation)["items"]
+    assert len(calls) == validation.MAX_EVIDENCE              # no later phrase can enter the list
+    assert [i["item"] for i in result if i["words"] == 2][:2] == ["albero rosso", "cane rosso"]
+
+
+def test_evidence_phrase_lookups_are_capped(client, project, monkeypatch):
+    translation = _many_phrases(client, project, 12)
+    calls = []
+
+    def found(*args, **kwargs):
+        calls.append(args[2])
+        return [{"doc_id": 1}]
+    monkeypatch.setattr(validation.analysis, "_find_hits", found)
+    monkeypatch.setattr(validation, "MAX_PHRASE_LOOKUPS", 5)
+    assert not [i for i in evidence(project, translation)["items"] if i["words"] > 1]
+    assert len(calls) == 5
+
+
 def test_evidence_empty_target_side(client, project):
     assert evidence(project, "La parete lunga e la corda verde.") == {"empty_target": True, "items": []}
 
@@ -267,6 +321,7 @@ def test_validate_endpoint_with_source_document(client, project):
                        source_doc_id=str(did))
     assert result["kind"] == "validation"
     assert result["source_label"] == "Manual de escalada" and result["translation_label"] == "traduzione.txt"
+    assert result["source_words"] is None and result["translation_pasted"] is False
     assert [(r["src_term"], r["flag"]) for r in result["rows"]] == [("pies de gato", "forbidden used"),
                                                                     ("arnés", "as expected")]
     assert result["summary"]["forbidden used"] == 1
@@ -279,6 +334,7 @@ def test_validate_endpoint_with_pasted_passage(client, project):
     result = validated(client, project, source_text="El arnés está bien puesto.", text=TRANSLATION)
     assert [r["src_term"] for r in result["rows"]] == ["arnés"]          # only the passage's terms
     assert result["source_label"] == "pasted passage, 5 words" and result["translation_label"] == "pasted text"
+    assert result["source_words"] == 5 and result["translation_pasted"] is True
 
 
 def test_validate_requires_exactly_one_source_and_one_translation(client, project):

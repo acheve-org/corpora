@@ -10,7 +10,8 @@ import { jobLogs, stopAllJobs, undismissedJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { go } from '../src/lib/router.svelte';
-import { validation } from '../src/lib/validate.svelte';
+import { setLang } from '../src/lib/i18n';
+import { highlightsOf, validation } from '../src/lib/validate.svelte';
 import type { Job as JobT, ValidationReport } from '../src/lib/types';
 import { project } from './fixtures';
 
@@ -49,16 +50,16 @@ const report = (over: Partial<ValidationReport> = {}): ValidationReport => ({
     {
       text: P1,
       marks: [
-        { ...at(P1, 'scarpette'), kind: 'term', concepts: [10] },
-        { ...at(P1, 'ramponi'), kind: 'forbidden', concepts: [10] },
-        { ...at(P1, 'ramponi', 25), kind: 'forbidden', concepts: [10] },
+        { ...at(P1, 'scarpette'), concepts: [10], kinds: { 10: 'term' } },
+        { ...at(P1, 'ramponi'), concepts: [10], kinds: { 10: 'forbidden' } },
+        { ...at(P1, 'ramponi', 25), concepts: [10], kinds: { 10: 'forbidden' } },
       ],
     },
     {
       text: P2,
       marks: [
-        { ...at(P2, 'sosta'), kind: 'term', concepts: [12] },
-        { ...at(P2, 'fermata'), kind: 'variant', concepts: [12] },
+        { ...at(P2, 'sosta'), concepts: [12], kinds: { 12: 'term' } },
+        { ...at(P2, 'fermata'), concepts: [12], kinds: { 12: 'variant' } },
       ],
     },
   ],
@@ -141,6 +142,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setLang('en');
   validation.reset();
   analysis.reset();
   stopAllJobs();
@@ -375,5 +377,68 @@ describe('Validate: without a project, and next to Job', () => {
     expect(screen.getByText('No analysis yet')).toBeInTheDocument();
     jobLogs.by = { 1: [jobOf('done'), jobOf('done', { id: 10, kind: 'analysis' }), jobOf('done', { id: 11, kind: 'upload' })] };
     expect(undismissedJobs(1).map((j) => j.id)).toEqual([11]);
+  });
+});
+
+describe('Validate: review fixes', () => {
+  it('words the labels of a pasted source and translation in the interface language', async () => {
+    setLang('es');
+    const pasted = { source_label: 'pasted passage, 5 words', translation_label: 'pasted text', source_words: 5, translation_pasted: true };
+    savedList = [{ ...SAVED, ...pasted }];
+    validation.report = report(pasted);
+    render(Validate);
+    expect(await screen.findByText('fragmento pegado, 5 palabras → texto pegado')).toBeInTheDocument();
+    expect(await screen.findByText(/· fragmento pegado, 5 palabras → texto pegado ·/)).toBeInTheDocument();
+  });
+
+  it('keeps a document title and a file name as they are, and old reports as stored', async () => {
+    setLang('es');
+    savedList = [{ ...SAVED, source_label: 'pasted passage, 3 words', translation_label: 'pasted text' }];
+    validation.report = report({ source_words: null, translation_pasted: false });
+    render(Validate);
+    expect(await screen.findByText('Guía Cassin — vía normal → cassin.docx')).toBeInTheDocument();
+    expect(await screen.findByText(/· pasted passage, 3 words → pasted text ·/)).toBeInTheDocument();
+  });
+
+  it('marks a word with the kind it has for the entry shown', () => {
+    const r = report({
+      highlights: [{ text: 'La corda.', marks: [{ start: 3, end: 8, concepts: [10, 12], kinds: { 10: 'variant', 12: 'forbidden' } }] }],
+    });
+    expect(highlightsOf(r, 10).paragraphs[0].ranges).toEqual([{ start: 3, end: 8, kind: 'equiv' }]);
+    expect(highlightsOf(r, 12).paragraphs[0].ranges).toEqual([{ start: 3, end: 8, kind: 'forbidden' }]);
+    expect(highlightsOf(r, 11)).toEqual({ paragraphs: [], places: 0 });
+  });
+
+  it('keeps the validation when switching side, and drops it on another project (Job drops on both)', async () => {
+    await runToReport();
+    analysis.report = { title: 'x' } as never;
+    corpusStore.list = [corpus(1), corpus(2), { ...corpus(3), project_id: 8 }];
+    await corpusStore.select(2);
+    expect(validation.report).not.toBeNull();
+    expect(analysis.report).toBeNull();
+    await corpusStore.select(1);
+    expect(validation.report).not.toBeNull();
+    await corpusStore.select(3);
+    expect(validation.report).toBeNull();
+  });
+
+  it('clears the chosen row when the filter hides it', async () => {
+    await runToReport();
+    await fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    await fireEvent.click(within(termTable()).getByText('vía'));
+    expect(screen.getByText('In the translation: vía · 0 places')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Flagged' }));
+    expect(screen.queryByText(/In the translation: vía/)).toBeNull();
+    expect(screen.getByText('Click a row to see where its translations are in the text.')).toBeInTheDocument();
+  });
+
+  it('clears the chosen row when the filter leaves no row at all', async () => {
+    result = report({ rows: report().rows.filter((r) => r.flag === 'as expected') });
+    await runToReport();
+    await fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    await fireEvent.click(within(termTable()).getByText('vía'));
+    expect(screen.getByText('In the translation: vía · 0 places')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Flagged' }));
+    expect(screen.queryByText(/In the translation: vía/)).toBeNull();
   });
 });

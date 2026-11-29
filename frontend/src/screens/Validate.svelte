@@ -24,6 +24,8 @@
     SUMMARY_FLAGS,
     flagKey,
     highlightsOf,
+    sourceLabel,
+    translationLabel,
     validation,
     visibleRows,
     type RowFilter,
@@ -156,6 +158,11 @@
     chips(summary).map((c) => `${c.n} ${flagLabel(c.flag)}`).join(' · ');
 
   const rows = $derived(report ? visibleRows(report.rows, filter) : []);
+  // A chosen row the filter hides is no longer chosen (its panel goes with it).
+  $effect.pre(() => {
+    const s = selected;
+    if (s && !rows.some((r) => r.concept_id === s.concept_id)) selected = null;
+  });
   const marked = $derived(report && selected ? highlightsOf(report, selected.concept_id) : null);
   const workbookUrl = $derived(`${validation.resultPath}?${qs({ format: 'xlsx' })}`);
   const tableHeight = (n: number) => `min(calc(${Math.max(n, 1) + 1} * var(--row-h) + 18px), 22rem)`;
@@ -228,7 +235,7 @@
 {/snippet}
 
 {#snippet savedMeta(r: SavedValidation)}
-  {when(r.created)} · {r.source_label} → {r.translation_label} · {summaryLine(r.summary)}
+  {when(r.created)} · {sourceLabel(r)} → {translationLabel(r)} · {summaryLine(r.summary)}
 {/snippet}
 
 <div class="val">
@@ -307,7 +314,7 @@
 
       {#if report}
         <div class="reportbar">
-          <b class="what">{report.source_label} → {report.translation_label}</b>
+          <b class="what">{sourceLabel(report)} → {translationLabel(report)}</b>
           <ul class="chips" aria-label={t('val.summary')}>
             {#each chips(report.summary) as c (c.flag)}
               <li class="chip" data-flag={c.flag}>{c.n} {flagLabel(c.flag)}</li>

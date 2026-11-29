@@ -1239,4 +1239,7 @@ export const es: Messages = {
   'val.emptyTarget': "Añade documentos de destino para comprobar la redacción",
   'val.noEvidence': "Todas las palabras de la traducción tienen evidencia en los documentos de Destino.",
   'val.confirmBody': "¿Eliminar definitivamente el informe «{title}»? No se puede deshacer.",
+  'val.label.passage': "fragmento pegado, {n} palabras",
+  'val.label.passage1': "fragmento pegado, {n} palabra",
+  'val.label.pasted': "texto pegado",
 };

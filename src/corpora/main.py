@@ -1262,9 +1262,10 @@ async def validate_translation(project_id: int, source_doc_id: int | None = Form
                                (source_doc_id, source_id)).fetchone()
             if not row:
                 raise HTTPException(404, "Document not found on the project's source side")
-            source, source_label = row["text"], row["title"]
+            source, source_label, source_words = row["text"], row["title"], None
         else:
-            source, source_label = source_text, f"pasted passage, {len(source_text.split())} words"
+            source_words = len(source_text.split())
+            source, source_label = source_text, f"pasted passage, {source_words} words"
     data: bytes | None = None
     if file is not None and file.filename:
         data = await file.read(ingest.MAX_UPLOAD_BYTES + 1)
@@ -1282,7 +1283,10 @@ async def validate_translation(project_id: int, source_doc_id: int | None = Form
             job.payload = validation.validate(
                 conn, project, source, parsed["text"], source_label=source_label, translation_label=name,
                 force_language=force_language, progress=lambda f: job.set_progress(0.3 + 0.7 * f))
-        job.meta = {"source": name, "params": {"kind": "validation", "force_language": force_language}}
+        # what the labels stand for, so the screen can word them in its own language
+        job.payload.update({"source_words": source_words, "translation_pasted": data is None})
+        job.meta = {"source": name, "params": {"kind": "validation", "force_language": force_language,
+                                               "source_words": source_words, "translation_pasted": data is None}}
         job.text = None
         return {"summary": job.payload["summary"], "warnings": parsed["warnings"]}
     job = importer.submit(source_id, "validation", name, work)

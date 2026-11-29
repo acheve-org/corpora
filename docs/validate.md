@@ -49,6 +49,8 @@ text. Matching is the termbase's usual one: word forms or lemmas, single words o
 - **A translation shared by two entries** counts for each of them. But a variant that is the **approved**
   translation of another entry found in the source does not change the row's flag (it is probably that entry's
   correct term); it is listed with a note on hover.
+- **A term inside a longer termbase term** is counted for the longer one only: when an approved translation occurs
+  only inside a longer variant (for example *corda* inside *corda doppia*), the row shows `missing`.
 - **Counts never set a flag by themselves.** Five occurrences in the source and two in the translation is normal:
   rephrasing and pronouns.
 
@@ -67,20 +69,23 @@ Click a row to see the paragraphs of the translation that contain any translatio
 - other variants with a dotted underline
 
 These are the *Check text* marks and colours. With no row selected, the panel shows a hint, not the text. The text
-lives only in the browser: the report stays while you visit other screens, until you change side or project.
+lives only in the browser: the report stays while you visit other screens and switch between the project's Source
+and Target sides, until you change project. A word that translates two entries is marked as each entry judges it
+(it may be approved for one and forbidden for the other).
 
 ## Corpus evidence
 
 Words and 2–4-word phrases of the translation with little or no evidence in the project's **Target** documents.
 
-- Skipped: stopwords, numbers, proper nouns, and any word or phrase that is a translation (any status) in the
+- Skipped: stopwords, numbers, proper nouns (and phrases containing one), and any word or phrase that is a translation (any status) in the
   project's termbase. Those are judged by the termbase check, so a correct *scarpette* that happens to be rare in
   the Target documents is not listed.
 - **Words:** Target frequency (by lemma) of at most 1. Note *not found* or *rare*.
 - **Phrases:** only phrases that occur **at least twice in the translation**, with no stopword at either edge, and
   0 occurrences as a phrase in the Target documents. Note *not found as a phrase*. A phrase containing a word
   already listed as not found is dropped.
-- At most 25 items, least evidence first, then in order of first appearance in the translation.
+- At most 25 items, least evidence first, then in order of first appearance in the translation. Phrase lookups
+  stop once 25 phrases are listed (no later one could make the list), and at 500 at most.
 - With an empty Target side the section reads "Add target documents to check the wording" and lists nothing.
 
 ## Privacy and saved reports
@@ -91,7 +96,7 @@ Words and 2–4-word phrases of the translation with little or no evidence in th
   independent evidence.
 - *Save report* stores the **findings only**: the summary counts, the termbase rows, the corpus evidence, the source
   label (the document title, or "pasted passage, N words"), the translation's file name (or "pasted text") and the
-  date. **No text is stored**, neither source nor translation, and there is no "keep the text" option.
+  date (the screen words these labels in the interface language). **No text is stored**, neither source nor translation, and there is no "keep the text" option.
 - Saved validation reports are listed on the Validate screen only (Job lists only Job reports). *Open* restores
   the tables; the highlighted-text panel says "The text was not kept."
 - *Excel: whole report* (and *Excel* on a saved report) downloads a workbook: a Summary sheet, *Termbase check* and
@@ -103,7 +108,7 @@ Words and 2–4-word phrases of the translation with little or no evidence in th
 | Call | Purpose |
 |---|---|
 | `POST /api/projects/{id}/validate` | Start. Multipart: `source_doc_id` **or** `source_text`; `file` **or** `text` (the translation); `force_language`. Returns `202 {job_id}`. 400 when both or neither of a pair is given; 404 for a document not on the project's Source side or a trashed project. |
-| `GET /api/jobs/{id}/result` | The report: `{summary, rows, evidence, source_label, translation_label, highlights}`. `highlights` (paragraphs with marks per concept) is never stored. `?format=xlsx` for the workbook. |
+| `GET /api/jobs/{id}/result` | The report: `{summary, rows, evidence, source_label, translation_label, source_words, translation_pasted, highlights}`. `source_words` is the word count of a pasted passage (null for a document); `translation_pasted` is true for a pasted translation. `highlights` (paragraphs with marks `{start, end, concepts, kinds}`, `kinds` giving each concept's `term`, `forbidden` or `variant`) is never stored. `?format=xlsx` for the workbook. |
 | `POST /api/jobs/{id}/save` | Save the findings (`{title}`). |
 | `GET /api/corpora/{id}/reports?kind=validation` | Saved validation reports (`id`: the project's Source corpus). |
 | `GET /api/reports/{id}/result` | A saved report (`highlights: []`, `text_kept: false`). Delete with `DELETE /api/reports/{id}`. |

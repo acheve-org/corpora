@@ -156,7 +156,9 @@ def listing(conn: sqlite3.Connection, corpus_id: int, kind: str = "job") -> list
             out.append({"id": r["id"], "title": r["title"], "source": r["source"], "created": r["created"],
                         "has_text": False, "params": json.loads(r["params"]), "summary": summary,
                         "source_label": payload.get("source_label", ""),
-                        "translation_label": payload.get("translation_label", "")})
+                        "translation_label": payload.get("translation_label", ""),
+                        "source_words": payload.get("source_words"),
+                        "translation_pasted": payload.get("translation_pasted", False)})
             continue
         out.append({"id": r["id"], "title": r["title"], "source": r["source"], "created": r["created"],
                     "has_text": bool(r["has_text"]), "params": json.loads(r["params"]),

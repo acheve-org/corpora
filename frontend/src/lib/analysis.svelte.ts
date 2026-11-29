@@ -1,5 +1,5 @@
 import { get, post, upload } from './api';
-import { CORPUS_CHANGED } from './corpus.svelte';
+import { CORPUS_CHANGED, corpusStore } from './corpus.svelte';
 import { t } from './i18n';
 import { trackJobs } from './jobs.svelte';
 import { messages } from './messages.svelte';
@@ -172,10 +172,25 @@ export class ReportRun<R extends ReportMeta> {
   }
 }
 
-/** A run whose report is dropped when the working corpus changes. */
-export function reportRun<R extends ReportMeta>(): ReportRun<R> {
+const projectOfCorpus = (id: number | null | undefined): number | null =>
+  id == null ? null : (corpusStore.list.find((c) => c.id === id)?.project_id ?? null);
+
+/**
+ * A run whose report is dropped when the working corpus changes (`corpus`), or only when the project changes
+ * (`project`: switching between the project's Source and Target sides keeps it).
+ */
+export function reportRun<R extends ReportMeta>(scope: 'corpus' | 'project' = 'corpus'): ReportRun<R> {
   const run = new ReportRun<R>();
-  if (typeof window !== 'undefined') window.addEventListener(CORPUS_CHANGED, () => run.reset());
+  if (typeof window !== 'undefined') {
+    window.addEventListener(CORPUS_CHANGED, (e) => {
+      if (scope === 'project') {
+        const { id, from } = (e as CustomEvent<{ id: number | null; from?: number | null }>).detail ?? {};
+        const before = projectOfCorpus(from);
+        if (before !== null && before === projectOfCorpus(id)) return;
+      }
+      run.reset();
+    });
+  }
   return run;
 }
 

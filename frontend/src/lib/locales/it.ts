@@ -1239,4 +1239,7 @@ export const it: Messages = {
   'val.emptyTarget': "Aggiungi documenti di arrivo per verificare la formulazione",
   'val.noEvidence': "Ogni parola della traduzione ha riscontro nei documenti di Arrivo.",
   'val.confirmBody': "Eliminare definitivamente il rapporto «{title}»? Non si può annullare.",
+  'val.label.passage': "passaggio incollato, {n} parole",
+  'val.label.passage1': "passaggio incollato, {n} parola",
+  'val.label.pasted': "testo incollato",
 };

@@ -222,6 +222,7 @@ def test_saved_validation_report_keeps_no_text(client, checked):
     assert back["highlights"] == [] and back["text_kept"] is False and back["kind"] == "validation"
     assert back["rows"] == client.get(f"/api/jobs/{jid}/result").json()["rows"]
     assert back["source_label"] == "Manual de escalada" and back["translation_label"] == "pasted text"
+    assert back["source_words"] is None and back["translation_pasted"] is True
     assert client.get(f"/api/reports/{rid}/text").status_code == 404
 
 
@@ -237,6 +238,7 @@ def test_report_listing_filters_by_kind(client, checked):
     listed = client.get(f"/api/corpora/{corpus}/reports", params={"kind": "validation"}).json()
     assert [x["id"] for x in listed] == [val_rid]
     assert listed[0]["summary"]["forbidden used"] == 1 and listed[0]["source_label"] == "Manual de escalada"
+    assert listed[0]["source_words"] is None and listed[0]["translation_pasted"] is True
     assert client.get(f"/api/corpora/{corpus}/reports", params={"kind": "nope"}).status_code == 422
 
 

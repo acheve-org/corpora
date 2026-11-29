@@ -1,9 +1,30 @@
 import { reportRun } from './analysis.svelte';
 import type { HitKind, Range } from './highlight';
-import type { ValidationFlag, ValidationReport, ValidationRow } from './types';
+import { t } from './i18n';
+import type { ValidationFlag, ValidationMarkKind, ValidationReport, ValidationRow } from './types';
 
-/** The validation of a translation (Validate screen): its report survives leaving the screen, like Job's. */
-export const validation = reportRun<ValidationReport>();
+/**
+ * The validation of a translation (Validate screen): its report survives leaving the screen, like Job's, and
+ * switching between the project's sides (it is about the project, not one side).
+ */
+export const validation = reportRun<ValidationReport>('project');
+
+interface Labelled {
+  source_label: string;
+  translation_label: string;
+  source_words?: number | null;
+  translation_pasted?: boolean;
+}
+
+/** What the source of a report was, in the interface language: a document title, or a pasted passage. */
+export function sourceLabel(r: Labelled): string {
+  if (r.source_words == null) return r.source_label;
+  return t(r.source_words === 1 ? 'val.label.passage1' : 'val.label.passage', { n: r.source_words });
+}
+/** What the translation of a report was, in the interface language: a file name, or pasted text. */
+export function translationLabel(r: Labelled): string {
+  return r.translation_pasted ? t('val.label.pasted') : r.translation_label;
+}
 
 /** The flags that ask for a look, in the order the summary chips and the table list them. */
 export const WARNING_FLAGS: readonly ValidationFlag[] = ['missing', 'forbidden used', 'mixed'];
@@ -29,11 +50,12 @@ export function visibleRows(rows: ValidationRow[], filter: RowFilter): Validatio
 
 // A mark of the translation as the highlight shows it: approved as a termbase hit, forbidden struck, a variant
 // underlined (dotted, like a likely equivalent).
-const KIND: Record<'term' | 'forbidden' | 'variant', HitKind> = { term: 'term', forbidden: 'forbidden', variant: 'equiv' };
+const KIND: Record<ValidationMarkKind, HitKind> = { term: 'term', forbidden: 'forbidden', variant: 'equiv' };
 
 /**
- * The paragraphs of the translation that hold a translation of one entry, with only that entry's marks, and how
- * many places (marks) there are.
+ * The paragraphs of the translation that hold a translation of one entry, with only that entry's marks (each as
+ * that entry judges it: one word may be approved for one entry and forbidden for another), and how many places
+ * (marks) there are.
  */
 export function highlightsOf(
   report: ValidationReport,
@@ -43,8 +65,8 @@ export function highlightsOf(
   const paragraphs = [];
   for (const p of report.highlights ?? []) {
     const ranges = p.marks
-      .filter((m) => m.concepts.includes(conceptId))
-      .map((m) => ({ start: m.start, end: m.end, kind: KIND[m.kind] }));
+      .filter((m) => m.concepts.includes(conceptId) && m.kinds[conceptId])
+      .map((m) => ({ start: m.start, end: m.end, kind: KIND[m.kinds[conceptId]] }));
     if (!ranges.length) continue;
     places += ranges.length;
     paragraphs.push({ text: p.text, ranges });
