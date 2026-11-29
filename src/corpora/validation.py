@@ -79,16 +79,20 @@ def termbase_check(conn: sqlite3.Connection, project: sqlite3.Row, source_text: 
             hit = {c: rows for c, rows in hit.items() if rows}
             if not hit:
                 continue
+            kinds = set()          # what the mark is to the concepts found, as their rows judge it
             for concept, rows in hit.items():
                 best = min(rows, key=lambda r: _STATUS_ORDER.get(r["status"], 99))
                 key = best["tgt_term"].lower()
                 if best["status"] == "approved":
                     approved[concept][key]["count"] += 1
+                    kinds.add("term")
                 else:
                     variants[concept].setdefault(key, {"term": best["tgt_term"], "status": best["status"],
                                                        "count": 0})["count"] += 1
-            marks.append({"start": mark["start"], "end": mark["end"], "kind": mark["kind"],
-                          "concepts": sorted(hit)})
+                    own = not approved_elsewhere.get(key, set()) - {concept}
+                    kinds.add("forbidden" if best["status"] == "forbidden" and own else "variant")
+            kind = next(k for k in ("forbidden", "term", "variant") if k in kinds)
+            marks.append({"start": mark["start"], "end": mark["end"], "kind": kind, "concepts": sorted(hit)})
         if marks:
             highlights.append({"text": p["text"], "marks": marks})
 
@@ -112,6 +116,6 @@ def _flag(approved: list[dict], variants: list[dict]) -> str:
         return "forbidden used"
     if not any(a["count"] for a in approved):
         return "missing"
-    if any(v["status"] != "forbidden" for v in own):
+    if own:
         return "mixed"
     return "as expected"

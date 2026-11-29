@@ -149,3 +149,33 @@ def test_highlights_carry_kinds_and_concepts(client, project):
          ("corda", "term", sorted([rope["concept_id"], end["concept_id"]]))],
     ]
     assert result["highlights"][1]["text"] == "Le scarpette, la corda e l'imbracatura."
+
+
+def test_forbidden_variant_approved_for_another_concept_sets_no_flag(client, project):
+    rope = term(client, project, "cuerda", "corda")                         # B: corda approved
+    end = term(client, project, "cabo", "cima")                             # A: cima approved, corda forbidden
+    term(client, project, "cabo", "corda", "forbidden", end["concept_id"])
+    result = check(project, "La cuerda y el cabo.", "La corda e la cima.")
+    rows = by_term(result)
+    assert rows["cabo"]["variants"] == [{"term": "corda", "status": "forbidden", "count": 1, "other_concept": True}]
+    assert rows["cabo"]["flag"] == "as expected" and rows["cuerda"]["flag"] == "as expected"
+    # the highlight agrees with the rows: corda is B's approved term, not a forbidden one
+    marks = result["highlights"][0]["marks"]
+    assert [(m["kind"], m["concepts"]) for m in marks] == [
+        ("term", sorted([rope["concept_id"], end["concept_id"]])), ("term", [end["concept_id"]])]
+
+
+def test_highlight_ignores_concepts_absent_from_the_source(client, project):
+    rope = term(client, project, "cuerda", "corda")                         # B: in the source
+    term(client, project, "arnés", "imbrago")                               # X: not in the source ...
+    term(client, project, "arnés", "corda", "forbidden")                    # ... forbids corda
+    result = check(project, "La cuerda.", "La corda.")
+    assert by_term(result)["cuerda"]["flag"] == "as expected"
+    assert [(m["kind"], m["concepts"]) for m in result["highlights"][0]["marks"]] == [("term", [rope["concept_id"]])]
+
+
+def test_highlight_of_a_variant_only(client, project):
+    term(client, project, "arnés", "imbrago")
+    concept = term(client, project, "arnés", "imbracatura", "admitted")["concept_id"]
+    result = check(project, "El arnés.", "Con imbracatura.")
+    assert [(m["kind"], m["concepts"]) for m in result["highlights"][0]["marks"]] == [("variant", [concept])]
