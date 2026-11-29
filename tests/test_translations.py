@@ -237,6 +237,35 @@ def test_compare_searches_the_candidate_as_written_before_its_base_form(client):
     assert row["hits"] == 1 and row["base_form"] == "porta"
 
 
+# Punctuation inside a term is part of the phrase: with it_core_news_sm "punto d'ancoraggio" tokenises as
+# punto | d' | ancoraggio (lemma of d' is "di"), "big-wall" as big | - | wall, and "7c" is one non-alphabetic token.
+CLIMB_TEXT = ("Ogni punto d'ancoraggio va controllato. Il big-wall richiede giorni. "
+              "Una via di 7c è difficile. Un altro punto d'ancoraggio cede.")
+
+
+def test_compare_finds_elided_hyphenated_and_alphanumeric_terms(client):
+    p = make_project(client)
+    assert add(client, p["target_corpus_id"], CLIMB_TEXT).status_code == 201
+
+    rows = compare(client, p["id"], ["punto d'ancoraggio", "big-wall", "7c", "(big-wall)."])
+
+    assert [r["hits"] for r in rows] == [2, 1, 1, 1]
+    assert rows[0]["base_form"] == "punto di ancoraggio"   # the written "d'" is no lemma: the base form matches
+    assert rows[1]["base_form"] == "big - wall" and rows[2]["base_form"] == "7c"
+    assert rows[3]["base_form"] == "big - wall"            # outer punctuation is not part of the term
+
+
+def test_source_hits_find_elided_hyphenated_and_alphanumeric_terms(client):
+    p = make_project(client, src="it", tgt="es")
+    assert add(client, p["source_corpus_id"], CLIMB_TEXT).status_code == 201
+    for t in ("punto d'ancoraggio", "big-wall", "7c"):
+        term(client, p["id"], t)
+
+    hits = {i["src_term"]: i["source_hits"] for i in worklist(client, p["id"])["items"]}
+
+    assert hits == {"punto d'ancoraggio": 2, "big-wall": 1, "7c": 1}
+
+
 # --------------------------------------------------------------------------- candidates and save
 def bench(client, project_id, concept_id) -> dict:
     r = client.get(f"/api/projects/{project_id}/translations/{concept_id}")

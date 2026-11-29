@@ -31,13 +31,19 @@ def _side(conn: sqlite3.Connection, project: sqlite3.Row, role: Literal["source"
 
 
 def _words(text: str, lang: str) -> list[tuple]:
-    """The word tokens of `text` (`nlp.annotate` tuples), punctuation and symbols dropped. The text is lower-cased
-    first: a lemmatiser reads a capitalised word as a name and leaves it as it is."""
-    return [t for t in nlp.annotate(text.lower(), lang) if t[6]]
+    """The tokens of `text` (`nlp.annotate` tuples) as a phrase of consecutive tokens: punctuation before the first
+    and after the last letter or digit is dropped, the rest kept (*punto d'ancoraggio* is punto | d' | ancoraggio,
+    *big-wall* big | - | wall). A text with a `*` has no words, so a `*` is never a wildcard. The text is
+    lower-cased first: a lemmatiser reads a capitalised word as a name and leaves it as it is."""
+    toks = list(nlp.annotate(text.lower(), lang))
+    if any("*" in t[3] for t in toks):
+        return []
+    keep = [i for i, t in enumerate(toks) if any(ch.isalnum() for ch in t[3])]
+    return toks[keep[0]:keep[-1] + 1] if keep else []
 
 
 def base_form(text: str, lang: str) -> str:
-    """The lemmas of the words of `text`, lower-case, space-joined: *Moschettoni* -> *moschettone*."""
+    """The lemmas of the tokens of `text` (see `_words`), lower-case, space-joined: *Moschettoni* -> *moschettone*."""
     return " ".join(t[4] for t in _words(text, lang))
 
 
@@ -58,8 +64,7 @@ def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> tuple[st
     """(query used, hits) of `words` (see `_words`) in `corpus`, counting inflected forms. The words as written are
     searched against the lemmas first (*hamaca* finds *hamacas*); only when that finds nothing is the base form
     searched (*hamacas* -> *hamaca*). A word alone may lemmatise as another word (*porta* alone reads as the verb
-    *portare*), so the base form is a fallback, never added to what the written words find. Only words are
-    searched, so a `*` is never a wildcard."""
+    *portare*), so the base form is a fallback, never added to what the written words find."""
     written = " ".join(t[3] for t in words)
     hits = _search(conn, corpus, written)
     if hits:
