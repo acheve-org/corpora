@@ -28,22 +28,33 @@ def base_form(text: str, lang: str) -> str:
     return " ".join(t[4] for t in _words(text, lang))
 
 
-def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> list[dict]:
-    """Hits of `words` (see `_words`) in `corpus`, matched on lemmas, a multi-word term as a phrase whose words are
-    each compared with the lemmas of consecutive tokens (as `analysis.search` reads a query). It is searched both
-    as written and in its base form, and a token run found by both counts once: a word alone may lemmatise
-    differently than in a sentence (*hamaca* alone reads as the verb *hamacar*), so neither query is enough on
-    its own. Only words are searched, so a `*` is never a wildcard. A query `analysis.search` cannot read (more
+def _search(conn: sqlite3.Connection, corpus: int, query: str) -> list[dict]:
+    """Hits of `query` in `corpus` matched on lemmas, a multi-word query as a phrase whose words are each compared
+    with the lemmas of consecutive tokens (as `analysis.search` reads a query). A query it cannot read (empty, more
     than 6 words) finds nothing."""
-    found: dict[tuple[int, int], dict] = {}
-    for query in {" ".join(t[3] for t in words), " ".join(t[4] for t in words)} - {""}:
-        try:
-            hits, _, _ = analysis.search(conn, corpus, query, unit="lemma")
-        except ValueError:
-            continue
-        for h in hits:
-            found.setdefault((h["doc_id"], h["pos"]), h)
-    return list(found.values())
+    if not query:
+        return []
+    try:
+        hits, _, _ = analysis.search(conn, corpus, query, unit="lemma")
+    except ValueError:
+        return []
+    return hits
+
+
+def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> tuple[str, list[dict]]:
+    """(query used, hits) of `words` (see `_words`) in `corpus`, counting inflected forms. The words as written are
+    searched against the lemmas first (*hamaca* finds *hamacas*); only when that finds nothing is the base form
+    searched (*hamacas* -> *hamaca*). A word alone may lemmatise as another word (*porta* alone reads as the verb
+    *portare*), so the base form is a fallback, never added to what the written words find. Only words are
+    searched, so a `*` is never a wildcard."""
+    written = " ".join(t[3] for t in words)
+    hits = _search(conn, corpus, written)
+    if hits:
+        return written, hits
+    base = " ".join(t[4] for t in words)
+    if base == written:
+        return written, hits
+    return base, _search(conn, corpus, base)
 
 
 def source_hits(conn: sqlite3.Connection, project: sqlite3.Row, term: str) -> tuple[int, int]:
@@ -52,7 +63,7 @@ def source_hits(conn: sqlite3.Connection, project: sqlite3.Row, term: str) -> tu
     corpus = _side(conn, project, "source")
     if corpus is None:
         return 0, 0
-    hits = _hits(conn, corpus, _words(term, project["src_lang"]))
+    _, hits = _hits(conn, corpus, _words(term, project["src_lang"]))
     return len(hits), len({h["doc_id"] for h in hits})
 
 
@@ -61,8 +72,9 @@ Domain = Literal["domain", "general", "not found", "no base corpus"]
 
 def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str]) -> list[dict]:
     """One row per candidate translation, in order, measured in the project's whole Target corpus (counting
-    inflected forms, see `_hits`). `share` is its part of all the candidates' hits; `domain` says whether it is
-    significantly more frequent there than in the target language's base corpus (log-likelihood keyness)."""
+    inflected forms, see `_hits`); `base_form` is the query that was counted, and the same query is counted in the
+    base corpus. `share` is its part of all the candidates' hits; `domain` says whether it is significantly more
+    frequent there than in the target language's base corpus (log-likelihood keyness)."""
     lang = project["tgt_lang"]
     corpus = _side(conn, project, "target")
     size = analysis.corpus_size(conn, corpus) if corpus else 0
@@ -71,18 +83,17 @@ def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str
     ref_size = analysis.corpus_size(conn, ref["id"]) if ref else 0
     rows: list[dict] = []
     for candidate in candidates:
-        words = _words(candidate, lang)
-        hits = _hits(conn, corpus, words) if corpus else []
+        query, hits = _hits(conn, corpus, _words(candidate, lang)) if corpus else (base_form(candidate, lang), [])
         domain: Domain
         if not hits:
             domain = "not found"
         elif not ref_size:
             domain = "no base corpus"
         else:
-            ref_hits = len(_hits(conn, ref["id"], words))
+            ref_hits = len(_search(conn, ref["id"], query))     # the query counted in the Target corpus
             ll = analysis.keyness_ll(len(hits), ref_hits, size, ref_size)
             domain = "domain" if ll >= 3.84 and len(hits) / size > ref_hits / ref_size else "general"
-        rows.append({"candidate": candidate, "base_form": " ".join(t[4] for t in words), "hits": len(hits),
+        rows.append({"candidate": candidate, "base_form": query, "hits": len(hits),
                      "per_million": round(len(hits) * 1e6 / size, 1) if size else 0.0,
                      "docs": len({h["doc_id"] for h in hits}), "total_docs": total_docs, "domain": domain})
     total = sum(r["hits"] for r in rows)

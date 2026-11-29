@@ -224,3 +224,12 @@ def test_compare_of_a_trashed_project_is_404(client):
     p = make_project(client)
     assert client.delete(f"/api/projects/{p['id']}").status_code == 204
     assert client.post(f"/api/projects/{p['id']}/compare", json={"candidates": ["x"]}).status_code == 404
+
+
+def test_compare_searches_the_candidate_as_written_before_its_base_form(client):
+    p = make_project(client)
+    assert add(client, p["target_corpus_id"], "Apri la porta. Porto la sedia e portiamo la corda.").status_code == 201
+
+    [row] = compare(client, p["id"], ["porta"])      # alone, sm lemmatises "porta" as the verb "portare"
+
+    assert row["hits"] == 1 and row["base_form"] == "porta"
