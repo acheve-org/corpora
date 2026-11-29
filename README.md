@@ -18,6 +18,7 @@ Self-hosted tool for translators. A **project** is one translation job, from one
 - **Aligned texts** (TMX/XLIFF import, aligning two documents, equivalents, segment lookup) are not available in this version: see [docs/aligned-texts.md](docs/aligned-texts.md).
 - **Termbase** per project, in the project's direction: build terminology from any result, concepts with synonyms, a Translations bench that weighs your candidate translations against the target documents, TBX/Excel/CSV import and export, term checks in concordances.
 - **Job analysis**: coverage, gaps, key terms and known terms of a text you are about to translate, with a leverage estimate.
+- **Validate a translation**: check a finished translation against its source and the termbase (forbidden, missing or mixed translations, highlighted in the text) and against the Target documents (wording with little or no evidence). The texts are analysed and forgotten.
 - **Languages** you choose: add, edit or remove them, with a spaCy model, OCR data and a base corpus for each.
 - Interface in English, Spanish and Italian; optional password and encrypted backups.
 
@@ -43,6 +44,7 @@ Configuration: [Getting started](docs/getting-started.md). Backups: [Operations]
 | [Aligned texts](docs/aligned-texts.md) | Not available in this version; how translation memories, aligning documents, equivalents and segment lookup worked |
 | [Termbase](docs/termbase.md) | Adding, reviewing, importing and exporting terminology (TBX, Excel, CSV) |
 | [Job analysis](docs/job-analysis.md) | Analysing a text before translating it; saved reports |
+| [Validate a translation](docs/validate.md) | Checking a translation against its source, the termbase and the Target documents; flags, corpus evidence, saved reports |
 | [Languages](docs/languages.md) | Setting up languages, their models, OCR data and base corpora |
 | [Base corpora](docs/base-corpora.md) | General-language reference corpora and how to build a reliable one |
 | [The interface](docs/interface.md) | Layout, the context header and side switch, first-run checklist, keyboard shortcuts, interface language |

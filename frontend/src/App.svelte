@@ -20,6 +20,7 @@
   import Frequency from './screens/Frequency.svelte';
   import CheckText from './screens/CheckText.svelte';
   import Job from './screens/Job.svelte';
+  import Validate from './screens/Validate.svelte';
   import Keyness from './screens/Keyness.svelte';
   import Related from './screens/Related.svelte';
   import SegmentLookup from './screens/SegmentLookup.svelte';
@@ -57,6 +58,7 @@
     candidates: Candidates,
     check: CheckText,
     job: Job,
+    validate: Validate,
     trash: Trash,
   };
   const Screen = $derived(SCREEN_COMPONENTS[route.screen]);

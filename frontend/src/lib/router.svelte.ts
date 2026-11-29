@@ -21,11 +21,13 @@ export type ScreenId =
   | 'candidates'
   | 'check'
   | 'job'
+  | 'validate'
   | 'trash';
 
 export const SCREENS: readonly ScreenId[] = [
   'sources', 'sources-add', 'sources-read', 'languages', 'projects', 'concordance', 'collocations', 'ngrams', 'frequency',
-  'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'translations', 'candidates', 'check', 'job', 'trash',
+  'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'translations', 'candidates', 'check', 'job', 'validate',
+  'trash',
 ];
 
 /** Screens whose address is not their id. */

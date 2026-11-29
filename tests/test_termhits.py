@@ -1,6 +1,6 @@
 import pytest
 
-from corpora import db, languages
+from corpora import db, languages, termhits
 
 from .test_api import add, make_corpus, make_project, wait_for_jobs
 from .test_parallel import build_pairs, import_tmx, tmx
@@ -148,3 +148,77 @@ def test_kwic_lines_carry_term_offsets(client):
     # the longer term crosses into the right context: the node part and the context part are both marked
     assert spans(ln["right"], ln["right_terms"]) == [("de arrendamiento", "term")]
     assert ln["left_terms"] == []
+
+
+VARIANT_TEXT = "Il contratto e l'accordo fissano i termini di consegna.\n\nUn patto, una intesa e un vecchio negozio."
+
+
+def variant_termbase(client):
+    """An es -> it termbase with an approved, a forbidden, an admitted, a candidate and a superseded translation of
+    one concept, plus an approved multi-word term: the created rows by target term."""
+    cid = make_corpus(client, "es", "variants")
+    entries = [{}, {"tgt_term": "accordo", "status": "forbidden"}, {"tgt_term": "patto", "status": "admitted"},
+               {"tgt_term": "intesa", "status": "candidate"}, {"tgt_term": "negozio", "status": "superseded"},
+               {"src_term": "plazo de entrega", "tgt_term": "termine di consegna"}]
+    project_id = next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["project_id"]
+    return cid, project_id, {e.get("tgt_term", "contratto"): term(client, cid, **e)["id"] for e in entries}
+
+
+def find_in(project_id, text, **kw):
+    with db.session() as conn:
+        return [(p["text"], termhits.find(conn, project_id, "it", p["tokens"], **kw))
+                for p in termhits.annotate_text(text, "it")]
+
+
+def test_variant_mode_marks_admitted_and_candidate_translations(client):
+    _, pid, ids = variant_termbase(client)
+    first, second = find_in(pid, VARIANT_TEXT, variants=True)
+    assert [(s, k, m["statuses"]) for (s, k), m in zip(spans(*first), first[1], strict=True)] == [
+        ("contratto", "term", ["approved"]), ("accordo", "forbidden", ["forbidden"]),
+        ("termini di consegna", "term", ["approved"])]
+    assert [(s, k, m["statuses"]) for (s, k), m in zip(spans(*second), second[1], strict=True)] == [
+        ("patto", "variant", ["admitted"]), ("intesa", "variant", ["candidate"]),
+        ("negozio", "variant", ["superseded"])]
+    assert [m["ids"] for m in second[1]] == [[ids[t]] for t in ("patto", "intesa", "negozio")]
+    assert second[1][0]["of"] == "contrato" and second[1][0]["translations"] == ["contratto"]
+
+
+def test_default_mode_is_unchanged(client):
+    _, pid, ids = variant_termbase(client)
+    default = find_in(pid, VARIANT_TEXT)
+    assert default == find_in(pid, VARIANT_TEXT, variants=False)
+    (_, first), (_, second) = default
+    assert second == []                                               # no variant marks
+    assert first == [
+        {"start": 3, "end": 12, "kind": "term", "term": "contratto", "of": "contrato", "translations": [],
+         "forbidden": [], "ids": [ids["contratto"]]},
+        {"start": 17, "end": 24, "kind": "forbidden", "term": "accordo", "of": "contrato",
+         "translations": ["contratto"], "forbidden": [], "ids": [ids["accordo"]]},
+        {"start": 35, "end": 54, "kind": "term", "term": "termine di consegna", "of": "plazo de entrega",
+         "translations": [], "forbidden": [], "ids": [ids["termine di consegna"]]}]
+    # the variant index is cached apart: asking for it does not leak into the default mode
+    find_in(pid, VARIANT_TEXT, variants=True)
+    assert find_in(pid, VARIANT_TEXT) == default
+
+
+def test_check_text_output_unchanged(client):
+    cid, _, ids = variant_termbase(client)
+    assert check(client, cid, VARIANT_TEXT, lang="it") == {"lang": "it", "lines": [
+        {"text": "Il contratto e l'accordo fissano i termini di consegna.", "marks": [
+            {"start": 3, "end": 12, "kind": "term", "term": "contratto", "of": "contrato", "translations": [],
+             "forbidden": [], "ids": [ids["contratto"]]},
+            {"start": 17, "end": 24, "kind": "forbidden", "term": "accordo", "of": "contrato",
+             "translations": ["contratto"], "forbidden": [], "ids": [ids["accordo"]]},
+            {"start": 35, "end": 54, "kind": "term", "term": "termine di consegna", "of": "plazo de entrega",
+             "translations": [], "forbidden": [], "ids": [ids["termine di consegna"]]}]},
+        {"text": "Un patto, una intesa e un vecchio negozio.", "marks": []}],
+        "summary": {"hits": 2, "forbidden": 1}}
+
+
+def test_annotate_text_has_no_character_limit():
+    text = "\n\n".join(["Il contratto è firmato."] * 1500)
+    assert len(text) > termhits.MAX_CHECK_CHARS
+    paragraphs = termhits.annotate_text(text, "it")
+    assert len(paragraphs) == 1500
+    assert paragraphs[0]["text"] == "Il contratto è firmato."
+    assert [t["form"] for t in paragraphs[0]["tokens"]][:2] == ["Il", "contratto"]

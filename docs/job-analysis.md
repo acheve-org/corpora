@@ -2,6 +2,8 @@
 
 The **Job** screen analyses a text you are about to translate. Input: DOCX, PDF, TXT, HTML, or pasted text.
 
+To check a translation once it is done, use the **Validate** tab next to it: see [validate.md](validate.md).
+
 The report compares it with the current side of the project (the side chosen with the **Source / Target** switch, narrowed by the document filter) and the project's termbase. Saved reports belong to that side: switch side to see the other side's reports. On the Target side, **+ Term** is hidden (terms are created from the Source side, see [termbase.md](termbase.md#adding-terms)).
 
 | Section | Content |

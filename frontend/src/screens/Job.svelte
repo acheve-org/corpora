@@ -17,10 +17,10 @@
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
-  import Dialog from '../lib/ui/Dialog.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
+  import SavedReports from '../lib/ui/SavedReports.svelte';
   import Field from '../lib/ui/Field.svelte';
   import Highlight from '../lib/ui/Highlight.svelte';
   import Toggle from '../lib/ui/Toggle.svelte';
@@ -73,6 +73,7 @@
     else form.append('text', analysis.text);
     void analysis.start({
       corpusId: id,
+      url: `/api/corpora/${id}/analyse-job`,
       form,
       params: {
         min_freq: toInt(minFreq, 2),
@@ -102,8 +103,6 @@
 
   // ------------------------------------------------------------------ saved reports (T11)
   let saved = $state.raw<SavedReport[]>([]);
-  let delTarget = $state.raw<SavedReport | null>(null);
-  let delOpen = $state(false);
   let textResult = $state.raw<CheckTextResult | null>(null);
   let textOpen = $state(false);
 
@@ -150,14 +149,7 @@
       fail(err);
     }
   }
-  function askDelete(r: SavedReport): void {
-    delTarget = r;
-    delOpen = true;
-  }
-  async function doDelete(): Promise<void> {
-    const r = delTarget;
-    delOpen = false;
-    if (!r) return;
+  async function doDelete(r: SavedReport): Promise<void> {
     try {
       await del(`/api/reports/${r.id}`);
       if (analysis.savedId === r.id) analysis.reset();
@@ -318,6 +310,11 @@
   {/if}
 {/snippet}
 
+{#snippet savedMeta(r: SavedReport)}
+  {when(r.created)} · {t('job.savedMeta', { words: fmt(r.words ?? 0), pct: r.coverage_tokens_pct ?? 0, gaps: r.gaps ?? 0 })}
+  {#if r.has_text} · {t('job.textKept')}{/if}
+{/snippet}
+
 {#snippet stat(label: string, value: string | number, hint = '')}
   <div class="stat" title={hint || undefined}><b>{value}</b><span>{label}</span></div>
 {/snippet}
@@ -373,27 +370,14 @@
       ></textarea>
       {#if error}<p class="error" role="alert">{t('job.failed', { error })}</p>{/if}
 
-      {#if saved.length}
-        <section aria-labelledby="saved-h">
-          <h3 id="saved-h">{t('job.savedTitle')}</h3>
-          <ul class="saved">
-            {#each saved as r (r.id)}
-              <li class:open={analysis.savedId === r.id}>
-                <span class="grow">
-                  <b>{r.title}</b>
-                  <span class="muted">
-                    {when(r.created)} · {t('job.savedMeta', { words: fmt(r.words ?? 0), pct: r.coverage_tokens_pct ?? 0, gaps: r.gaps ?? 0 })}
-                    {#if r.has_text} · {t('job.textKept')}{/if}
-                  </span>
-                </span>
-                <Button onclick={() => openReport(r)} ariaLabel={t('job.openOf', { title: r.title })}>{t('job.open')}</Button>
-                <a class="csv" href={`/api/reports/${r.id}/result?${qs({ format: 'xlsx' })}`} download>{t('job.excel')}</a>
-                <Button variant="danger" onclick={() => askDelete(r)} ariaLabel={t('job.deleteOf', { title: r.title })}>{t('common.delete')}</Button>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
+      <SavedReports
+        reports={saved}
+        openId={analysis.savedId}
+        meta={savedMeta}
+        onopen={openReport}
+        ondelete={doDelete}
+        confirmBody={(title) => t('job.confirmBody', { title })}
+      />
 
       {#if report && summary}
         <p class="muted">
@@ -488,41 +472,7 @@
   {/if}
 </div>
 
-<Dialog bind:open={delOpen} title={t('job.confirmTitle')}>
-  <p>{t('job.confirmBody', { title: delTarget?.title ?? '' })}</p>
-  <div class="actions">
-    <Button onclick={() => (delOpen = false)}>{t('common.cancel')}</Button>
-    <Button variant="danger" onclick={doDelete}>{t('common.delete')}</Button>
-  </div>
-</Dialog>
-
 <style>
-  .saved {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-1);
-  }
-  .saved li {
-    display: flex;
-    align-items: center;
-    gap: var(--s-2);
-    padding: var(--s-1) var(--s-2);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--panel);
-  }
-  .saved li.open {
-    border-color: var(--accent);
-  }
-  .saved .grow {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
   .reportbar {
     display: flex;
     align-items: center;

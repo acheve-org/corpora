@@ -84,12 +84,13 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
   },
 
   async select(id) {
+    const from = corpusStore.currentId;
     corpusStore.currentId = id;
     remember(id);
     corpusStore.scope = emptyScope();
     corpusStore.aligned = false;
     corpusStore.loaded = false;
-    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id } }));
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id, from } }));
     try {
       await loadAligned();
     } catch (err) {

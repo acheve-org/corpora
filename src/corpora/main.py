@@ -53,6 +53,7 @@ from . import (
     tmxexport,
     translations,
     trash,
+    validation,
 )
 
 
@@ -1240,6 +1241,58 @@ async def analyse_job(corpus_id: int, file: UploadFile | None = File(None), text
     return {"job_id": job.id}
 
 
+@app.post("/api/projects/{project_id}/validate", status_code=202)
+async def validate_translation(project_id: int, source_doc_id: int | None = Form(None), source_text: str = Form(""),
+                               file: UploadFile | None = File(None), text: str = Form(""),
+                               force_language: bool = Form(False)):
+    """Validate a translation against its source: a live document of the project's Source side (`source_doc_id`)
+    or a pasted passage (`source_text`), and the translation as an uploaded file or `text`. Runs as a job on the
+    Source corpus; fetch the report from GET /api/jobs/{id}/result. Nothing is stored unless the report is saved,
+    and then only its findings (never the texts)."""
+    with db.session() as conn:
+        project = _project(conn, project_id)
+        source_id, _ = _project_sides(conn, project_id)
+        if (source_doc_id is None) == (not source_text.strip()):
+            raise HTTPException(400, "Choose a source document or paste a source passage (one of them)")
+        uploaded = file is not None and bool(file.filename)
+        if uploaded == bool(text.strip()):
+            raise HTTPException(400, "Upload the translation or paste it (one of them)")
+        if source_doc_id is not None:
+            row = conn.execute("SELECT title, text FROM documents WHERE id=? AND corpus_id=? AND deleted_at IS NULL",
+                               (source_doc_id, source_id)).fetchone()
+            if not row:
+                raise HTTPException(404, "Document not found on the project's source side")
+            source, source_label, source_words = row["text"], row["title"], None
+        else:
+            source_words = len(source_text.split())
+            source, source_label = source_text, f"pasted passage, {source_words} words"
+    data: bytes | None = None
+    if file is not None and file.filename:
+        data = await file.read(ingest.MAX_UPLOAD_BYTES + 1)
+        if len(data) > ingest.MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"File is larger than {ingest.MAX_UPLOAD_BYTES // 1024 // 1024} MB")
+        name = file.filename
+    else:
+        name = "pasted text"
+    tgt_lang = project["tgt_lang"]
+
+    def work(job):
+        parsed = ingest.read_file(name, data, tgt_lang, progress=lambda f: job.set_progress(f * 0.3), clean=False) \
+            if data is not None else {"text": text, "warnings": []}
+        with db.session() as conn:
+            job.payload = validation.validate(
+                conn, project, source, parsed["text"], source_label=source_label, translation_label=name,
+                force_language=force_language, progress=lambda f: job.set_progress(0.3 + 0.7 * f))
+        # what the labels stand for, so the screen can word them in its own language
+        job.payload.update({"source_words": source_words, "translation_pasted": data is None})
+        job.meta = {"source": name, "params": {"kind": "validation", "force_language": force_language,
+                                               "source_words": source_words, "translation_pasted": data is None}}
+        job.text = None
+        return {"summary": job.payload["summary"], "warnings": parsed["warnings"]}
+    job = importer.submit(source_id, "validation", name, work)
+    return {"job_id": job.id}
+
+
 _JOB_SECTIONS = ("key_terms", "gaps", "known_terms", "phrases")
 
 
@@ -1257,14 +1310,18 @@ def _annotated_report(payload: dict, corpus_id: int) -> dict:
 
 def _report_reply(payload: dict, corpus_id: int, section: str, fmt: str, title: str, source: str):
     """Shared by a finished job and a saved report: the whole report as JSON or one workbook (`format=xlsx`),
-    or one table as JSON or CSV (`section`)."""
+    or one table as JSON or CSV (`section`, Job reports only)."""
+    is_validation = payload.get("kind") == "validation"
     if not section:
         if fmt == "xlsx":
             media, ext = _EXPORTS["xlsx"]
             body = jobreports.to_xlsx(payload, title, source)
+            name = "validation-report" if is_validation else "job-report"
             return Response(body, media_type=media, headers={"Content-Disposition": 'attachment; '
-                                                             f'filename="job-report.{ext}"'})
-        return _annotated_report(payload, corpus_id)
+                                                             f'filename="{name}.{ext}"'})
+        return dict(payload) if is_validation else _annotated_report(payload, corpus_id)
+    if is_validation:
+        raise HTTPException(400, "A validation report has no sections to download")
     if section not in _JOB_SECTIONS:
         raise HTTPException(400, f"section must be one of {', '.join(_JOB_SECTIONS)}")
     rows = payload[section]
@@ -1324,11 +1381,11 @@ def _stored_report(conn, report_id: int):
 
 
 @app.get("/api/corpora/{corpus_id}/reports")
-def list_reports(corpus_id: int):
-    """The saved job reports of this corpus, newest first."""
+def list_reports(corpus_id: int, kind: Literal["job", "validation"] = "job"):
+    """The saved reports of this corpus of one kind (Job analyses by default, or validations), newest first."""
     with db.session() as conn:
         _corpus(conn, corpus_id)
-        return jobreports.listing(conn, corpus_id)
+        return jobreports.listing(conn, corpus_id, kind)
 
 
 @app.get("/api/reports/{report_id}/result")
@@ -1343,6 +1400,8 @@ def report_result(report_id: int, section: str = "", format: str = "json"):
         res.update({"report_id": row["id"], "title": row["title"], "source": row["source"],
                     "created": row["created"], "has_text": row["text"] is not None,
                     "params": json.loads(row["params"])})
+        if payload.get("kind") == "validation":
+            res.update({"highlights": [], "text_kept": False})        # a validation report never keeps the text
     return res
 
 

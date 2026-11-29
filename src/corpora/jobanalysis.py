@@ -74,9 +74,12 @@ def _sentences(tokens: list[tuple]) -> dict[int, str]:
     return {i: "".join(p).strip() for i, p in parts.items()}
 
 
-def _phrases(conn, scope, tokens: list[tuple], sentences: dict[int, str]) -> list[dict]:
-    """Phrases (2-4 words, no stopword at either edge) that the text repeats, with their corpus frequency."""
+def repeated_phrases(tokens: list[tuple]) -> list[tuple[tuple[str, ...], int, int]]:
+    """Phrases (2-4 words, by word form, no stopword at either edge, inside one sentence) that the text uses at
+    least twice: (words, times, position of the first token of the first occurrence), in order of first
+    appearance. A phrase contained in a longer one with the same count is redundant and left out."""
     counts: Counter = Counter()
+    first: dict[tuple[str, ...], int] = {}
     by_sentence: dict[int, list[tuple]] = defaultdict(list)
     for t in tokens:
         by_sentence[t[1]].append(t)
@@ -85,11 +88,19 @@ def _phrases(conn, scope, tokens: list[tuple], sentences: dict[int, str]) -> lis
             for i in range(len(sent) - n + 1):
                 win = sent[i:i + n]
                 if all(t[6] for t in win) and not win[0][7] and not win[-1][7]:
-                    counts[tuple(t[3] for t in win)] += 1
+                    key = tuple(t[3] for t in win)
+                    counts[key] += 1
+                    first[key] = min(first.get(key, win[0][0]), win[0][0])
     repeated = [(k, c) for k, c in counts.items() if c >= 2]
-    # a phrase contained in a longer phrase with the same count is redundant
-    keep = [(k, c) for k, c in repeated
+    keep = [(k, c, first[k]) for k, c in repeated
             if not any(len(k2) > len(k) and c2 == c and _contains(k2, k) for k2, c2 in repeated)]
+    keep.sort(key=lambda kcf: kcf[2])
+    return keep
+
+
+def _phrases(conn, scope, tokens: list[tuple], sentences: dict[int, str]) -> list[dict]:
+    """Phrases (2-4 words, no stopword at either edge) that the text repeats, with their corpus frequency."""
+    keep = [(k, c) for k, c, _ in repeated_phrases(tokens)]
     keep.sort(key=lambda kc: (-kc[1] * len(kc[0]), kc[0]))
     rows = []
     for words, freq in keep[:MAX_PHRASES]:

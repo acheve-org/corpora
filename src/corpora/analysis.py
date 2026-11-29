@@ -231,11 +231,13 @@ def _term_cond(alias: str, col: str, term: str, case_sensitive: bool, wild: bool
     return f"{alias}.{col}=?", [term]
 
 
-def _find_hits(conn, scope, terms, col, case_sensitive=False, any_order=False, wild=False, accent=False):
+def _find_hits(conn, scope, terms, col, case_sensitive=False, any_order=False, wild=False, accent=False,
+               limit: int | None = None):
     """Hits of the word sequence `terms` (matching on lemma or form): dicts with doc_id, pos (first token),
     sent, span (tokens from the first to the last matched word) and ps (positions of the matched words).
     With `any_order` the words may come in any
-    order inside one sentence, and `span` covers everything between the first and last of them."""
+    order inside one sentence, and `span` covers everything between the first and last of them. `limit` (in order
+    only) stops at that many hits, for an existence check."""
     w, scope_params = as_scope(scope).where()
     joins, conds, params = [], [], list(scope_params)
     for i, term in enumerate(terms):
@@ -254,6 +256,8 @@ def _find_hits(conn, scope, terms, col, case_sensitive=False, any_order=False, w
            f"WHERE {w} AND {' AND '.join(conds)} ORDER BY t0.doc_id, t0.pos")
     if any_order:
         sql += f" LIMIT {MAX_ANY_ORDER_ROWS}"
+    elif limit:
+        sql += f" LIMIT {int(limit)}"
     out, seen = [], set()
     for r in conn.execute(sql, params):
         ps = [r[f"p{i}"] for i in range(len(terms))]

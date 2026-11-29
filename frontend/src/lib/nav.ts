@@ -24,7 +24,7 @@ export const AREAS: readonly Area[] = [
     ],
   },
   { id: 'terms', label: 'nav.group.terms', tabs: ['termbase', 'translations', 'candidates', 'check'] },
-  { id: 'job', label: 'nav.group.job', tabs: ['job'] },
+  { id: 'job', label: 'nav.group.job', tabs: ['job', 'validate'] },
   { id: 'settings', label: 'nav.group.settings', tabs: ['languages', 'projects', 'trash'], bottom: true },
 ];
 

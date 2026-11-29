@@ -7,9 +7,10 @@ from openpyxl import load_workbook
 
 from corpora import db, importer
 
-from .test_api import make_corpus
+from .test_api import make_corpus, make_project
 from .test_jobanalysis import CLIENT, JOB, analyse, default_source, term
 from .test_projects import doc
+from .test_validation import SOURCE, TRANSLATION, climbing_terms, validated
 
 
 @pytest.fixture(autouse=True)
@@ -193,3 +194,68 @@ def test_payload_is_stored_as_json(client, corpus):
     with db.session() as conn:
         raw = conn.execute("SELECT payload FROM job_reports WHERE id=?", (rid,)).fetchone()[0]
     assert set(json.loads(raw)) >= {"summary", "gaps", "key_terms", "known_terms", "phrases"}
+
+
+# --------------------------------------------------------------------------- validation reports
+@pytest.fixture()
+def checked(client):
+    """A project with a finished validation job: (project, job id)."""
+    project = make_project(client)
+    climbing_terms(client, project)
+    did = doc(client, project["source_corpus_id"], SOURCE, title="Manual de escalada")
+    return project, validated(client, project, source_doc_id=str(did), text=TRANSLATION)["job_id"]
+
+
+def test_saved_validation_report_keeps_no_text(client, checked):
+    project, jid = checked
+    assert client.get(f"/api/jobs/{jid}/result").json()["highlights"]          # the live result has the text
+    rid = save(client, jid).json()["id"]
+    with db.session() as conn:
+        row = dict(conn.execute("SELECT * FROM job_reports WHERE id=?", (rid,)).fetchone())
+    assert row["text"] is None and row["corpus_id"] == project["source_corpus_id"]
+    payload = json.loads(row["payload"])
+    assert "highlights" not in payload and json.loads(row["params"])["kind"] == "validation"
+    stored = json.dumps(row, ensure_ascii=False)
+    for sentence in ("Portiamo i ramponi", "I ramponi stringono", "Llevamos pies de gato", "aprietan"):
+        assert sentence not in stored
+    back = client.get(f"/api/reports/{rid}/result").json()
+    assert back["highlights"] == [] and back["text_kept"] is False and back["kind"] == "validation"
+    assert back["rows"] == client.get(f"/api/jobs/{jid}/result").json()["rows"]
+    assert back["source_label"] == "Manual de escalada" and back["translation_label"] == "pasted text"
+    assert back["source_words"] is None and back["translation_pasted"] is True
+    assert client.get(f"/api/reports/{rid}/text").status_code == 404
+
+
+def test_report_listing_filters_by_kind(client, checked):
+    project, vjid = checked
+    corpus = project["source_corpus_id"]
+    doc(client, corpus, CLIENT, title="informe")
+    jjid, _ = analyse(client, corpus)
+    job_rid = save(client, jjid).json()["id"]
+    val_rid = save(client, vjid).json()["id"]
+    assert [x["id"] for x in client.get(f"/api/corpora/{corpus}/reports").json()] == [job_rid]
+    assert [x["id"] for x in client.get(f"/api/corpora/{corpus}/reports", params={"kind": "job"}).json()] == [job_rid]
+    listed = client.get(f"/api/corpora/{corpus}/reports", params={"kind": "validation"}).json()
+    assert [x["id"] for x in listed] == [val_rid]
+    assert listed[0]["summary"]["forbidden used"] == 1 and listed[0]["source_label"] == "Manual de escalada"
+    assert listed[0]["source_words"] is None and listed[0]["translation_pasted"] is True
+    assert client.get(f"/api/corpora/{corpus}/reports", params={"kind": "nope"}).status_code == 422
+
+
+def test_validation_report_xlsx_sheets(client, checked):
+    _, jid = checked
+    live = client.get(f"/api/jobs/{jid}/result").json()
+    r = client.get(f"/api/jobs/{jid}/result", params={"format": "xlsx"})
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Summary", "Termbase check", "Corpus evidence"]
+    rows = {row[0].value: row for row in wb["Termbase check"].iter_rows(min_row=2)}
+    shoes = rows["pies de gato"]
+    assert shoes[4].value == "forbidden used" and "ramponi [forbidden] (2)" in shoes[3].value
+    assert wb["Corpus evidence"].max_row == 1 + len(live["evidence"]["items"])
+    summary = {row[0].value: row[1].value for row in wb["Summary"].iter_rows()}
+    assert summary["Source"] == "Manual de escalada" and summary["Forbidden used"] == 1
+    rid = save(client, jid).json()["id"]
+    again = client.get(f"/api/reports/{rid}/result", params={"format": "xlsx"})
+    assert load_workbook(io.BytesIO(again.content)).sheetnames == wb.sheetnames
+    assert client.get(f"/api/reports/{rid}/result", params={"section": "gaps"}).status_code == 400
