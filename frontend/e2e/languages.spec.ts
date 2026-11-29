@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { escapeRegExp, newProject, unique, openScreen } from './helpers';
+import { createProject, escapeRegExp, unique, openScreen } from './helpers';
 
 // The list button of a language: its name is the language name, then the code and the status dots.
 const item = (page: Page, name: string) =>
@@ -39,11 +39,13 @@ test('the Languages screen adds a language from the catalog and removes it again
   await expect(fr.getByRole('link', { name: 'Leipzig Corpora Collection' })).toBeVisible();
   await expect(fr.getByRole('link', { name: 'Full recipe in the docs' })).toBeVisible();
 
-  // the new language is offered when creating a corpus
+  // the new language is offered on both sides of a new project
   await openScreen(page, 'Projects');
-  await newProject(page);
-  await page.getByRole('button', { name: 'New corpus' }).first().click(); // a project without corpora also shows the guided card's button
-  await expect(page.getByRole('dialog').getByRole('option', { name: 'French' })).toHaveCount(1);
+  await page.getByRole('navigation', { name: 'Projects' }).getByRole('button', { name: 'New project' }).click();
+  const newDialog = page.getByRole('dialog', { name: 'New project' });
+  for (const side of ['Translate from', 'Into']) {
+    await expect(newDialog.getByRole('combobox', { name: side }).getByRole('option', { name: 'French' })).toHaveCount(1);
+  }
   await page.keyboard.press('Escape');
 
   await openScreen(page, 'Languages');
@@ -55,12 +57,8 @@ test('the Languages screen adds a language from the catalog and removes it again
   await expect(panel(page, 'French')).toHaveCount(0);
 });
 
-test('a language with a corpus cannot be removed', async ({ page, request }) => {
-  const project = await request.post('/api/projects', { data: { name: unique('Lang project') } });
-  expect(project.ok()).toBeTruthy();
-  const { id: project_id } = await project.json();
-  const made = await request.post('/api/corpora', { data: { name: 'lang-e2e', lang: 'it', project_id } });
-  expect(made.ok()).toBeTruthy();
+test('a language a project translates into cannot be removed', async ({ page, request }) => {
+  await createProject(request, { name: unique('Lang project'), src: 'es', tgt: 'it' });
   await page.goto('/#/languages');
   await item(page, 'Italian').click();
   const it = panel(page, 'Italian');
@@ -91,7 +89,7 @@ test('at 390px the list comes first, then the panel with Back, and nothing scrol
   await expect(item(page, 'Spanish')).toBeHidden();
   expect(await fits()).toBe(true);
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(item(page, 'Italian')).toBeFocused();
   await expect(panel(page, 'Italian')).toHaveCount(0);
 });

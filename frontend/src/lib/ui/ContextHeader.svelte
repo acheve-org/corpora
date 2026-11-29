@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { corpusStore } from '../corpus.svelte';
-  import { workingContext } from '../context.svelte';
+  import { languageName, workingContext } from '../context.svelte';
   import { t } from '../i18n';
   import { route, screenHref } from '../router.svelte';
   import NavIcon from './NavIcon.svelte';
+  import SideSwitch from './SideSwitch.svelte';
 
   let { children }: { children?: Snippet } = $props();
 
@@ -14,16 +15,17 @@
 
 <div class="band">
   <div class="working" role="group" aria-label={t('ctx.working')}>
-    {#if ctx}
-      {@const project = ctx.project?.name ?? t('ctx.noProject')}
+    {#if ctx?.project}
+      {@const p = ctx.project}
       <div class="text">
-        <span class="project" title={project}>{project}</span>
+        <span class="label">{t('ctx.working')}</span>
         <div class="row">
-          <span class="name" title={ctx.corpus.name}>{ctx.corpus.name}</span>
-          <span class="badge" title={ctx.languageName}>{ctx.language.toUpperCase()}</span>
+          <span class="name" title={p.name}>{p.name}</span>
+          <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">{p.src_lang} → {p.tgt_lang}</span>
           {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
         </div>
       </div>
+      <SideSwitch />
       <a
         class="gear"
         href={screenHref('projects')}
@@ -32,7 +34,7 @@
         aria-current={onProjects ? 'page' : undefined}><NavIcon name="gear" /></a
       >
     {:else}
-      <span class="empty">{t('ctx.noCorpus')}</span>
+      <span class="empty">{t('ctx.none')}</span>
       <a class="choose" href={screenHref('projects')} aria-current={onProjects ? 'page' : undefined}
         >{t('ctx.choose')}</a
       >
@@ -65,12 +67,8 @@
     flex-direction: column;
     min-width: 0;
   }
-  .project {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px; /* literal: project line sits just under --fs-small, per the context band spec */
+  .label {
+    font-size: 12px; /* literal: the label line sits just under --fs-small, per the context band spec */
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
@@ -86,8 +84,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 19px; /* literal: corpus name, per the context band spec */
+    font-size: 19px; /* literal: project name, per the context band spec */
     font-weight: 650;
+  }
+  .pair {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--fs-small);
+    white-space: nowrap;
   }
   .badge {
     flex: none;

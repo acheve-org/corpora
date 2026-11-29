@@ -9,6 +9,12 @@ def columns(conn, table):
     return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
 
 
+def stop_at(monkeypatch, version):
+    """Make db.migrate stop at `version`, to test an older step on data a later step (v17) clears."""
+    monkeypatch.setattr(db, "MIGRATIONS", [m for m in db.MIGRATIONS if m[0] <= version])
+    monkeypatch.setattr(db, "SCHEMA_VERSION", version)
+
+
 def raw(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
@@ -22,7 +28,8 @@ def test_fresh_database_reaches_latest_version(tmp_path):
     assert db.migrate(conn) == db.SCHEMA_VERSION            # idempotent
 
 
-def test_unversioned_mvp_database_is_upgraded_and_backed_up(tmp_path):
+def test_unversioned_mvp_database_is_upgraded_and_backed_up(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                 # v17 drops working corpora
     path = tmp_path / "old.db"
     old = raw(path)
     old.executescript(db._V1)                                # what the unversioned MVP created: user_version 0
@@ -87,7 +94,8 @@ def general_ids(conn):
     return [r[0] for r in conn.execute("SELECT id FROM projects WHERE name = 'General' COLLATE NOCASE")]
 
 
-def test_v15_moves_projectless_corpora_into_general(tmp_path):
+def test_v15_moves_projectless_corpora_into_general(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "a.db")
     conn.execute("INSERT INTO corpora (id, name, lang) VALUES (1, 'work', 'es')")
     conn.execute("INSERT INTO corpora (id, name, lang, is_reference) VALUES (2, 'base', 'es', 1)")
@@ -103,7 +111,8 @@ def test_v15_moves_projectless_corpora_into_general(tmp_path):
     assert pid("corpora", 2) is None
 
 
-def test_v15_reuses_an_existing_general_project_case_insensitively(tmp_path):
+def test_v15_reuses_an_existing_general_project_case_insensitively(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "b.db")
     conn.execute("INSERT INTO projects (id, name) VALUES (7, 'general')")
     conn.execute("INSERT INTO corpora (name, lang) VALUES ('work', 'es')")
@@ -113,7 +122,8 @@ def test_v15_reuses_an_existing_general_project_case_insensitively(tmp_path):
     assert conn.execute("SELECT project_id FROM corpora").fetchone()[0] == 7
 
 
-def test_v15_creates_nothing_when_nothing_is_unassigned(tmp_path):
+def test_v15_creates_nothing_when_nothing_is_unassigned(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "c.db")
     conn.execute("INSERT INTO projects (id, name) VALUES (1, 'Acme')")
     conn.execute("INSERT INTO corpora (name, lang, project_id) VALUES ('work', 'es', 1)")
@@ -125,7 +135,8 @@ def test_v15_creates_nothing_when_nothing_is_unassigned(tmp_path):
     assert general_ids(fresh) == []
 
 
-def test_v15_is_idempotent(tmp_path):
+def test_v15_is_idempotent(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "e.db")
     conn.execute("INSERT INTO corpora (name, lang) VALUES ('work', 'es')")
     conn.commit()
@@ -134,7 +145,8 @@ def test_v15_is_idempotent(tmp_path):
     assert len(general_ids(conn)) == 1
 
 
-def test_v15_leaves_the_general_termbase_alone_and_creates_no_general_for_it(tmp_path):
+def test_v15_leaves_the_general_termbase_alone_and_creates_no_general_for_it(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "f.db")
     conn.execute("INSERT INTO terms (src_lang, tgt_lang, src_term) VALUES ('es', 'it', 'casa')")
     conn.execute("INSERT INTO term_rejections (lang, term) VALUES ('es', 'foo')")
@@ -145,7 +157,8 @@ def test_v15_leaves_the_general_termbase_alone_and_creates_no_general_for_it(tmp
     assert conn.execute("SELECT project_id FROM term_rejections").fetchone()[0] is None
 
 
-def test_v15_keeps_null_terms_null_even_when_general_is_created_for_corpora(tmp_path):
+def test_v15_keeps_null_terms_null_even_when_general_is_created_for_corpora(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 15)
     conn = v14(tmp_path / "g.db")
     conn.execute("INSERT INTO corpora (name, lang) VALUES ('work', 'es')")
     conn.execute("INSERT INTO terms (src_lang, tgt_lang, src_term) VALUES ('es', 'it', 'casa')")
@@ -157,7 +170,8 @@ def test_v15_keeps_null_terms_null_even_when_general_is_created_for_corpora(tmp_
     assert conn.execute("SELECT project_id FROM term_rejections").fetchone()[0] is None
 
 
-def test_v16_adds_line_hashes_and_backfills_host_for_url_documents(tmp_path):
+def test_v16_adds_line_hashes_and_backfills_host_for_url_documents(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)
     conn = at_version(tmp_path / "h.db", 15)
     conn.execute("INSERT INTO corpora (id, name, lang) VALUES (1, 'work', 'es')")
     rows = [("https://WWW.Example.com/a/b", "url"), ("http://example.org", "url"), ("report.pdf", "file"),
@@ -172,3 +186,44 @@ def test_v16_adds_line_hashes_and_backfills_host_for_url_documents(tmp_path):
     assert {"line_hashes", "host"} <= columns(conn, "documents")
     assert conn.execute("SELECT COUNT(*) FROM documents WHERE line_hashes IS NOT NULL").fetchone()[0] == 0
     assert conn.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_docs_host'").fetchone()
+
+
+def test_v17_clears_working_data_and_keeps_base_corpora(tmp_path):
+    conn = at_version(tmp_path / "i.db", 16)
+    conn.execute("INSERT INTO languages (code, name) VALUES ('es', 'Spanish'), ('it', 'Italian')")
+    conn.execute("INSERT INTO projects (id, name) VALUES (1, 'Acme')")
+    conn.execute("INSERT INTO corpora (id, name, lang, project_id) VALUES (1, 'work', 'es', 1)")
+    conn.execute("INSERT INTO corpora (id, name, lang, project_id, deleted_at) VALUES (2, 'gone', 'it', 1, 'x')")
+    conn.execute("INSERT INTO corpora (id, name, lang, is_reference) VALUES (3, 'base', 'es', 1)")
+    for cid in (1, 3):
+        conn.execute("INSERT INTO documents (corpus_id,title,text,text_hash) VALUES (?,'d','t','h')", (cid,))
+    conn.execute("INSERT INTO job_reports (corpus_id, title, payload) VALUES (1, 'r', '{}')")
+    conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (1, 'es', 'it', 'casa')")
+    conn.execute("INSERT INTO terms (src_lang, tgt_lang, src_term) VALUES ('es', 'it', 'perro')")
+    conn.execute("INSERT INTO term_rejections (project_id, lang, term) VALUES (1, 'es', 'foo')")
+    conn.commit()
+    assert db.migrate(conn) == db.SCHEMA_VERSION == 17 == db.schema_version(conn)
+
+    count = lambda table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: E731
+    assert [tuple(r) for r in conn.execute("SELECT id, role FROM corpora")] == [(3, None)]
+    assert count("documents") == 1 and count("job_reports") == 0
+    assert (count("projects"), count("terms"), count("term_rejections")) == (0, 0, 0)
+    assert count("languages") == 2
+    assert {"src_lang", "tgt_lang", "deleted_at"} <= columns(conn, "projects")
+    with pytest.raises(sqlite3.IntegrityError, match="a term needs a project"):
+        conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (NULL, 'es', 'it', 'x')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO term_rejections (project_id, lang, term) VALUES (NULL, 'es', 'x')")
+
+
+def test_v17_allows_one_source_and_one_target_per_project(tmp_path):
+    conn = raw(tmp_path / "j.db")
+    db.migrate(conn)
+    conn.execute("INSERT INTO projects (id, name, src_lang, tgt_lang) VALUES (1, 'Acme', 'es', 'it')")
+    conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES ('s', 'es', 1, 'source')")
+    conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES ('t', 'it', 1, 'target')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO corpora (name, lang, project_id, role) VALUES ('s2', 'es', 1, 'source')")
+    conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (1, 'es', 'it', 'casa')")
+    with pytest.raises(sqlite3.IntegrityError, match="a term needs a project"):
+        conn.execute("UPDATE terms SET project_id = NULL")

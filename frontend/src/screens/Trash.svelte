@@ -1,4 +1,13 @@
 <script module lang="ts">
+  interface TrashProject {
+    id: number;
+    name: string;
+    src_lang: string;
+    tgt_lang: string;
+    docs: number;
+    terms: number;
+    deleted_at: string;
+  }
   interface TrashCorpus {
     id: number;
     name: string;
@@ -18,11 +27,13 @@
     id: number;
     src_term: string;
     tgt_term: string;
-    project: string | null;
+    project: string;
     deleted_at: string;
   }
   interface TrashList {
     retention_days: number;
+    projects: TrashProject[];
+    /** Base corpora only: a project's corpora go with it. */
     corpora: TrashCorpus[];
     documents: TrashDoc[];
     terms: TrashTerm[];
@@ -36,7 +47,7 @@
     conflict_count: number;
     jobs: { corpus_id: number; job_id: number }[];
   }
-  type Kind = 'corpus' | 'document' | 'term';
+  type Kind = 'project' | 'corpus' | 'document' | 'term';
   const KEYS = ['projects', 'corpora', 'documents', 'terms', 'links'];
 </script>
 
@@ -54,16 +65,17 @@
   const uid = $props.id();
   const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-  let data = $state.raw<TrashList>({ retention_days: 30, corpora: [], documents: [], terms: [] });
+  let data = $state.raw<TrashList>({ retention_days: 30, projects: [], corpora: [], documents: [], terms: [] });
   let busy = $state(false);
   let days = $state(30);
   let confirm = $state.raw<{ kind: Kind | 'all'; id?: number; label: string } | null>(null);
   let confirmOpen = $state(false);
-  const total = $derived(data.corpora.length + data.documents.length + data.terms.length);
+  const total = $derived(
+    data.projects.length + data.corpora.length + data.documents.length + data.terms.length,
+  );
 
   // import
   let file = $state.raw<File | null>(null);
-  let projectId = $state('');
   let annotate = $state(true);
   let report = $state.raw<ImportReport | null>(null);
   let exportProject = $state('');
@@ -137,7 +149,6 @@
     form.append('file', file);
     form.append('dry_run', String(dry));
     form.append('annotate', String(annotate));
-    if (projectId) form.append('project_id', projectId);
     if (importPass) form.append('passphrase', importPass);
     busy = true;
     try {
@@ -232,12 +243,6 @@
           report = null;
         }}
       />
-      <select bind:value={projectId} aria-label={t('bk.intoProject')}>
-        <option value="">{t('bk.asInFile')}</option>
-        {#each projectStore.list as p (p.id)}
-          <option value={String(p.id)}>{t('bk.into', { name: p.name })}</option>
-        {/each}
-      </select>
       <Toggle bind:checked={annotate} label={t('bk.annotate')} />
       <input
         type="password"
@@ -292,6 +297,29 @@
       <p class="muted">{t('trash.nothing')}</p>
     {/if}
 
+    {#if data.projects.length}
+      <h4>{t('trash.projects')}</h4>
+      <table>
+        <thead>
+          <tr><th>{t('trash.name')}</th><th>{t('trash.docs')}</th><th>{t('trash.terms')}</th><th>{t('trash.when')}</th><th></th></tr>
+        </thead>
+        <tbody>
+          {#each data.projects as p (p.id)}
+            <tr>
+              <td>{p.name} <span class="muted">({p.src_lang} → {p.tgt_lang})</span></td>
+              <td>{p.docs}</td>
+              <td>{p.terms}</td>
+              <td>{p.deleted_at}</td>
+              <td class="act">
+                <Button disabled={busy} onclick={() => restore('project', p.id)}>{t('trash.restore')}</Button>
+                <Button variant="danger" disabled={busy} onclick={() => askForever('project', p.name, p.id)}>{t('trash.forever')}</Button>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+
     {#if data.corpora.length}
       <h4>{t('trash.corpora')}</h4>
       <table>
@@ -343,7 +371,7 @@
           {#each data.terms as x (x.id)}
             <tr>
               <td>{x.src_term}{x.tgt_term ? ` → ${x.tgt_term}` : ''}</td>
-              <td>{x.project ?? t('trash.general')}</td>
+              <td>{x.project}</td>
               <td>{x.deleted_at}</td>
               <td class="act">
                 <Button disabled={busy} onclick={() => restore('term', x.id)}>{t('trash.restore')}</Button>

@@ -19,21 +19,6 @@ def fr(client):
     languages.remove("fr")
 
 
-def test_term_with_one_language_is_a_clear_400_not_a_500(client, monkeypatch):
-    monkeypatch.setattr(nlp, "SUPPORTED", {"es": "Spanish"})
-    r = client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato", "tgt_term": "contract"})
-    assert r.status_code == 400 and "Languages screen" in r.json()["detail"]
-    r = client.post("/api/terms", json={"src_lang": "es", "tgt_lang": "it", "src_term": "a", "tgt_term": "b"})
-    assert r.status_code == 400                                              # `it` is not set up in this registry
-
-
-def test_term_default_target_still_works_with_two_languages(client):
-    r = client.post("/api/terms", json={"src_lang": "es", "src_term": "contrato-fix", "tgt_term": "contratto"})
-    assert r.status_code == 201
-    assert client.get("/api/terms", params={"q": "contrato-fix"}).json()[0]["tgt_lang"] == "it"
-    client.delete(f"/api/terms/{r.json()['id']}")
-
-
 def _propose(client, corpus_id, **params):
     files = {"source": ("a.txt", io.BytesIO(ES_TEXT.encode()), "text/plain"),
              "target": ("b.txt", io.BytesIO(IT_TEXT.encode()), "text/plain")}

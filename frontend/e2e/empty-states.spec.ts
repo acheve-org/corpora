@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { newCorpus, openScreen, pasteText, unique } from './helpers';
+import { startProject, openScreen, pasteText, unique } from './helpers';
 
 test('Frequency list: quiet hint and chips that run the analysis', async ({ page }) => {
   await page.goto('/');
-  await newCorpus(page, unique('Hint'));
+  await startProject(page, 'Hint');
   const title = unique('Doc');
   await pasteText(page, 'The wind farm produces clean power for the town.', { title, row: new RegExp(title), timeout: 60_000 });
 
@@ -20,7 +20,7 @@ test('Frequency list: quiet hint and chips that run the analysis', async ({ page
 
 test('Concordance: no hits under a filter offers to clear it and search again', async ({ page }) => {
   await page.goto('/');
-  await newCorpus(page, unique('NoHits'));
+  await startProject(page, 'NoHits');
   for (const [text, tag] of [
     ['The wind farm produces clean power.', 'wind'],
     ['The market opened higher today.', ''],
@@ -56,7 +56,7 @@ test('Concordance: no hits under a filter offers to clear it and search again', 
 
 test('Termbase: an empty termbase offers the glossary import', async ({ page }) => {
   await page.goto('/');
-  await newCorpus(page, unique('Terms'));
+  await startProject(page, 'Terms');
   await openScreen(page, 'Termbase');
   await page.getByRole('button', { name: 'Import a glossary', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Import a glossary' })).toBeVisible();
@@ -65,7 +65,7 @@ test('Termbase: an empty termbase offers the glossary import', async ({ page }) 
 test('Guided card fits a phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
-  await newCorpus(page, unique('Phone'));
+  await startProject(page, 'Phone');
   await openScreen(page, 'Termbase');
   await expect(page.getByRole('button', { name: 'Import a glossary', exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

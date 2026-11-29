@@ -1,5 +1,6 @@
 <script lang="ts" generics="Row extends { item: string; pos?: string }">
   import { type Flagged, visible } from '../lib/candidates.svelte';
+  import { canAddTerms } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
@@ -8,7 +9,7 @@
   import ReviewStatus from '../lib/ui/ReviewStatus.svelte';
   import WordLink from '../lib/ui/WordLink.svelte';
 
-  /** The key of the column holding the `+ Term` button (added when `onterm` is set). */
+  /** The key of the column holding the `+ Term` button (added when `onterm` is set) and the review actions. */
   const TERM_KEY = '_term';
 
   interface Props {
@@ -42,7 +43,8 @@
     ...columns.slice(0, 1),
     ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '9rem' }] : []),
     ...columns.slice(1),
-    ...(onterm
+    // Without review the column only holds `+ Term`, which the target side does not offer.
+    ...(onterm && (review || canAddTerms())
       ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: review ? '13rem' : '6rem' }]
       : []),
   ]);

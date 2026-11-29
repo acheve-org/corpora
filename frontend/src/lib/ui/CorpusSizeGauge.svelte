@@ -1,10 +1,11 @@
 <script lang="ts">
   import { corpusSize } from '../corpusSize';
   import { fmt, t } from '../i18n';
-  import type { Doc } from '../types';
+  import type { Doc, Side } from '../types';
   import { dismiss } from './dismiss';
 
-  let { docs }: { docs: Doc[] } = $props();
+  /** On the source side the texts to translate have no size band: just their word count. */
+  let { docs, side = null }: { docs: Doc[]; side?: Side | null } = $props();
 
   const uid = $props.id();
   const size = $derived(corpusSize(docs));
@@ -15,7 +16,9 @@
   const compact = (n: number) => fmt(n, { notation: 'compact', maximumSignificantDigits: 3 }).replace(/K$/, 'k');
 </script>
 
-{#if size}
+{#if size && side === 'source'}
+  <span class="pill plain">{t('size.pillSource', { words: fmt(size.total) })}</span>
+{:else if size}
   <span class="gauge">
     <button
       type="button"
@@ -70,6 +73,10 @@
     border-color: var(--accent);
     color: var(--accent);
     font-size: var(--fs-small);
+  }
+  .pill.plain {
+    padding: var(--s-1) var(--s-2);
+    border: 1px solid var(--accent);
   }
   .pill.warn {
     border-color: var(--status-candidate);

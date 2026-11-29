@@ -16,7 +16,7 @@ import spacy
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -166,7 +166,7 @@ STATIC = os.environ.get("CORPORA_STATIC_DIR") or os.path.join(os.path.dirname(__
 
 # --------------------------------------------------------------------------- helpers
 def _corpus(conn, corpus_id: int):
-    row = conn.execute("SELECT * FROM corpora WHERE id=? AND deleted_at IS NULL", (corpus_id,)).fetchone()
+    row = conn.execute(f"SELECT * FROM corpora c WHERE id=? AND {trash.live_corpus('c')}", (corpus_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Corpus not found")
     return row
@@ -245,41 +245,76 @@ def _run(fn, *args, **kwargs):
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     notes: str = Field(default="", max_length=5000)
+    src_lang: str
+    tgt_lang: str
 
 
 class ProjectPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")      # the language pair is fixed when the project is created
     name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=5000)
 
 
 def _project(conn, project_id: int):
-    row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+    row = conn.execute("SELECT * FROM projects WHERE id=? AND deleted_at IS NULL", (project_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Project not found")
     return row
 
 
+def _project_sides(conn, project_id: int) -> tuple[int, int]:
+    """Ids of the project's source and target corpora (409 when one is missing)."""
+    sides = dict(conn.execute("SELECT role, id FROM corpora WHERE project_id=? AND role IS NOT NULL",
+                              (project_id,)).fetchall())
+    if "source" not in sides or "target" not in sides:
+        raise HTTPException(409, f"Project {project_id} is missing its source or target corpus")
+    return sides["source"], sides["target"]
+
+
 @app.get("/api/projects")
 def list_projects():
+    """Live projects with their pair and, per side, the corpus, its live documents and words; plus live terms."""
     with db.session() as conn:
         rows = conn.execute(
-            """SELECT p.*,
-                      COUNT(CASE WHEN c.is_reference=0 AND c.deleted_at IS NULL THEN c.id END) AS corpora,
-                      COUNT(CASE WHEN c.deleted_at IS NOT NULL THEN c.id END) AS trashed,
-                      (SELECT COUNT(*) FROM terms t WHERE t.project_id=p.id) AS terms
-               FROM projects p LEFT JOIN corpora c ON c.project_id=p.id
-               GROUP BY p.id ORDER BY p.name COLLATE NOCASE""").fetchall()
+            """SELECT p.id, p.name, p.notes, p.created, p.src_lang, p.tgt_lang,
+                      s.id AS source_corpus_id, t.id AS target_corpus_id,
+                      (SELECT COUNT(*) FROM documents d WHERE d.corpus_id=s.id AND d.deleted_at IS NULL) AS source_docs,
+                      (SELECT COALESCE(SUM(d.n_tokens),0) FROM documents d
+                       WHERE d.corpus_id=s.id AND d.deleted_at IS NULL) AS source_tokens,
+                      (SELECT COUNT(*) FROM documents d WHERE d.corpus_id=t.id AND d.deleted_at IS NULL) AS target_docs,
+                      (SELECT COALESCE(SUM(d.n_tokens),0) FROM documents d
+                       WHERE d.corpus_id=t.id AND d.deleted_at IS NULL) AS target_tokens,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL) AS terms,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL
+                       AND x.status='approved') AS terms_approved,
+                      (SELECT COUNT(*) FROM terms x WHERE x.project_id=p.id AND x.deleted_at IS NULL
+                       AND x.status='candidate') AS terms_candidate
+               FROM projects p
+               LEFT JOIN corpora s ON s.project_id=p.id AND s.role='source'
+               LEFT JOIN corpora t ON t.project_id=p.id AND t.role='target'
+               WHERE p.deleted_at IS NULL ORDER BY p.name COLLATE NOCASE""").fetchall()
         return [dict(r) for r in rows]
+
+
+def _check_project_name(conn, name: str, project_id: int = 0) -> None:
+    """Project names are unique (case-insensitively), the Trash included: a clash with a trashed project says so."""
+    clash = conn.execute("SELECT deleted_at FROM projects WHERE name=? COLLATE NOCASE AND id<>?",
+                         (name, project_id)).fetchone()
+    if clash and clash["deleted_at"]:
+        raise HTTPException(409, f"A project called '{name}' is in the Trash. Restore it or delete it there first.")
+    if clash:
+        raise HTTPException(409, f"A project called '{name}' already exists")
 
 
 @app.post("/api/projects", status_code=201)
 def create_project(body: ProjectIn):
+    """A project and its two sides: a source corpus in `src_lang` and a target corpus in `tgt_lang`."""
+    if body.src_lang not in nlp.SUPPORTED or body.tgt_lang not in nlp.SUPPORTED or body.src_lang == body.tgt_lang:
+        raise HTTPException(400, "Choose two different installed languages")
     with db.session() as conn:
         name = body.name.strip()
-        if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE", (name,)).fetchone():
-            raise HTTPException(409, f"A project called '{name}' already exists")
-        return {"id": conn.execute("INSERT INTO projects (name, notes) VALUES (?, ?)",
-                                   (name, body.notes)).lastrowid}
+        _check_project_name(conn, name)
+        return db.create_project(conn, name, body.notes, body.src_lang, body.tgt_lang)
 
 
 @app.patch("/api/projects/{project_id}")
@@ -288,10 +323,8 @@ def update_project(project_id: int, body: ProjectPatch):
         _project(conn, project_id)
         if body.name is not None:
             name = body.name.strip()
-            if conn.execute("SELECT 1 FROM projects WHERE name=? COLLATE NOCASE AND id<>?",
-                            (name, project_id)).fetchone():
-                raise HTTPException(409, f"A project called '{name}' already exists")
-            conn.execute("UPDATE projects SET name=? WHERE id=?", (name, project_id))
+            _check_project_name(conn, name, project_id)
+            db.rename_project(conn, project_id, name)
         if body.notes is not None:
             conn.execute("UPDATE projects SET notes=? WHERE id=?", (body.notes, project_id))
     return {"ok": True}
@@ -299,28 +332,17 @@ def update_project(project_id: int, body: ProjectPatch):
 
 @app.delete("/api/projects/{project_id}", status_code=204)
 def delete_project(project_id: int):
-    """Refused while any corpus (trashed ones included) still belongs to the project."""
+    """Moves the project, as one unit (its corpora, documents and terms), to the Trash."""
     with db.session() as conn:
-        project = _project(conn, project_id)
-        n = conn.execute("SELECT COUNT(*) FROM corpora WHERE project_id=?", (project_id,)).fetchone()[0]
-        if n:
-            raise HTTPException(409, f"Project '{project['name']}' still has {n} corpora. "
-                                     "Move or delete them first.")
-        conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
+        _project(conn, project_id)
+        trash.trash_project(conn, project_id)
 
 
 # --------------------------------------------------------------------------- corpora
-class CorpusIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    lang: str
-    description: str = ""
-    project_id: int
-
-
 class CorpusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")      # a corpus never changes project (nor language)
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None
-    project_id: int | None = None      # a corpus can move to another project, never out of projects
 
 
 @app.get("/api/languages")
@@ -501,8 +523,10 @@ def status():
 
 
 _CORPUS_STATS = """SELECT c.*, COUNT(d.id) AS docs, COALESCE(SUM(d.n_tokens),0) AS tokens
-                   FROM corpora c LEFT JOIN documents d ON d.corpus_id=c.id AND d.deleted_at IS NULL
-                   WHERE c.is_reference=? AND c.deleted_at IS NULL GROUP BY c.id ORDER BY c.id"""
+                   FROM corpora c LEFT JOIN projects p ON p.id=c.project_id
+                   LEFT JOIN documents d ON d.corpus_id=c.id AND d.deleted_at IS NULL
+                   WHERE c.is_reference=? AND c.deleted_at IS NULL AND p.deleted_at IS NULL
+                   GROUP BY c.id ORDER BY c.id"""
 
 
 @app.get("/api/corpora")
@@ -540,29 +564,11 @@ def create_reference(body: ReferenceIn):
         return {"id": cur.lastrowid}
 
 
-@app.post("/api/corpora", status_code=201)
-def create_corpus(body: CorpusIn):
-    if body.lang not in nlp.SUPPORTED:
-        raise HTTPException(400, f"Language must be one of {list(nlp.SUPPORTED)}")
-    with db.session() as conn:
-        _project(conn, body.project_id)
-        cur = conn.execute("INSERT INTO corpora (name,lang,description,project_id) VALUES (?,?,?,?)",
-                           (body.name.strip(), body.lang, body.description, body.project_id))
-        return {"id": cur.lastrowid}
-
-
 @app.patch("/api/corpora/{corpus_id}")
 def update_corpus(corpus_id: int, body: CorpusPatch):
-    """Rename a corpus, change its description, or move it to another project."""
+    """Rename a corpus or change its description."""
     with db.session() as conn:
-        corpus = _corpus(conn, corpus_id)
-        if "project_id" in body.model_fields_set:
-            if corpus["is_reference"]:
-                raise HTTPException(400, "A base corpus belongs to no project")
-            if body.project_id is None:
-                raise HTTPException(400, "A corpus must belong to a project")
-            _project(conn, body.project_id)
-            conn.execute("UPDATE corpora SET project_id=? WHERE id=?", (body.project_id, corpus_id))
+        _corpus(conn, corpus_id)
         if body.name is not None:
             conn.execute("UPDATE corpora SET name=? WHERE id=?", (body.name.strip(), corpus_id))
         if body.description is not None:
@@ -572,10 +578,13 @@ def update_corpus(corpus_id: int, body: CorpusPatch):
 
 @app.delete("/api/corpora/{corpus_id}", status_code=204)
 def delete_corpus(corpus_id: int):
-    """Moves the corpus (with its documents) to the Trash; DELETE /api/trash removes it for good."""
-    with db.session() as conn:
-        _corpus(conn, corpus_id)
-        trash.trash_corpus(conn, corpus_id)
+    """Moves a base corpus (with its documents) to the Trash; a project's side goes only with its project (409)."""
+    try:
+        with db.session() as conn:
+            _corpus(conn, corpus_id)
+            trash.trash_corpus(conn, corpus_id)
+    except trash.TrashError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- documents
@@ -1221,7 +1230,8 @@ def save_report(job_id: int, body: ReportSave):
     if job.status != "done" or job.payload is None:
         raise HTTPException(409, "The job has no result (yet)")
     with db.session() as conn:
-        corpus = conn.execute("SELECT id FROM corpora WHERE id=? AND deleted_at IS NULL", (job.corpus_id,)).fetchone()
+        corpus = conn.execute(f"SELECT id FROM corpora c WHERE id=? AND {trash.live_corpus()}",
+                              (job.corpus_id,)).fetchone()
         if not corpus:
             raise HTTPException(404, "Corpus not found")
         if job.report_id is not None and jobreports.get(conn, job.report_id):
@@ -1297,8 +1307,9 @@ def reannotate(corpus_id: int, only_stale: bool = True):
 @app.get("/api/documents/{doc_id}")
 def get_document(doc_id: int):
     with db.session() as conn:
-        row = conn.execute("""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                              WHERE d.id=? AND d.deleted_at IS NULL AND c.deleted_at IS NULL""", (doc_id,)).fetchone()
+        row = conn.execute(f"""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
+                               WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
+                           (doc_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Document not found")
         tags = [r[0] for r in conn.execute("SELECT tag FROM doc_tags WHERE doc_id=? ORDER BY tag", (doc_id,))]
@@ -1340,8 +1351,9 @@ def update_document(doc_id: int, body: DocPatch):
     """Edit a document's title and metadata (only the fields you send are changed)."""
     sent = body.model_fields_set
     with db.session() as conn:
-        row = conn.execute("""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                              WHERE d.id=? AND d.deleted_at IS NULL AND c.deleted_at IS NULL""", (doc_id,)).fetchone()
+        row = conn.execute(f"""SELECT d.* FROM documents d JOIN corpora c ON c.id=d.corpus_id
+                               WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
+                           (doc_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Document not found")
         if "title" in sent and body.title:
@@ -1385,7 +1397,7 @@ def bulk_update_documents(body: DocBulk):
     with db.session() as conn:
         marks = ",".join("?" * len(ids))
         found = conn.execute(f"""SELECT COUNT(*) FROM documents d JOIN corpora c ON c.id=d.corpus_id
-                                 WHERE d.id IN ({marks}) AND d.deleted_at IS NULL AND c.deleted_at IS NULL""",
+                                 WHERE d.id IN ({marks}) AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""",
                              ids).fetchone()[0]
         if found != len(ids):
             raise HTTPException(404, "Document not found")
@@ -1583,7 +1595,10 @@ def list_rejections(corpus_id: int):
 @app.post("/api/corpora/{corpus_id}/rejections")
 def reject_terms(corpus_id: int, body: RejectionIn):
     with db.session() as conn:
-        return {"added": candidates.reject(conn, _corpus(conn, corpus_id), body.terms)}
+        corpus = _corpus(conn, corpus_id)
+        if corpus["project_id"] is None:
+            raise HTTPException(400, "A base corpus has no stop list: drop terms in a project")
+        return {"added": candidates.reject(conn, corpus, body.terms)}
 
 
 @app.post("/api/corpora/{corpus_id}/rejections/restore")
@@ -1601,9 +1616,7 @@ def term_status(corpus_id: int, body: RejectionIn):
 
 
 class TermIn(BaseModel):
-    project_id: int | None = None
-    src_lang: str
-    tgt_lang: str = ""
+    project_id: int                    # the entry takes the project's language pair
     src_term: str
     tgt_term: str = ""
     pos: str = ""
@@ -1649,16 +1662,14 @@ def _term_error(exc: Exception) -> HTTPException:
 
 
 @app.get("/api/terms")
-def list_terms(project: str = "", src_lang: str = "", tgt_lang: str = "", status: str = "", q: str = "",
-               limit: int = Query(5000, le=20000), sort: str = "", dir: str = "asc", domain: str = "",
-               pos: str = "", modified_since: str = ""):
-    """Termbase entries. project: '' (all), 'none' (general termbase) or a project id. status: comma list.
+def list_terms(project: str = "", status: str = "", q: str = "", limit: int = Query(5000, le=20000), sort: str = "",
+               dir: str = "asc", domain: str = "", pos: str = "", modified_since: str = ""):
+    """Termbase entries. project: '' (every live project) or a project id. status: comma list.
     sort: a column name (src_term, tgt_term, pos, status, domain, updated...), dir: asc or desc;
     domain, pos and modified_since (YYYY-MM-DD) filter."""
     try:
         with db.session() as conn:
-            return termbase.list_terms(conn, project, src_lang, tgt_lang,
-                                       tuple(x for x in status.split(",") if x), q, limit, sort=sort,
+            return termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x), q, limit, sort=sort,
                                        desc=dir == "desc", domain=domain, pos=pos, modified_since=modified_since)
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
@@ -1666,14 +1677,14 @@ def list_terms(project: str = "", src_lang: str = "", tgt_lang: str = "", status
 
 @app.post("/api/terms", status_code=201)
 def create_term(body: TermIn):
-    try:
-        entry = termbase.clean(body.model_dump(exclude={"project_id", "concept_id"}))
-        termbase.check_consistency(entry)
-    except termbase.TermError as exc:
-        raise _term_error(exc) from exc
     with db.session() as conn:
-        if body.project_id is not None:
-            _project(conn, body.project_id)
+        project = _project(conn, body.project_id)
+        try:
+            entry = termbase.clean({**body.model_dump(exclude={"project_id", "concept_id"}),
+                                    "src_lang": project["src_lang"], "tgt_lang": project["tgt_lang"]})
+            termbase.check_consistency(entry)
+        except termbase.TermError as exc:
+            raise _term_error(exc) from exc
         termbase.drop_trashed_twin(conn, body.project_id, entry["src_lang"], entry["tgt_lang"], entry["src_term"],
                                    entry["tgt_term"])
         try:
@@ -1767,8 +1778,7 @@ _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
 
 
 @app.get("/api/terms/export")
-def export_terms(format: str = "tbx", project: str = "", src_lang: str = "", tgt_lang: str = "",
-                 status: str = "approved,admitted", ids: str = ""):
+def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted", ids: str = ""):
     """Download the termbase as `tbx` (ISO 30042:2019), `tbx2` (ISO 30042:2008, most CAT tools),
     `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates.
     `ids=1,2,3` exports exactly those entries (any status), e.g. the glossary of an analysed job."""
@@ -1778,10 +1788,9 @@ def export_terms(format: str = "tbx", project: str = "", src_lang: str = "", tgt
         with db.session() as conn:
             if ids:
                 wanted = {int(x) for x in ids.split(",") if x.strip().isdigit()}
-                rows = [r for r in termbase.list_terms(conn, project, src_lang, tgt_lang) if r["id"] in wanted]
+                rows = [r for r in termbase.list_terms(conn, project) if r["id"] in wanted]
             else:
-                rows = termbase.list_terms(conn, project, src_lang, tgt_lang,
-                                           tuple(x for x in status.split(",") if x))
+                rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
     if format == "csv":
@@ -1796,18 +1805,17 @@ def export_terms(format: str = "tbx", project: str = "", src_lang: str = "", tgt
 
 
 # --------------------------------------------------------------------------- glossary import (T03)
-async def _import_input(file: UploadFile, project_id: int | None):
+async def _import_input(file: UploadFile, project_id: int):
     data = await file.read(termimport.MAX_BYTES + 1)
-    if project_id is not None:
-        with db.session() as conn:
-            _project(conn, project_id)
+    with db.session() as conn:
+        _project(conn, project_id)
     return data, file.filename or ""
 
 
 @app.post("/api/terms/import/preview")
-async def import_preview(file: UploadFile = File(...)):
+async def import_preview(file: UploadFile = File(...), project_id: int = Form(...)):
     """The first rows of a spreadsheet and a guessed column mapping (or just `kind: tbx`)."""
-    data, name = await _import_input(file, None)
+    data, name = await _import_input(file, project_id)
     try:
         return termimport.preview(data, name)
     except termimport.ImportFailure as exc:
@@ -1815,12 +1823,13 @@ async def import_preview(file: UploadFile = File(...)):
 
 
 @app.post("/api/terms/import")
-async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True), project_id: int | None = Form(None),
-                       src_lang: str = Form(""), tgt_lang: str = Form(""), mapping: str = Form("{}"),
-                       header: bool = Form(True), default_status: str = Form("candidate")):
-    """Import a glossary (.xlsx, .csv, .tsv, .tbx). `dry_run` (the default) only reports what would be added,
-    skipped as duplicates and rejected; send the same request with dry_run=false to store the new rows.
-    `mapping` is JSON {field: column index (0-based)} for a spreadsheet; a TBX file needs none."""
+async def import_terms(file: UploadFile = File(...), project_id: int = Form(...), dry_run: bool = Form(True),
+                       mapping: str = Form("{}"), header: bool = Form(True), default_status: str = Form("candidate")):
+    """Import a glossary (.xlsx, .csv, .tsv, .tbx) into the project, in its language pair. `dry_run` (the default)
+    only reports what would be added, skipped as duplicates and rejected; send the same request with dry_run=false
+    to store the new rows. `mapping` is JSON {field: column index (0-based)} for a spreadsheet, whose columns are
+    read the project's way; a TBX file needs none, is swapped when written the other way round (`swapped`), and
+    its terms in other languages are rejected."""
     data, name = await _import_input(file, project_id)
     try:
         columns = json.loads(mapping or "{}")
@@ -1830,8 +1839,8 @@ async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True),
         raise HTTPException(400, "mapping must be a JSON object {field: column index}") from exc
     try:
         with db.session() as conn:
-            return termimport.run(conn, data, name, project_id=project_id, src_lang=src_lang, tgt_lang=tgt_lang,
-                                  mapping=columns, header=header, default_status=default_status, dry_run=dry_run)
+            return termimport.run(conn, data, name, project_id=project_id, mapping=columns, header=header,
+                                  default_status=default_status, dry_run=dry_run)
     except termimport.ImportFailure as exc:
         raise _term_error(exc) from exc
 
@@ -1839,18 +1848,22 @@ async def import_terms(file: UploadFile = File(...), dry_run: bool = Form(True),
 # --------------------------------------------------------------------------- check text (termbase hits)
 class CheckTextIn(BaseModel):
     text: str = Field(max_length=termhits.MAX_CHECK_CHARS)
-    lang: str = ""            # language of the text: the corpus's (a source segment) or the other (a draft translation)
+    lang: str = ""            # the project's source language (a source segment) or target one (a draft translation)
 
 
 @app.post("/api/corpora/{corpus_id}/check-text")
 def check_text(corpus_id: int, body: CheckTextIn):
-    """Mark the termbase hits of the corpus's project (and the general termbase) in a pasted source segment or
-    draft translation, and flag forbidden translations. Returns the text per line with character offsets."""
+    """Mark the termbase hits of the corpus's project in a pasted source segment or draft translation, and flag
+    forbidden translations. `lang` is the project's source or target language (default: the corpus's). Returns the
+    text per line with character offsets."""
     with db.session() as conn:
         corpus = _corpus(conn, corpus_id)
+        if corpus["project_id"] is None:
+            raise HTTPException(400, "A base corpus has no termbase: check the text in a project")
+        project = _project(conn, corpus["project_id"])
         lang = body.lang or corpus["lang"]
-        if lang not in nlp.SUPPORTED:
-            raise HTTPException(400, f"lang must be one of {', '.join(nlp.SUPPORTED)}")
+        if lang not in (project["src_lang"], project["tgt_lang"]):
+            raise HTTPException(400, f"lang must be {project['src_lang']} or {project['tgt_lang']}")
         if not body.text.strip():
             raise HTTPException(400, "Paste the text to check")
         return termhits.check(conn, corpus["project_id"], lang, body.text)
@@ -1863,12 +1876,16 @@ _UI_MISSING = (
 
 
 class _StaticApp:
-    """Serves the built UI, or a 503 page when it is missing.
+    """Serves the built UI, or a 503 page when it is missing. Other methods than GET/HEAD get a 405 either way, so a
+    write to a removed API route (or the GET-only path of one) says so instead of reporting a missing UI.
 
     STATIC is looked up per request so the check follows the directory's current state.
     """
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD"):
+            await Response("Method Not Allowed", status_code=405, headers={"Allow": "GET, HEAD"})(scope, receive, send)
+            return
         if scope["type"] == "http" and not os.path.isfile(os.path.join(STATIC, "index.html")):
             await HTMLResponse(_UI_MISSING, status_code=503)(scope, receive, send)
             return
@@ -1878,14 +1895,15 @@ class _StaticApp:
 # --------------------------------------------------------------------------- Trash
 @app.get("/api/trash")
 def list_trash():
-    """Everything that was deleted and can still be restored (corpora, documents, terms) and the retention."""
+    """Everything that was deleted and can still be restored (projects, corpora, documents, terms) and the
+    retention."""
     with db.session() as conn:
         trash.purge_expired(conn)
         return trash.listing(conn)
 
 
 class TrashItems(BaseModel):
-    kind: Literal["corpus", "document", "term"]
+    kind: Literal["project", "corpus", "document", "term"]
     ids: list[int] = Field(max_length=20000)
 
 
@@ -1914,7 +1932,7 @@ def delete_from_trash(body: TrashItems):
     """Permanently removes the chosen items (they must already be in the Trash). This cannot be undone."""
     try:
         with db.session() as conn:
-            gone = trash.trashed_corpus_ids(conn, body.ids) if body.kind == "corpus" else []
+            gone = trash.corpora_removed_with(conn, body.kind, body.ids)
             removed = trash.delete_forever(conn, body.kind, body.ids)
     except trash.TrashError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
@@ -1929,7 +1947,7 @@ def empty_trash(confirm: bool = False):
     if not confirm:
         raise HTTPException(400, "Emptying the Trash cannot be undone: pass confirm=true")
     with db.session() as conn:
-        gone = [r[0] for r in conn.execute("SELECT id FROM corpora WHERE deleted_at IS NOT NULL")]
+        gone = trash.corpora_removed_with(conn, None)
         removed = trash.empty(conn)
     for corpus_id in gone:
         importer.forget_jobs(corpus_id)
@@ -1989,11 +2007,11 @@ def export_project(project_id: int):
 
 
 @app.post("/api/import")
-async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True), project_id: int | None = Form(None),
-                        annotate: bool = Form(True), passphrase: str = Form("")):
+async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True), annotate: bool = Form(True),
+                        passphrase: str = Form("")):
     """Import an export zip (or its data.json). A dry run (the default) returns the same conflict report
     without writing anything. With `annotate`, the re-annotation job starts for every corpus that received
-    documents, which rebuilds tokens and aligned segments. `project_id` puts everything into that project.
+    documents, which rebuilds tokens and aligned segments.
     An encrypted export (POST /api/backup/encrypted) needs its `passphrase`."""
     data = await file.read(backup.MAX_BACKUP_BYTES + 1)
     try:
@@ -2008,9 +2026,7 @@ async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True)
         del data
         conn = db.connect()
         try:
-            if project_id is not None:
-                _project(conn, project_id)
-            report = backup.import_payload(conn, payload, project_id=project_id)
+            report = backup.import_payload(conn, payload)
             if dry_run:
                 conn.rollback()
             else:

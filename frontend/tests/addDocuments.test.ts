@@ -27,7 +27,7 @@ let postStatus: number;
 beforeEach(() => {
   calls = [];
   postStatus = 202;
-  corpusStore.list = [{ id: 1, name: 'C1', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 }];
+  corpusStore.list = [{ id: 1, name: 'C1', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();

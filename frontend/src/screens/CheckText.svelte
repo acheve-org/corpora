@@ -1,37 +1,24 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { ApiError, get, post } from '../lib/api';
+  import { ApiError, post } from '../lib/api';
   import { corpusStore } from '../lib/corpus.svelte';
   import { termRanges } from '../lib/highlight';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
-  import type { CheckTextResult, Languages } from '../lib/types';
+  import { sideOf } from '../lib/projects.svelte';
+  import type { CheckTextResult } from '../lib/types';
   import Button from '../lib/ui/Button.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
-  import Field from '../lib/ui/Field.svelte';
   import Highlight from '../lib/ui/Highlight.svelte';
-  import Select from '../lib/ui/Select.svelte';
   import Toolbar from '../lib/ui/Toolbar.svelte';
 
-  // 'source' = a segment in the corpus language; 'draft:<code>' = a draft translation in another set-up language.
-  let langs = $state.raw<Languages>({});
+  // The text is in the working side's language: a source segment on Source, a draft translation on Target.
   let text = $state('');
-  let side = $state('source');
   let result = $state.raw<CheckTextResult | null>(null);
   let busy = $state(false);
   let error = $state('');
 
   const corpus = $derived(corpusStore.current);
-  const drafts = $derived(corpus ? Object.keys(langs).filter((l) => l !== corpus.lang) : []);
-  const lang = $derived(
-    !corpus ? '' : side.startsWith('draft:') && drafts.includes(side.slice(6)) ? side.slice(6) : corpus.lang,
-  );
-
-  onMount(() => {
-    get<Languages>('/api/languages')
-      .then((l) => (langs = l))
-      .catch((err) => messages.say(err instanceof Error ? err.message : String(err), 'err'));
-  });
+  const what = $derived(corpus ? t(sideOf(corpus) === 'target' ? 'chk.draft' : 'chk.source', { lang: corpus.lang }) : '');
 
   async function run(): Promise<void> {
     if (!corpus) return;
@@ -42,7 +29,7 @@
     busy = true;
     error = '';
     try {
-      result = await post<CheckTextResult>(`/api/corpora/${corpus.id}/check-text`, { text, lang });
+      result = await post<CheckTextResult>(`/api/corpora/${corpus.id}/check-text`, { text, lang: corpus.lang });
     } catch (e) {
       result = null;
       error = e instanceof ApiError ? e.message : String(e);
@@ -57,16 +44,7 @@
     {#if corpusStore.loaded}<NoCorpus />{/if}
   {:else}
     <Toolbar label={t('chk.toolbar')}>
-      <Field label={t('chk.what')}>
-        <Select
-          bind:value={side}
-          label={t('chk.what')}
-          options={[
-            { value: 'source', label: t('chk.source', { lang: corpus.lang }) },
-            ...drafts.map((l) => ({ value: `draft:${l}`, label: t('chk.draft', { lang: l }) })),
-          ]}
-        />
-      </Field>
+      <span class="what">{what}</span>
       <Button variant="primary" disabled={busy} onclick={run}>{t('chk.go')}</Button>
     </Toolbar>
     <div class="body">
@@ -107,6 +85,9 @@
     flex-direction: column;
     gap: var(--s-2);
     padding: var(--s-2) var(--s-3) var(--s-4);
+  }
+  .what {
+    font-weight: 600;
   }
   textarea {
     width: 100%;

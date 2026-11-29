@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { escapeRegExp, newCorpus, openScreen, pasteText, unique } from './helpers';
+import { createProject, escapeRegExp, startProject, openScreen, pasteText, unique } from './helpers';
 
 const TEXT = 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.';
 
@@ -8,7 +8,7 @@ const noHorizontalScroll = (page: Page) =>
 
 /** A corpus holding one pasted text, ready for a Concordance search. */
 async function corpusWithText(page: Page): Promise<void> {
-  await newCorpus(page, unique('Visual'), 'es');
+  await startProject(page, 'Visual');
   await pasteText(page, TEXT, { row: /Pasted text|Untitled|parque/i, timeout: 60_000 });
 }
 
@@ -42,11 +42,11 @@ test('at 1280px the same search shows the table', async ({ page }) => {
 
 test('at 800px Projects stacks, shows the list first and does not scroll sideways', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 800 });
-  await page.request.post('/api/projects', { data: { name: unique('Stack') } });
+  await createProject(page.request, { name: unique('Stack') });
   await page.goto('/#/projects');
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Projects' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
@@ -54,7 +54,7 @@ test('stacked Projects: choosing a project shows its panel and Back returns focu
   await page.setViewportSize({ width: 800, height: 800 });
   const a = unique('Focus A');
   const b = unique('Focus B');
-  for (const name of [a, b]) expect((await page.request.post('/api/projects', { data: { name } })).ok()).toBeTruthy();
+  for (const name of [a, b]) await createProject(page.request, { name });
   await page.goto('/#/projects');
   await page.reload();
   const list = page.getByRole('navigation', { name: 'Projects' });
@@ -62,14 +62,14 @@ test('stacked Projects: choosing a project shows its panel and Back returns focu
   await item.click();
   await expect(page.getByRole('heading', { level: 2, name: b, exact: true })).toBeVisible();
   await expect(list).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect(item).toBeFocused();
 });
 
 test('the More tab has the geometry of its sibling tabs and its popover opens right under it', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 800 });
-  await newCorpus(page, unique('More'), 'es');
+  await startProject(page, 'More');
   await openScreen(page, 'Concordance'); // Explore has ten tabs: More shows at this width
   const strip = page.getByRole('group', { name: 'Section screens' });
   const more = strip.getByRole('button', { name: 'More' });

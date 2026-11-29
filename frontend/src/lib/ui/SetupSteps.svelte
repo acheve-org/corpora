@@ -1,31 +1,35 @@
 <script lang="ts">
+  import { languageCount } from '../context.svelte';
+  import { hrefFor } from '../router.svelte';
   import { t } from '../i18n';
-  import type { SetupStep } from '../setup.svelte';
+  import { LANGUAGES_NEEDED, type SetupStep } from '../setup.svelte';
   import LinkButton from './LinkButton.svelte';
 
   let { step }: { step: SetupStep } = $props();
 
-  const ORDER: SetupStep[] = ['language', 'project', 'corpus'];
+  const ORDER: SetupStep[] = ['language', 'project'];
   const TITLE = {
     language: 'setup.step.language',
     project: 'setup.step.project',
-    corpus: 'setup.step.corpus',
   } as const;
   const HINT = {
     language: 'setup.language.hint',
     project: 'setup.project.hint',
-    corpus: 'setup.corpus.hint',
   } as const;
   const GO = {
     language: 'setup.step.goLanguage',
     project: 'setup.step.goProject',
-    corpus: 'setup.step.goCorpus',
   } as const;
+  // The project step lands on Projects with the New project dialog open.
   const HREF: Record<SetupStep, string> = {
-    language: '#/languages',
-    project: '#/projects',
-    corpus: '#/projects',
+    language: hrefFor('languages'),
+    project: hrefFor('projects', { new: '1' }),
   };
+  // The languages step shows how far it is while it is the current one.
+  const title = (id: SetupStep, state: string): string =>
+    id === 'language' && state === 'current'
+      ? `${t(TITLE[id])} ${t('setup.step.languageCount', { n: String(Math.min(languageCount(), LANGUAGES_NEEDED)) })}`
+      : t(TITLE[id]);
 
   const current = $derived(ORDER.indexOf(step));
   const items = $derived(
@@ -50,7 +54,7 @@
         {/if}
       </span>
       <div class="body">
-        <p class="title">{t(TITLE[item.id])}</p>
+        <p class="title">{title(item.id, item.state)}</p>
         {#if item.state === 'done'}<span class="sr-only">{t('setup.step.done')}</span>{/if}
         <p class="hint">{t(HINT[item.id])}</p>
         {#if item.state === 'current'}

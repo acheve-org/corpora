@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { escapeRegExp, newCorpus, openScreen, unique } from './helpers';
+import { escapeRegExp, startProject, openScreen, unique } from './helpers';
 
 test('Scope: pill, chip and panel in the page header', async ({ page }) => {
   await page.goto('/');
-  await newCorpus(page, unique('Scope'));
+  await startProject(page, 'Scope');
 
   // Two documents, one tagged "wind".
   for (const [text, tag] of [

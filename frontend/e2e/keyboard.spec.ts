@@ -1,13 +1,13 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { addDocuments, newCorpus, openScreen } from './helpers';
+import { addDocuments, startProject, openScreen } from './helpers';
 
 const TERM = 'parque eólico';
 
 async function seededCorpus(page: Page, name: string): Promise<void> {
   await page.goto('/');
   await page.evaluate(() => localStorage.removeItem('corpora.keys'));
-  await newCorpus(page, name);
+  await startProject(page, name);
   await addDocuments(page, join(import.meta.dirname, 'seed.txt'));
 }
 

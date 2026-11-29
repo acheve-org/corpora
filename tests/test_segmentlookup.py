@@ -125,8 +125,8 @@ def test_limit_and_duplicates(client, cid):
 
 
 def test_only_the_source_side_of_this_corpus_is_searched(client, cid):
-    it = client.get("/api/corpora").json()
-    it_id = next(c["id"] for c in it if c["name"] == "memoria it")
+    [partner] = client.get(f"/api/corpora/{cid}/aligned-partners").json()
+    it_id = partner["id"]
     res = look(client, it_id, "Il contratto termina oggi.")
     assert res["matches"][0]["target"] == "El contrato termina hoy."      # from Italian to Spanish
     assert look(client, cid, "Il contratto termina oggi.")["matches"] == []

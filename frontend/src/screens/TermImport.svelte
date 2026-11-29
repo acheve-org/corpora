@@ -32,6 +32,8 @@
     format: string;
     src_lang: string;
     tgt_lang: string;
+    /** The file was written the other way round (target → source) and was read swapped. */
+    swapped: boolean;
     applied: boolean;
     to_add: number;
     duplicates: number;
@@ -44,7 +46,7 @@
 </script>
 
 <script lang="ts">
-  import { get, upload } from '../lib/api';
+  import { upload } from '../lib/api';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
   import type { Project } from '../lib/types';
@@ -56,12 +58,11 @@
 
   interface Props {
     open: boolean;
-    projects: Project[];
-    /** The termbase scope on screen: '' / 'none' / a project id. */
-    scope: string;
+    /** The current project: the glossary goes into its termbase, in its language pair. */
+    project: Project | null;
     onimported: () => void;
   }
-  let { open = $bindable(), projects, scope, onimported }: Props = $props();
+  let { open = $bindable(), project, onimported }: Props = $props();
 
   let file = $state.raw<File | null>(null);
   let preview = $state.raw<Preview | null>(null);
@@ -69,20 +70,9 @@
   let busy = $state(false);
   let header = $state(true);
   let mapping = $state<Record<string, string>>({});
-  let project = $state('none');
-  let srcLang = $state('');
-  let tgtLang = $state('');
   let defaultStatus = $state('candidate');
-  let langs = $state.raw<Record<string, string>>({});
 
   const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
-  const langOptions = $derived(
-    Object.entries(langs).map(([value, label]) => ({ value, label })),
-  );
-  const projectOptions = $derived([
-    { value: 'none', label: t('tb.scope.none') },
-    ...projects.map((p) => ({ value: String(p.id), label: p.name })),
-  ]);
   const cols = $derived(Array.from({ length: preview?.columns ?? 0 }, (_, i) => i));
   const statusOptions = STATUSES.map((s) => ({ value: s, label: t(`badge.${s}`) }));
 
@@ -93,20 +83,10 @@
     mapping = {};
     header = true;
     defaultStatus = 'candidate';
-    project = scope === '' ? 'none' : scope;
   }
 
   $effect(() => {
-    if (!open) return;
-    reset();
-    get<Record<string, string>>('/api/languages')
-      .then((l) => {
-        langs = l;
-        const codes = Object.keys(l);
-        srcLang = codes[0] ?? '';
-        tgtLang = codes[1] ?? '';
-      })
-      .catch((err) => messages.say(errMsg(err), 'err'));
+    if (open) reset();
   });
 
   // Any change of the settings makes an earlier dry run stale.
@@ -117,11 +97,12 @@
     file = input.files?.[0] ?? null;
     preview = null;
     report = null;
-    if (!file) return;
+    if (!file || !project) return;
     busy = true;
     try {
       const fd = new FormData();
       fd.append('file', file);
+      fd.append('project_id', String(project.id));
       preview = await upload<Preview>('/api/terms/import/preview', fd);
       if (preview.kind === 'sheet') {
         header = !!preview.header;
@@ -137,16 +118,14 @@
   }
 
   async function send(dryRun: boolean): Promise<void> {
-    if (!file || busy) return;
+    if (!file || !project || busy) return;
     busy = true;
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('dry_run', String(dryRun));
-      if (project !== 'none') fd.append('project_id', project);
+      fd.append('project_id', String(project.id));
       if (preview?.kind === 'sheet') {
-        fd.append('src_lang', srcLang);
-        fd.append('tgt_lang', tgtLang);
         fd.append('header', String(header));
         fd.append(
           'mapping',
@@ -178,20 +157,12 @@
       <input type="file" accept=".xlsx,.csv,.tsv,.tbx,.xml" disabled={busy} onchange={choose} />
     </Field>
     <p class="hint">{t('imp.hint')}</p>
+    {#if project}
+      <p class="hint">{t('imp.into', { name: project.name, src: project.src_lang, tgt: project.tgt_lang })}</p>
+    {/if}
 
     {#if preview}
       <div class="grid">
-        <Field label={t('imp.project')}>
-          <Select label={t('imp.project')} bind:value={project} options={projectOptions} onchange={stale} />
-        </Field>
-        {#if preview.kind === 'sheet'}
-          <Field label={t('imp.srcLang')}>
-            <Select label={t('imp.srcLang')} bind:value={srcLang} options={langOptions} onchange={stale} />
-          </Field>
-          <Field label={t('imp.tgtLang')}>
-            <Select label={t('imp.tgtLang')} bind:value={tgtLang} options={langOptions} onchange={stale} />
-          </Field>
-        {/if}
         <Field label={t('imp.defaultStatus')}>
           <Select label={t('imp.defaultStatus')} bind:value={defaultStatus} options={statusOptions} onchange={stale} />
         </Field>
@@ -245,6 +216,7 @@
           · {t('imp.toAdd', { n: report.to_add })} · {t('imp.dups', { n: report.duplicates })} ·
           {t('imp.rejected', { n: report.rejected })}
         </p>
+        {#if report.swapped}<p class="hint">{t('imp.swapped', { src: report.src_lang, tgt: report.tgt_lang })}</p>{/if}
         {#if report.rejected_rows.length}
           <h3>{t('imp.rejectedTitle')}</h3>
           <ul>

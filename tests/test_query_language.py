@@ -6,6 +6,7 @@ import pytest
 from corpora import analysis, cql, db
 
 from .test_api import add, make_corpus
+from .test_migrations import stop_at
 
 TEXT = ("Tomamos una decisión rápida. Tomó el café con leche. El café está caliente. "
         "Ayer tomaron medidas importantes. Los contratos de trabajo son largos. La contratación es lenta. "
@@ -258,7 +259,8 @@ def test_bilingual_accepts_the_advanced_flag(client):
 
 
 # ----------------------------------------------------------------- migration
-def test_migration_v8_builds_the_accent_indexes_for_existing_tokens(tmp_path):
+def test_migration_v8_builds_the_accent_indexes_for_existing_tokens(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = sqlite3.connect(tmp_path / "v7.db")
     conn.row_factory = sqlite3.Row
     cql.register(conn)

@@ -37,7 +37,7 @@ describe('Rail', () => {
       json: async () => (String(u) === '/api/languages' ? { es: 'Spanish' } : []),
     }));
     vi.stubGlobal('fetch', f);
-    corpusStore.list = [{ id: 1, name: 'a', lang: 'zz', project_id: null, is_reference: 0, docs: 1, tokens: 1 }];
+    corpusStore.list = [{ id: 1, name: 'a', lang: 'zz', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 }];
     corpusStore.currentId = 1;
     render(Rail);
     await new Promise((r) => setTimeout(r, 50));
@@ -100,8 +100,8 @@ describe('Rail', () => {
         json: async () => (String(u) === '/api/projects' ? [] : { documents: String(u).includes('/1/') ? 2 : 0, segments: 0, partners: [] }),
       })));
       corpusStore.list = [
-        { id: 1, name: 'a', lang: 'es', project_id: null, is_reference: 0, docs: 1, tokens: 1 },
-        { id: 2, name: 'b', lang: 'es', project_id: null, is_reference: 0, docs: 1, tokens: 1 },
+        { id: 1, name: 'a', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
+        { id: 2, name: 'b', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
       ];
       await corpusStore.select(1);
       go('equivalents');

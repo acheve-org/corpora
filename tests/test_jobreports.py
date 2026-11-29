@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from corpora import db, importer
 
 from .test_api import make_corpus
-from .test_jobanalysis import CLIENT, JOB, analyse, term
+from .test_jobanalysis import CLIENT, JOB, analyse, default_source, term
 from .test_projects import doc
 
 
@@ -21,7 +21,7 @@ def _clean(client):
 
 @pytest.fixture()
 def corpus(client):
-    cid = make_corpus(client, "es", "informes")
+    cid = default_source(client)                # the project whose termbase term() fills
     doc(client, cid, CLIENT, title="informe")
     return cid
 
@@ -99,7 +99,16 @@ def test_keeping_the_text_and_deleting_it_with_the_report(client, corpus):
     assert client.get(f"/api/reports/{rid}/text").status_code == 404
 
 
-def test_deleting_the_corpus_for_good_deletes_its_reports(client, corpus):
+@pytest.fixture()
+def own_corpus(client):
+    """A corpus of its own, for the tests that delete it (`corpus` is shared by the run)."""
+    cid = make_corpus(client, "es", "informes")
+    doc(client, cid, CLIENT, title="informe")
+    return cid
+
+
+def test_deleting_the_corpus_for_good_deletes_its_reports(client, own_corpus):
+    corpus = own_corpus
     jid, _ = analyse(client, corpus, keep_text="true")
     save(client, jid)
     with db.session() as conn:
@@ -107,11 +116,24 @@ def test_deleting_the_corpus_for_good_deletes_its_reports(client, corpus):
         assert conn.execute("SELECT COUNT(*) FROM job_reports").fetchone()[0] == 0
 
 
-def test_a_report_of_a_trashed_corpus_is_hidden(client, corpus):
+def test_a_report_of_a_trashed_project_is_hidden(client, own_corpus):
+    corpus = own_corpus
     jid, _ = analyse(client, corpus)
     rid = save(client, jid).json()["id"]
-    assert client.delete(f"/api/corpora/{corpus}").status_code in (200, 204)
+    with db.session() as conn:
+        pid = conn.execute("SELECT project_id FROM corpora WHERE id=?", (corpus,)).fetchone()[0]
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
     assert client.get(f"/api/reports/{rid}/result").status_code == 404
+
+
+def test_a_report_cannot_be_saved_into_a_trashed_project(client, own_corpus):
+    jid, _ = analyse(client, own_corpus)
+    with db.session() as conn:
+        pid = conn.execute("SELECT project_id FROM corpora WHERE id=?", (own_corpus,)).fetchone()[0]
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
+    assert save(client, jid).status_code == 404
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM job_reports").fetchone()[0] == 0
 
 
 def test_save_needs_a_finished_job(client, corpus):

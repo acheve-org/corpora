@@ -5,6 +5,7 @@ import pytest
 from corpora import analysis, cli, db, importer
 
 from .test_api import ES_TEXT, IT_TEXT, add, make_corpus, wait_for_jobs
+from .test_migrations import stop_at
 
 ES_SENTENCES = [
     "El gobierno anunció nuevas medidas para la economía del país.",
@@ -61,7 +62,8 @@ def test_database_enforces_single_reference_per_language(tmp_path):
         conn.execute("INSERT INTO corpora (name, lang, is_reference) VALUES ('c', 'es', 1)")
 
 
-def test_v2_database_upgrades_to_v3_keeping_corpora(tmp_path):
+def test_v2_database_upgrades_to_v3_keeping_corpora(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = sqlite3.connect(tmp_path / "v2.db")
     conn.row_factory = sqlite3.Row
     conn.executescript(db._V1 + db._V2 + "PRAGMA user_version = 2;")

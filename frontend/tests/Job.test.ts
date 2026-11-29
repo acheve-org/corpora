@@ -5,8 +5,10 @@ import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { analysis } from '../src/lib/analysis.svelte';
 import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { Job as JobT, JobReport } from '../src/lib/types';
+import { project } from './fixtures';
 
 const report = (over: Partial<JobReport> = {}): JobReport => ({
   summary: {
@@ -49,7 +51,11 @@ let submit: { status: number; body: unknown };
 let savedList: unknown[];
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
-const corpus = (id: number) => ({ id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 });
+// The source (1) and target (2) sides of project 7.
+const corpus = (id: number) => ({
+  id, name: `C${id}`, lang: 'es', project_id: 7, is_reference: 0, role: id === 2 ? 'target' as const : 'source' as const,
+  docs: 2, tokens: 10,
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -59,6 +65,7 @@ beforeEach(() => {
   submit = { status: 202, body: { job_id: 7 } };
   savedList = [];
   corpusStore.list = [corpus(1), corpus(2)];
+  projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   corpusStore.clearScope();
@@ -95,6 +102,7 @@ afterEach(() => {
   stopAllJobs();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  projectStore.list = [];
   corpusStore.list = [];
   corpusStore.currentId = null;
   termStore.open = false;
@@ -120,7 +128,7 @@ describe('Job', () => {
     corpusStore.list = [];
     corpusStore.currentId = null;
     render(Job);
-    expect(screen.getByText('Create or select a corpus first.')).toBeInTheDocument();
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
     expect(calls.length).toBe(0);
   });
 
@@ -278,6 +286,16 @@ describe('Job', () => {
     const phraseRow = screen.getByText('el contrato de').closest('[role="row"]') as HTMLElement;
     await fireEvent.click(within(phraseRow).getByRole('button', { name: '+ Term' }));
     expect(termStore.draft.src_term).toBe('el contrato de');
+  });
+
+  it('on the Target side the report rows offer no + Term, but keep Drop', async () => {
+    corpusStore.currentId = 2;
+    render(Job);
+    await runToReport();
+    const gapRow = screen.getByRole('link', { name: 'fianza' }).closest('[role="row"]') as HTMLElement;
+    expect(within(gapRow).queryByRole('button', { name: '+ Term' })).toBeNull();
+    expect(within(gapRow).getByRole('button', { name: 'Drop' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
   });
 
   it('a failed job shows its error and re-enables the button', async () => {

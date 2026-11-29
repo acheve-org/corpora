@@ -25,8 +25,9 @@ const res = (status: number, body: unknown) => ({
   ok: status < 400, status, statusText: 'x', json: async () => body,
 });
 
-const corpus = (id: number, project_id: number | null) => ({
-  id, name: `C${id}`, lang: 'es', project_id, is_reference: 0, docs: 1, tokens: 10,
+// Corpora 1 and 2 are the source and target sides of project 7; corpus 3 is the source side of project 8.
+const corpus = (id: number, project_id: number, role: 'source' | 'target' = 'source') => ({
+  id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id, is_reference: 0, role, docs: 1, tokens: 10,
 });
 
 beforeEach(() => {
@@ -35,7 +36,7 @@ beforeEach(() => {
   patchStatus = 200;
   patchGate = null;
   terms = { status: 200, body: [term(1), term(2, { status: 'approved' })] };
-  corpusStore.list = [corpus(1, null), corpus(2, 7)];
+  corpusStore.list = [corpus(1, 7), corpus(2, 7, 'target'), corpus(3, 8)];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
@@ -81,56 +82,60 @@ async function ready() {
 }
 
 describe('Termbase', () => {
-  it('loads the list scoped to the corpus project, with the status filter param', async () => {
+  it('loads the termbase of the current project, with the status filter param', async () => {
     await ready();
-    expect(listCalls()[0].params.get('project')).toBe('none');
+    expect(listCalls()[0].params.get('project')).toBe('7');
     expect(listCalls()[0].params.get('status')).toBeNull();
     await fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'approved' } });
     await waitFor(() => expect(listCalls().length).toBe(2));
     expect(listCalls()[1].params.get('status')).toBe('approved');
-    expect(listCalls()[1].params.get('project')).toBe('none');
+    expect(listCalls()[1].params.get('project')).toBe('7');
   });
 
-  it('works with no corpus selected', async () => {
+  it('has no project selector and no general termbase', async () => {
+    await ready();
+    expect(screen.queryByLabelText('Termbase of')).toBeNull();
+    expect(screen.queryByText(/general termbase|No project/)).toBeNull();
+  });
+
+  it('asks for a project when there is none, and requests nothing', async () => {
     corpusStore.list = [];
     corpusStore.currentId = null;
-    await ready();
-    expect(listCalls()[0].params.get('project')).toBeNull();
-    expect(screen.queryByText('Select or create a corpus first.')).not.toBeInTheDocument();
+    render(Termbase);
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
+    await Promise.resolve();
+    expect(listCalls()).toHaveLength(0);
   });
 
-  it('searches the text with q and keeps a pinned scope across corpus changes', async () => {
+  it('searches the text with q; the other side of the project keeps its termbase', async () => {
     await ready();
     await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 'ab' } });
     await waitFor(() => expect(listCalls().length).toBe(2));
     expect(listCalls()[1].params.get('q')).toBe('ab');
-    await fireEvent.change(screen.getByLabelText('Termbase of'), { target: { value: '7' } });
+    corpusStore.currentId = 2;
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
     await waitFor(() => expect(listCalls().length).toBe(3));
     expect(listCalls()[2].params.get('project')).toBe('7');
-    corpusStore.currentId = 2;
-    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
-    await waitFor(() => expect(listCalls().length).toBe(4));
-    expect(listCalls()[3].params.get('project')).toBe('7');
   });
 
-  it('follows the corpus project when the scope was not pinned', async () => {
+  it('follows the current project to another one', async () => {
     await ready();
-    corpusStore.currentId = 2;
+    corpusStore.currentId = 3;
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
     await waitFor(() => expect(listCalls().length).toBe(2));
-    expect(listCalls()[1].params.get('project')).toBe('7');
+    expect(listCalls()[1].params.get('project')).toBe('8');
   });
 
   it('restores filters from the route and loads once the corpus store has loaded', async () => {
     corpusStore.loaded = false;
-    go('termbase', { project: 'all', status: 'forbidden', q: 'xy' });
+    go('termbase', { status: 'forbidden', q: 'xy' });
     render(Termbase);
     await Promise.resolve();
     expect(listCalls().length).toBe(0);
     corpusStore.loaded = true;
     await waitFor(() => expect(listCalls().length).toBe(1));
     const p = listCalls()[0].params;
-    expect([p.get('project'), p.get('status'), p.get('q')]).toEqual([null, 'forbidden', 'xy']);
+    expect([p.get('project'), p.get('status'), p.get('q')]).toEqual(['7', 'forbidden', 'xy']);
     expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('forbidden');
   });
 
@@ -206,7 +211,7 @@ describe('Termbase', () => {
       expect(u.pathname).toBe('/api/terms/export');
       expect(u.searchParams.get('format')).toBe(fmt);
       expect(u.searchParams.get('status')).toBe('approved,admitted');
-      expect(u.searchParams.get('project')).toBe('none');
+      expect(u.searchParams.get('project')).toBe('7');
     }
     await fireEvent.click(screen.getByRole('switch', { name: 'Include candidates' }));
     expect(href('CSV').searchParams.get('status')).toBe('approved,admitted,candidate');
@@ -441,9 +446,8 @@ describe('Termbase concepts', () => {
     expect(termStore.ctx).toMatchObject({ concept_id: 6, project_id: 7, src_lang: 'es', tgt_lang: 'it' });
   });
 
-  it('adds a source synonym: empty source term, the translation prefilled, no corpus needed', async () => {
-    corpusStore.list = [];
-    corpusStore.currentId = null;
+  it('adds a source synonym: empty source term, the translation prefilled, also on the Target side', async () => {
+    corpusStore.currentId = 2;
     terms = { status: 200, body: concept() };
     await select(0);
     await fireEvent.click(screen.getByRole('button', { name: 'Add source synonym' }));
@@ -489,8 +493,9 @@ describe('Term dialog data', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/terms')).toBe(true));
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
-      src_term: 'domicilio', tgt_term: 'abitazione', concept_id: 5, project_id: 7, src_lang: 'es', tgt_lang: 'it',
+      src_term: 'domicilio', tgt_term: 'abitazione', concept_id: 5, project_id: 7,
       src_gender: 'masculine', tgt_number: 'plural', tgt_note: 'Più formale.',
     });
+    expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('src_lang');
   });
 });

@@ -1,7 +1,8 @@
 import { get, patch, post } from './api';
-import { corpusStore, scopeParams } from './corpus.svelte';
+import { canAddTerms, corpusStore, scopeParams } from './corpus.svelte';
 import { t } from './i18n';
 import { messages } from './messages.svelte';
+import { projectOf } from './projects.svelte';
 import type { Example, Languages } from './types';
 
 export interface TermDraft {
@@ -22,8 +23,9 @@ export interface TermDraft {
   tgt_note: string;
 }
 
+/** Where a new term goes: the project, in its language pair. */
 export interface TermContext {
-  project_id: number | null;
+  project_id: number;
   src_lang: string;
   tgt_lang: string;
   origin: string;
@@ -50,7 +52,7 @@ export interface OpenTermArgs {
   exampleSource?: string;
   /** Add a row to this concept (a source synonym or another translation); needs `srcLang`, `tgtLang`, `projectId`. */
   conceptId?: number;
-  projectId?: number | null;
+  projectId?: number;
   srcGender?: string;
   srcNumber?: string;
   srcNote?: string;
@@ -103,13 +105,14 @@ export const termStore = $state<{
   saving: false,
 });
 
-/** Opens the Add term dialog for the current corpus (or edits entry `args.id`), prefilled from `args`. */
+/** Opens the Add term dialog for the current project (or edits entry `args.id`), prefilled from `args`. */
 export function openTerm(args: OpenTermArgs): void {
   const editing = args.id !== undefined;
   const synonym = args.conceptId !== undefined;
-  const c = corpusStore.current;
-  if (!editing && !synonym && !c) {
-    messages.say(t('corpus.selectFirst'), 'err');
+  const p = projectOf(corpusStore.current);
+  // A new term from a word needs the project's source side; editing and synonyms come from the Termbase.
+  if (!editing && !synonym && (!p || !canAddTerms())) {
+    if (!p) messages.say(t('corpus.selectFirst'), 'err');
     return;
   }
   const pos = args.pos ? (POS_MAP[args.pos] ?? (TERM_POS.includes(args.pos) ? args.pos : '')) : '';
@@ -132,23 +135,20 @@ export function openTerm(args: OpenTermArgs): void {
     tgt_note: args.tgtNote ?? '',
   };
   termStore.editingId = args.id ?? null;
-  termStore.ctx = editing
-    ? { project_id: null, src_lang: args.srcLang ?? '', tgt_lang: args.tgtLang ?? '', origin: args.origin ?? 'manual' }
-    : synonym
-      ? {
-          project_id: args.projectId ?? null, src_lang: args.srcLang ?? '', tgt_lang: args.tgtLang ?? '',
-          origin: args.origin ?? 'manual', concept_id: args.conceptId,
-        }
-      : { project_id: c!.project_id, src_lang: c!.lang, tgt_lang: '', origin: args.origin ?? 'manual' };
+  termStore.ctx = editing || synonym
+    ? {
+        project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
+        tgt_lang: args.tgtLang ?? p?.tgt_lang ?? '', origin: args.origin ?? 'manual',
+        ...(synonym ? { concept_id: args.conceptId } : {}),
+      }
+    : { project_id: p!.id, src_lang: p!.src_lang, tgt_lang: p!.tgt_lang, origin: args.origin ?? 'manual' };
   termStore.examples = [];
   termStore.examplesFor = '';
   termStore.open = true;
-  const ctx = termStore.ctx;
+  // Only for the language names in the header.
   loadLanguages()
     .then((l) => {
       termStore.langs = l;
-      // The target language is the other supported one (as the old UI).
-      if (!editing && !synonym) ctx.tgt_lang = Object.keys(l).find((k) => k !== ctx.src_lang) ?? '';
     })
     .catch((err) => messages.say(err instanceof Error ? err.message : String(err), 'err'));
   if (!editing) findExamples(true);
@@ -194,8 +194,6 @@ export async function saveTerm(): Promise<boolean> {
       await post('/api/terms', {
         ...body,
         project_id: ctx.project_id,
-        src_lang: ctx.src_lang,
-        tgt_lang: ctx.tgt_lang,
         origin: ctx.origin,
         ...(ctx.concept_id !== undefined ? { concept_id: ctx.concept_id } : {}),
       });

@@ -1,7 +1,8 @@
 import { post } from './api';
-import { CORPUS_CHANGED, corpusStore } from './corpus.svelte';
+import { canAddTerms, CORPUS_CHANGED, corpusStore } from './corpus.svelte';
 import { t } from './i18n';
 import { messages } from './messages.svelte';
+import { projectOf } from './projects.svelte';
 import { openTerm, TERM_SAVED, termStore } from './term.svelte';
 
 /** What the candidate tables get from the API for each row (all optional: older results lack them). */
@@ -140,8 +141,8 @@ export function setTranslation(item: string, translation: string): void {
 
 /** Accept: saved directly when a translation was typed, otherwise the add-term dialog opens prefilled. */
 export async function accept(c: Candidate): Promise<boolean> {
-  const cur = corpusStore.current;
-  if (!cur) return false;
+  const p = projectOf(corpusStore.current);
+  if (!p || !canAddTerms()) return false;
   const tr = c.translation.trim();
   if (!tr) {
     openTerm({ source: c.item, pos: c.pos, origin: c.origin === 'ngram' ? 'ngram' : c.origin, example: c.example });
@@ -149,7 +150,7 @@ export async function accept(c: Candidate): Promise<boolean> {
   }
   try {
     await post('/api/terms', {
-      project_id: cur.project_id, src_lang: cur.lang, src_term: c.item, tgt_term: tr, pos: c.pos,
+      project_id: p.id, src_term: c.item, tgt_term: tr, pos: c.pos,
       status: 'approved', origin: c.origin, context: c.example,
     });
   } catch (err) {

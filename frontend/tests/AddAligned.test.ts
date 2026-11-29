@@ -13,7 +13,7 @@ let langsReply: Record<string, string> | null;
 let pairsReply: { status: number; body: unknown };
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
-const corpus = (id: number, lang = 'es') => ({ id, name: `C${id}`, lang, project_id: null, is_reference: 0, docs: 2, tokens: 10 });
+const corpus = (id: number, lang = 'es') => ({ id, name: `C${id}`, lang, project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 });
 
 beforeEach(() => {
   calls = [];
@@ -52,7 +52,8 @@ const pairCalls = () => calls.filter((c) => c.path === '/api/corpora/1/upload-pa
 const chooseFile = (name = 'tm.tmx') =>
   fireEvent.change(screen.getByLabelText('Aligned file'), { target: { files: [new File(['<tmx/>'], name)] } });
 
-describe('Aligned texts', () => {
+// Aligned texts are hidden from Add documents for now; the code and these tests stay for when they come back.
+describe.skip('Aligned texts', () => {
   it('the chips pick the sub-choice and are pressed buttons in a named group', async () => {
     open();
     expect(screen.getByRole('group', { name: 'Aligned texts' })).toBeInTheDocument();

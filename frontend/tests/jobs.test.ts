@@ -171,8 +171,8 @@ describe('app-level job tracking', () => {
     paths = [];
     state = { 1: [[]], 2: [[]] };
     corpusStore.list = [
-      { id: 1, name: 'A', lang: 'es', project_id: null, is_reference: 0, docs: 1, tokens: 1 },
-      { id: 2, name: 'B', lang: 'it', project_id: null, is_reference: 0, docs: 1, tokens: 1 },
+      { id: 1, name: 'A', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
+      { id: 2, name: 'B', lang: 'it', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
     ];
     corpusStore.currentId = null;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

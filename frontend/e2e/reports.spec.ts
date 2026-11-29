@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { escapeRegExp, newCorpus, openScreen, pasteText } from './helpers';
+import { openScreen, pasteText, startProject } from './helpers';
 
 test('job report: save it, reopen it after a reload, delete it', async ({ page }) => {
-  const project = await newCorpus(page, 'Informes');
+  const project = await startProject(page, 'Informes');
   await pasteText(page, 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.', {
     row: /Pasted text|parque/i,
     timeout: 60_000,
@@ -27,9 +27,7 @@ test('job report: save it, reopen it after a reload, delete it', async ({ page }
 
   // leave and come back to a fresh page: the report is still there
   await page.reload();
-  await openScreen(page, 'Projects');
-  await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(project)}`) }).click();
-  await page.getByRole('button', { name: 'Open Informes' }).click();
+  await expect(page.getByRole('group', { name: 'Working in' })).toContainText(project);
   await openScreen(page, 'Job');
   await page.getByRole('button', { name: /^Open report/ }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();

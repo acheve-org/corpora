@@ -4,7 +4,10 @@ import { projectStore } from './projects.svelte';
 import { go } from './router.svelte';
 
 /** The first unmet first-run step. */
-export type SetupStep = 'language' | 'project' | 'corpus';
+export type SetupStep = 'language' | 'project';
+
+/** A project translates between two languages: the first step is done at two (more are allowed). */
+export const LANGUAGES_NEEDED = 2;
 
 /** True once languages, projects and corpora have all been fetched (nothing to decide before). */
 export const setupReady = (): boolean => corpusStore.loaded && projectStore.loaded && languagesLoaded();
@@ -18,9 +21,10 @@ export function setupStep(): SetupStep | null {
   const cur = corpusStore.current;
   const hasWorking = corpusStore.list.some((c) => !c.is_reference);
   if (cur && (!cur.is_reference || hasWorking)) return null;
-  if (languageCount() === 0) return 'language';
+  if (languageCount() < LANGUAGES_NEEDED) return 'language';
   if (projectStore.list.length === 0) return 'project';
-  return 'corpus';
+  // A project exists but nothing is selected: the corpus store picks its source side on reload.
+  return null;
 }
 
 /**
@@ -37,7 +41,8 @@ export function redirectOnce(): () => boolean {
     if (setupFailed()) return false;
     const step = setupStep();
     if (!step) return false;
-    go(step === 'language' ? 'languages' : 'projects');
+    if (step === 'language') go('languages');
+    else go('projects', { new: '1' });
     return true;
   };
 }

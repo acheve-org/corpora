@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { newCorpus, openScreen, pasteText } from './helpers';
+import { startProject, openScreen, pasteText } from './helpers';
 
 test('dispersion plot: see where a word occurs and open the passage', async ({ page }) => {
-  await newCorpus(page, 'Plot');
+  await startProject(page, 'Plot');
 
   await pasteText(page, 'El contrato empieza aquí. Hablamos de otras cosas durante un rato largo. El contrato termina allí.', {
     title: 'Contrato A',

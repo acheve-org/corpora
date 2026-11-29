@@ -1,5 +1,7 @@
 # Aligned texts and translation memories
 
+> **Not available in this version.** A project's Source side holds only the texts to translate, and a translation-memory import would put translations there. So *Aligned texts* is hidden from *Add documents*, and the *Equivalents* and *Segment lookup* tabs are hidden with it; the code stays. A later version brings *Align two documents* back to validate a translation against its source, and decides how earlier translations and translation memories fit (likely as target-side evidence). The rest of this page describes how these features worked, for reference.
+
 Previous translations show how a client wants things said. Import them as aligned texts and search both sides.
 
 ## Import
@@ -44,7 +46,7 @@ Appears when the corpus has aligned texts. Run it on the target-language corpus 
 | Query in source | Marked. |
 | Approved termbase translation | Solid underline in target. Wins. |
 | Best *Equivalents* candidate | Dotted underline + label *guess*. Statistical: check before adopting. In small memories several words can tie; the one most like the query is chosen. |
-| Termbase term (KWIC and *Source + target*) | Underlined; approved translation on hover. Matches word forms, lemmas, multi-word terms. Project termbase, plus the general termbase. |
+| Termbase term (KWIC and *Source + target*) | Underlined; approved translation on hover. Matches word forms, lemmas, multi-word terms. The project's termbase. |
 | Forbidden translation in target | Struck through + ⚠; approved alternative on hover. |
 
 - Words match by lemma (*contratti* marks for *contrato*).

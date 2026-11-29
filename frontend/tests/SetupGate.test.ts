@@ -7,9 +7,10 @@ import { projectStore } from '../src/lib/projects.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { setupStep, setupReady } from '../src/lib/setup.svelte';
+import { project } from './fixtures';
 
 const corpus = (id: number, is_reference = 0) => ({
-  id, name: 'C' + id, lang: 'es', project_id: is_reference ? null : 7, is_reference, docs: 1, tokens: 1,
+  id, name: 'C' + id, lang: 'es', project_id: is_reference ? null : 7, is_reference, role: null, docs: 1, tokens: 1,
 });
 
 let languages: Record<string, string>;
@@ -28,50 +29,42 @@ beforeEach(async () => {
   projectStore.list = [];
   projectStore.loaded = true;
   projectStore.failed = false;
-  await setLanguages({ es: 'Spanish' });
+  await setLanguages({ es: 'Spanish', it: 'Italian' });
   go('concordance');
 });
 
 const link = (name: string) => screen.getByRole('link', { name });
 
 describe('SetupGate', () => {
-  it('no languages: asks for the first language, linking to Languages', async () => {
-    await setLanguages({});
+  it('one language: asks for at least two, linking to Languages', async () => {
+    await setLanguages({ es: 'Spanish' });
     render(GateHost);
     expect(screen.getByRole('list')).toBeInTheDocument();
-    expect(screen.getByText('Add a language')).toBeInTheDocument();
+    expect(screen.getByText('Install at least two languages (1 of 2)')).toBeInTheDocument();
     expect(link('Add language')).toHaveAttribute('href', '#/languages');
     expect(screen.queryByText('child')).toBeNull();
   });
 
-  it('languages but no project: asks for the first project, linking to Projects', () => {
+  it('two languages but no project: asks for the first project, opening the New project dialog', () => {
     render(GateHost);
     expect(screen.getByText('Start a project')).toBeInTheDocument();
-    expect(link('New project')).toHaveAttribute('href', '#/projects');
+    expect(link('New project')).toHaveAttribute('href', '#/projects?new=1');
   });
 
-  it('a project but no working corpus: asks for a corpus', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
-    render(GateHost);
-    expect(screen.getByText('Create a corpus')).toBeInTheDocument();
-    expect(link('New corpus')).toHaveAttribute('href', '#/projects');
-  });
-
-  it('only base corpora do not count as a working corpus', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
+  it('no project and only a base corpus selected: still asks for a project', () => {
     corpusStore.list = [corpus(1, 1)];
     corpusStore.currentId = 1;
     render(GateHost);
-    expect(screen.getByText('Create a corpus')).toBeInTheDocument();
+    expect(screen.getByText('Start a project')).toBeInTheDocument();
   });
 
   it('with a working corpus the children render unchanged', () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;
     render(GateHost);
     expect(screen.getByText('child')).toBeInTheDocument();
-    expect(screen.queryByText('Create a corpus')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('renders nothing while a store is loading, then the gate once it has loaded', async () => {
@@ -84,7 +77,7 @@ describe('SetupGate', () => {
   });
 
   it('after the first settle a corpus switch (loaded false for a moment) keeps the screen mounted', async () => {
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 1, trashed: 0, terms: 0 }];
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;
     render(GateHost);
@@ -120,13 +113,22 @@ describe('SetupGate', () => {
 });
 
 describe('setupStep', () => {
-  it('is the first unmet step, and null once a working corpus exists', async () => {
+  it('is the first unmet step: two languages, then a project; null once a working corpus is selected', async () => {
     await setLanguages({});
     expect(setupStep()).toBe('language');
     await setLanguages({ es: 'Spanish' });
+    expect(setupStep()).toBe('language');
+    await setLanguages({ es: 'Spanish', it: 'Italian', en: 'English' });
     expect(setupStep()).toBe('project');
-    projectStore.list = [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }];
-    expect(setupStep()).toBe('corpus');
+    projectStore.list = [project()];
+    corpusStore.list = [corpus(1)];
+    corpusStore.currentId = 1;
+    expect(setupStep()).toBeNull();
+  });
+
+  it('a selected working corpus is enough even if a language was removed later', async () => {
+    await setLanguages({ es: 'Spanish' });
+    projectStore.list = [project()];
     corpusStore.list = [corpus(1)];
     corpusStore.currentId = 1;
     expect(setupStep()).toBeNull();
@@ -151,12 +153,20 @@ describe('initial redirect', () => {
     expect(route.screen).toBe('concordance');
   });
 
-  it('does not redirect a deep link, and sends no-language setups to languages', async () => {
+  it('opens the New project dialog when the project step is next', async () => {
+    const { redirectOnce } = await import('../src/lib/setup.svelte');
+    location.hash = '';
+    redirectOnce()();
+    expect(route.screen).toBe('projects');
+    expect(route.params).toEqual({ new: '1' });
+  });
+
+  it('does not redirect a deep link, and sends one-language setups to languages', async () => {
     const { redirectOnce } = await import('../src/lib/setup.svelte');
     go('keyness');
     expect(redirectOnce()()).toBe(false);
     expect(route.screen).toBe('keyness');
-    await setLanguages({});
+    await setLanguages({ es: 'Spanish' });
     location.hash = '';
     redirectOnce()();
     expect(route.screen).toBe('languages');

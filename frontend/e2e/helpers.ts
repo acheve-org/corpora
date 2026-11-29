@@ -1,5 +1,5 @@
 import { basename, extname } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -8,14 +8,35 @@ export function unique(prefix: string): string {
   return `${prefix} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+export type Side = 'source' | 'target';
+
+/** What `POST /api/projects` returns: the project and the corpora of its two sides. */
+export interface MadeProject {
+  id: number;
+  source_corpus_id: number;
+  target_corpus_id: number;
+}
+
+/**
+ * Creates a project through the API, translating from `src` into `tgt` (Spanish into Italian by
+ * default: the languages globalSetup installs). The name must be unique: use `unique()`.
+ */
+export async function createProject(
+  request: APIRequestContext,
+  { name, src = 'es', tgt = 'it', notes = '' }: { name: string; src?: string; tgt?: string; notes?: string },
+): Promise<MadeProject> {
+  const made = await request.post('/api/projects', { data: { name, notes, src_lang: src, tgt_lang: tgt } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  return made.json();
+}
+
 /**
  * Creates a project through the API (the page then loads it), picks it in the Projects list,
  * and returns its name. The database is shared by the whole run, so the name is unique.
  */
 export async function newProject(page: Page, prefix = 'Project'): Promise<string> {
   const name = unique(prefix);
-  const made = await page.request.post('/api/projects', { data: { name } });
-  expect(made.ok()).toBeTruthy();
+  await createProject(page.request, { name });
   await page.goto('/#/projects');
   await page.reload();
   await pickProject(page, name);
@@ -31,24 +52,29 @@ export async function pickProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 }
 
+/** The header's Source / Target switch. */
+export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Working in' }).getByRole('group', { name: 'Side' });
+
+/** Switches the working side with the header switch (`Source · es` / `Target · it`). */
+export async function chooseSide(page: Page, side: Side): Promise<void> {
+  const button = sideSwitch(page).getByRole('button', { name: side === 'source' ? /^Source · / : /^Target · / });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
 /**
- * Creates a corpus through the Projects page (in a fresh project, or in `project` when given),
- * waits for it to be the working corpus, then moves to Sources.
+ * Starts a fresh Spanish → Italian project (named after `prefix`, made unique), opens it on Sources
+ * and chooses `side` (Source by default). Returns the project's name.
  */
-export async function newCorpus(page: Page, name: string, lang?: string, project?: string): Promise<string> {
-  const proj = project ?? (await newProject(page));
-  await page.getByRole('button', { name: 'New corpus' }).first().click(); // a project without corpora also shows the guided card's button
-  const dialog = page.getByRole('dialog', { name: 'New corpus' });
-  await dialog.getByLabel('Name').fill(name);
-  if (lang) await dialog.getByLabel('Language').selectOption(lang);
-  await dialog.getByLabel('Project').selectOption({ label: proj });
-  await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(dialog).toBeHidden();
-  // A table row from 640px up, a card (list item) below it.
-  const entry = page.getByRole('row', { name: new RegExp(escapeRegExp(name)) }).or(page.getByRole('listitem').filter({ hasText: name }));
-  await expect(entry.getByText('Current', { exact: true })).toBeVisible();
-  await openScreen(page, 'Sources');
-  return proj;
+export async function startProject(page: Page, prefix: string, side: Side = 'source'): Promise<string> {
+  const name = await newProject(page, prefix);
+  // The Source card opens the Source side on Sources, whether or not the project is current yet
+  // (the header switch is also "Source · …"; the card alone says "texts to translate").
+  await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
+  if (side === 'target') await chooseSide(page, 'target');
+  return name;
 }
 
 // Display names are English UI strings: call openScreen while the interface is in English.

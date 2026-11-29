@@ -26,7 +26,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { get } from '../lib/api';
-  import { CORPUS_CHANGED, corpusStore, scopeParams } from '../lib/corpus.svelte';
+  import { canAddTerms, CORPUS_CHANGED, corpusStore, scopeParams } from '../lib/corpus.svelte';
   import { csvUrl } from '../lib/csv';
   import { viewport } from '../lib/viewport.svelte';
   import { sourceRanges, targetIsGuess, targetRanges, termRanges } from '../lib/highlight';
@@ -349,7 +349,7 @@
       get label() {
           return t('shortcuts.addTerm');
         },
-      when: () => selected !== null && !termStore.open,
+      when: () => selected !== null && canAddTerms() && !termStore.open,
       run: addTermFromHit,
     });
     return () => {
@@ -448,7 +448,7 @@
               {#each activeToggles as label (label)}<span class="chip">{label}</span>{/each}
               <span class="chev" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
             </Button>
-            <Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>
+            {#if canAddTerms()}<Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
           {#if optionsOpen}
@@ -469,7 +469,7 @@
           {@render toggles()}
           <div class="actions">
             <Button type="submit" variant="primary" pending={!result && !loading && !failed}>{t('cc.search')}</Button>
-            <Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>
+            {#if canAddTerms()}<Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
         {/if}
@@ -517,7 +517,7 @@
         />
         <span class="keys">
           <kbd>↑</kbd><kbd>↓</kbd>
-          <Kbd keys="Mod+E" /> {t('cc.addTermSel')}
+          {#if canAddTerms()}<Kbd keys="Mod+E" /> {t('cc.addTermSel')}{/if}
         </span>
       </div>
     {/if}
@@ -556,7 +556,9 @@
         <DetailStrip title={t('cc.detail')}>
           {#snippet actions()}
             <Button onclick={() => (viewerOpen = true)}>{t('doc.open')}</Button>
-            <Button title={withKeys(t('shortcuts.addTerm'), 'cc-add-term')} onclick={addTermFromHit}>{t('cc.addTermSel')} <Kbd keys="Mod+E" /></Button>
+            {#if canAddTerms()}
+              <Button title={withKeys(t('shortcuts.addTerm'), 'cc-add-term')} onclick={addTermFromHit}>{t('cc.addTermSel')} <Kbd keys="Mod+E" /></Button>
+            {/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           {/snippet}
           <dl>

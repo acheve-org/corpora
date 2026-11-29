@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 
 from corpora import db, termbase, termexport
 
+from .test_migrations import stop_at
 from .test_projects import project
 from .test_termimport import do_import
 
@@ -23,7 +24,7 @@ def _clean(client):
 
 
 def add(client, **fields):
-    body = {"src_lang": "es", "src_term": "vivienda", "tgt_term": "abitazione", "status": "approved", **fields}
+    body = {"src_term": "vivienda", "tgt_term": "abitazione", "status": "approved", **fields}
     r = client.post("/api/terms", json=body)
     assert r.status_code == 201, r.text
     return r.json()
@@ -34,7 +35,8 @@ def rows(client, pid):
 
 
 # --------------------------------------------------------------------------- the migration
-def test_existing_rows_become_one_concept_per_project_pair_and_lowercase_source_term(tmp_path):
+def test_existing_rows_become_one_concept_per_project_pair_and_lowercase_source_term(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = db.connect(str(tmp_path / "old.db"))                  # (registers the SQL functions the schema uses)
     conn.executescript("".join(sql for v, sql in db.MIGRATIONS if v <= 12) + "PRAGMA user_version = 12;")
     conn.execute("INSERT INTO projects (id, name) VALUES (1, 'A'), (2, 'B')")
@@ -76,12 +78,11 @@ def test_a_source_synonym_joins_the_concept_by_id(client):
     assert listed == {"vivienda": first["concept_id"], "domicilio": first["concept_id"]}
 
 
-def test_joining_a_concept_checks_project_and_language_pair(client):
+def test_joining_a_concept_checks_the_project(client):
     p1, p2 = project(client), project(client)
     first = add(client, project_id=p1)
-    for body in (dict(project_id=p2), dict(project_id=p1, src_lang="it", src_term="abitazione", tgt_term="vivienda"),
-                 dict(project_id=p1, concept_id=999999)):
-        r = client.post("/api/terms", json={"src_lang": "es", "src_term": "domicilio", "tgt_term": "x",
+    for body in (dict(project_id=p2), dict(project_id=p1, concept_id=999999)):
+        r = client.post("/api/terms", json={"src_term": "domicilio", "tgt_term": "x",
                                             "concept_id": first["concept_id"], **body})
         assert r.status_code == 400 and "concept" in r.json()["detail"].lower()
 
@@ -102,17 +103,17 @@ def test_gender_number_and_notes_are_stored_per_term(client):
 @pytest.mark.parametrize("word,expected", [("m", "masculine"), ("F", "feminine"), ("femminile", "feminine"),
                                             ("maschile", "masculine"), ("femenino", "feminine"), ("", "")])
 def test_friendly_gender_words(word, expected):
-    assert termbase.clean({"src_term": "x", "src_lang": "es", "src_gender": word})["src_gender"] == expected
+    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_lang": "it", "src_gender": word})["src_gender"] == expected
 
 
 @pytest.mark.parametrize("word,expected", [("sg", "singular"), ("PL", "plural"), ("plurale", "plural"), ("mass", "mass")])
 def test_friendly_number_words(word, expected):
-    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_number": word})["tgt_number"] == expected
+    assert termbase.clean({"src_term": "x", "src_lang": "es", "tgt_lang": "it", "tgt_number": word})["tgt_number"] == expected
 
 
 def test_bad_values_are_refused(client):
     for body in ({"src_gender": "robot"}, {"tgt_number": "many"}, {"src_note": "x" * 2001}):
-        r = client.post("/api/terms", json={"src_lang": "es", "src_term": "a", "tgt_term": "b", **body})
+        r = client.post("/api/terms", json={"project_id": project(client), "src_term": "a", "tgt_term": "b", **body})
         assert r.status_code == 400, body
 
 
@@ -195,9 +196,10 @@ def shape(client, pid):
 def test_spreadsheet_round_trip_keeps_concepts_and_term_data(client, concept):
     other = project(client)
     data = export(client, concept, "xlsx")
-    pre = client.post("/api/terms/import/preview", files={"file": ("t.xlsx", data)}).json()
+    pre = client.post("/api/terms/import/preview", files={"file": ("t.xlsx", data)},
+                      data={"project_id": str(other)}).json()
     assert {"src_gender", "tgt_note", "concept"} <= set(pre["mapping"])
-    r = do_import(client, "t.xlsx", data, project_id=str(other), src_lang="es", tgt_lang="it", mapping=pre["mapping"])
+    r = do_import(client, "t.xlsx", data, project_id=str(other), mapping=pre["mapping"])
     assert r.status_code == 200 and r.json()["rejected"] == 0, r.text
     assert shape(client, other) == shape(client, concept)
     a = {t["src_term"]: t for t in rows(client, concept)}
@@ -224,11 +226,13 @@ def test_tbx_round_trip_keeps_synonyms_together_and_genders(client, concept):
 
 def test_portable_backup_keeps_concepts(client, concept):
     zip_bytes = client.get(f"/api/projects/{concept}/export").content
-    other = project(client)
-    r = client.post("/api/import", data={"dry_run": "false", "project_id": str(other), "annotate": "false"},
+    name = next(p["name"] for p in client.get("/api/projects").json() if p["id"] == concept)
+    assert client.patch(f"/api/projects/{concept}", json={"name": f"{name} (old)"}).status_code == 200
+    r = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
                     files={"file": ("p.zip", zip_bytes)})
     assert r.status_code == 200, r.text
-    assert shape(client, other) == shape(client, concept)
+    other = next(p["id"] for p in client.get("/api/projects").json() if p["name"] == name)
+    assert other != concept and shape(client, other) == shape(client, concept)
 
 
 def test_deleted_rows_do_not_hold_a_concept_open(client):

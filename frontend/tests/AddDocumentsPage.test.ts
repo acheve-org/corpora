@@ -13,10 +13,10 @@ import { t } from '../src/lib/i18n';
 const noCleaning = { removed: [], raw: ['x'], fmt: 'text' as const, lineHashes: '', skipped: [], cleanText: 'x', cleanWarnings: [] };
 
 const NO_META = 'no tags, type, date or author';
-const NAMES = ['From the web', 'Upload files', 'Paste text', 'Aligned texts'];
+const NAMES = ['From the web', 'Upload files', 'Paste text'];
 
 beforeEach(() => {
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 }];
+  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   work.busy = null;
@@ -40,7 +40,7 @@ const open = (params: Record<string, string> = {}) => {
 const tab = (name: string) => screen.getByRole('tab', { name });
 
 describe('tabs', () => {
-  it('shows the four tabs with From the web selected', () => {
+  it('shows the three tabs with From the web selected; Aligned texts is hidden', () => {
     open();
     expect(screen.getByRole('tablist', { name: 'Ways to add documents' })).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((x) => x.textContent?.trim())).toEqual(NAMES);
@@ -48,6 +48,13 @@ describe('tabs', () => {
     expect(tab('Upload files')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel')).toBeInTheDocument();
     expect(document.querySelector('[data-method="web"]')).not.toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Aligned texts' })).toBeNull();
+  });
+
+  it('an address for the hidden Aligned texts method falls back to From the web', () => {
+    open({ m: 'al', sub: 'tm' });
+    expect(tab('From the web')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByLabelText('Aligned file')).toBeNull();
   });
 
   it('reads the method from the address', () => {
@@ -84,11 +91,11 @@ describe('tabs', () => {
     await fireEvent.keyDown(tab('Upload files'), { key: 'ArrowLeft' });
     expect(route.params.m).toBe('web');
     await fireEvent.keyDown(tab('From the web'), { key: 'ArrowLeft' });
-    expect(route.params.m).toBe('al');
-    await fireEvent.keyDown(tab('Aligned texts'), { key: 'Home' });
+    expect(route.params.m).toBe('paste');
+    await fireEvent.keyDown(tab('Paste text'), { key: 'Home' });
     expect(route.params.m).toBe('web');
     await fireEvent.keyDown(tab('From the web'), { key: 'End' });
-    expect(route.params.m).toBe('al');
+    expect(route.params.m).toBe('paste');
   });
 });
 
@@ -105,13 +112,15 @@ describe('About card', () => {
     expect(draft.force).toBe(true);
   });
 
-  it('is hidden for Align two documents, with the bar', () => {
+  // Aligned texts are hidden for now (their code stays): back with the method.
+  it.skip('is hidden for Align two documents, with the bar', () => {
     open({ m: 'al', sub: 'two' });
     expect(screen.queryByText('About these documents')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
-  it('is shown for the translation memory', () => {
+  // Aligned texts are hidden for now (their code stays): back with the method.
+  it.skip('is shown for the translation memory', () => {
     open({ m: 'al', sub: 'tm' });
     expect(screen.getByText('About these documents')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument();
@@ -275,7 +284,8 @@ describe('final review fixes', () => {
     expect(route.params.sub).toBeUndefined();
   });
 
-  it('shows the chosen pair file after coming back to the tab', async () => {
+  // Aligned texts are hidden for now (their code stays): back with the method.
+  it.skip('shows the chosen pair file after coming back to the tab', async () => {
     draft.pairFile = new File(['x'], 'memory.tmx');
     open({ m: 'al', sub: 'tm' });
     expect(screen.getByText('memory.tmx')).toBeInTheDocument();

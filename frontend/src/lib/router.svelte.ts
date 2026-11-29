@@ -89,6 +89,12 @@ export function go(screen: ScreenId, params: Record<string, string> = {}): void 
   sync();
 }
 
+/** Like `go`, but replaces the current history entry (e.g. to drop a one-shot param). */
+export function replace(screen: ScreenId, params: Record<string, string> = {}): void {
+  history.replaceState(history.state, '', hrefFor(screen, params));
+  sync();
+}
+
 /** The rail link of a screen: with the params it was last shown with, if any. */
 export const screenHref = (screen: ScreenId): string => hrefFor(screen, lastParams[screen] ?? {});
 

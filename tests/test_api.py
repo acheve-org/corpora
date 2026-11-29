@@ -1,5 +1,6 @@
 import io
 import time
+import uuid
 
 import pytest
 from docx import Document
@@ -15,21 +16,29 @@ IT_TEXT = (
 )
 
 
+def make_project(client, src="es", tgt="it", name=None) -> dict:
+    """A new project `src` -> `tgt` (uniquely named: the database lives for the whole run): the POST response
+    (`id`, `source_corpus_id`, `target_corpus_id`) plus `src_lang` and `tgt_lang`."""
+    name = name or f"Project {uuid.uuid4().hex[:10]}"
+    r = client.post("/api/projects", json={"name": name, "src_lang": src, "tgt_lang": tgt})
+    assert r.status_code == 201, r.text
+    return {**r.json(), "src_lang": src, "tgt_lang": tgt}
+
+
+def make_corpus(client, lang="es", name="t", side="source") -> int:
+    """One side of a new project `lang` -> other (other = the first of es/it that is not `lang`): its source corpus
+    (in `lang`) or, with side="target", its target corpus (in other)."""
+    other = next(code for code in ("es", "it") if code != lang)
+    p = make_project(client, lang, other, name=f"{name} {uuid.uuid4().hex[:10]}")
+    return p[f"{side}_corpus_id"]
+
+
 def default_project(client) -> int:
-    """Id of the shared `Test project`, created on first use (the database lives for the whole run)."""
+    """Id of the shared `Test project` (es -> it), created on first use (the database lives for the whole run)."""
     for p in client.get("/api/projects").json():
         if p["name"] == "Test project":
             return p["id"]
-    r = client.post("/api/projects", json={"name": "Test project"})
-    assert r.status_code == 201
-    return r.json()["id"]
-
-
-def make_corpus(client, lang="es", name="t", project_id=None):
-    pid = project_id if project_id is not None else default_project(client)
-    r = client.post("/api/corpora", json={"name": name, "lang": lang, "project_id": pid})
-    assert r.status_code == 201
-    return r.json()["id"]
+    return make_project(client, name="Test project")["id"]
 
 
 def add(client, cid, text, title="doc"):
@@ -48,8 +57,7 @@ def wait_for_jobs(client, cid, timeout=60):
 
 
 def test_unsupported_language(client):
-    body = {"name": "x", "lang": "fr", "project_id": default_project(client)}
-    assert client.post("/api/corpora", json=body).status_code == 400
+    assert client.post("/api/projects", json={"name": "x", "src_lang": "fr", "tgt_lang": "es"}).status_code == 400
 
 
 def test_add_and_frequency(client):
@@ -162,10 +170,11 @@ def test_ssrf_blocked(client):
         assert r.status_code == 422, url
 
 
-def test_delete_corpus_cascades(client):
-    cid = make_corpus(client)
+def test_deleting_the_project_hides_its_corpora(client):
+    p = make_project(client)
+    cid = p["source_corpus_id"]
     add(client, cid, ES_TEXT)
-    assert client.delete(f"/api/corpora/{cid}").status_code == 204
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
     assert client.get(f"/api/corpora/{cid}/frequency").status_code == 404
 
 

@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Related from '../src/screens/Related.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import { go } from '../src/lib/router.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { RelatedResult } from '../src/lib/types';
+import { project } from './fixtures';
 
 const RESULT: RelatedResult = {
   query: 'gato',
@@ -22,7 +24,8 @@ let reply: RelatedResult;
 beforeEach(() => {
   calls = [];
   reply = RESULT;
-  corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 } as never];
+  corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never];
+  projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
@@ -38,6 +41,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  projectStore.list = [];
   corpusStore.list = [];
   corpusStore.currentId = null;
 });

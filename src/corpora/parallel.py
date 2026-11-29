@@ -270,7 +270,7 @@ def _partner_span(conn, seg: int, partner_doc: int):
 
 
 def _termbase_translations(conn, corpus_id: int, query: str) -> list[str]:
-    """Approved translations of `query` for this corpus: its project's termbase, then the general one.
+    """Approved translations of `query` for this corpus, from its project's termbase.
     Entries are read in both directions (the corpus language can be the entry's source or its target)."""
     c = conn.execute("SELECT lang, project_id FROM corpora WHERE id=?", (corpus_id,)).fetchone()
     if not c:
@@ -281,8 +281,8 @@ def _termbase_translations(conn, corpus_id: int, query: str) -> list[str]:
         for r in conn.execute(
                 f"""SELECT {tgt}_term AS term FROM terms
                     WHERE status='approved' AND {src}_lang=? AND lower({src}_term)=? AND {tgt}_term<>''
-                      AND (project_id IS NULL OR project_id IS ?) AND deleted_at IS NULL
-                    ORDER BY project_id IS NULL, id""", (c["lang"], q, c["project_id"])):
+                      AND project_id=? AND deleted_at IS NULL
+                    ORDER BY id""", (c["lang"], q, c["project_id"])):
             if r["term"] not in out:
                 out.append(r["term"])
     return out

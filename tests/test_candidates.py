@@ -4,8 +4,11 @@ import pytest
 
 from corpora import candidates, db
 
+from .test_api import make_project
 from .test_jobanalysis import CLIENT, report
+from .test_migrations import stop_at
 from .test_projects import doc, project
+from .test_reference import make_reference
 
 TEXT = ("El contrato fija el plazo de entrega. El plazo de entrega es esencial. "
         "El contrato incluye el plazo de pago y el plazo de entrega.")
@@ -18,8 +21,14 @@ def _clean(client):
         conn.execute("DELETE FROM term_rejections")
 
 
+def sides(client, pid):
+    p = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
+    return p["source_corpus_id"], p["target_corpus_id"]
+
+
 def corpus_in(client, pid, text=TEXT):
-    cid = client.post("/api/corpora", json={"name": f"c{pid}", "lang": "es", "project_id": pid}).json()["id"]
+    """The project's source corpus (Spanish), with `text` added."""
+    cid = sides(client, pid)[0]
     doc(client, cid, text)
     return cid
 
@@ -34,6 +43,32 @@ def drop(client, cid, *terms):
     return client.post(f"/api/corpora/{cid}/rejections", json={"terms": list(terms)})
 
 
+# --------------------------------------------------------------------------- termbase badges per side
+def test_target_side_badges_match_translations(client):
+    p = make_project(client)                                                  # es -> it
+    r = client.post("/api/terms", json={"project_id": p["id"], "src_term": "vivienda", "tgt_term": "abitazione",
+                                        "status": "approved"})
+    assert r.status_code == 201, r.text
+    doc(client, p["target_corpus_id"], "L'abitazione è in affitto. L'abitazione è grande. Una vivienda.")
+    target = rows(client, p["target_corpus_id"])
+    assert target["abitazione"]["in_termbase"] == "approved"
+    assert target["vivienda"]["in_termbase"] == ""                           # a source term, not a translation
+    doc(client, p["source_corpus_id"], "La vivienda es grande. Una abitazione.")
+    source = rows(client, p["source_corpus_id"])
+    assert source["vivienda"]["in_termbase"] == "approved"
+    assert source["abitazione"]["in_termbase"] == ""
+
+
+def test_a_base_corpus_has_no_termbase_and_no_stop_list(client):
+    ref = make_reference(client)
+    assert client.post(f"/api/corpora/{ref}/term-status", json={"terms": ["plazo"]}).json() == [
+        {"item": "plazo", "in_termbase": "", "dropped": False}]
+    r = drop(client, ref, "plazo")
+    assert r.status_code == 400 and "base corpus" in r.json()["detail"]
+    r = client.post(f"/api/corpora/{ref}/check-text", json={"text": "El plazo."})
+    assert r.status_code == 400 and "base corpus" in r.json()["detail"]
+
+
 # --------------------------------------------------------------------------- stop list scoping
 def test_drop_is_scoped_to_project_and_language(client):
     a, b = project(client), project(client)
@@ -42,10 +77,8 @@ def test_drop_is_scoped_to_project_and_language(client):
     assert rows(client, ca)["plazo"]["dropped"] is True
     assert rows(client, cb)["plazo"]["dropped"] is False                      # other project untouched
     assert rows(client, ca)["contrato"]["dropped"] is False
-    # a second corpus of the same project shares the stop list; another language does not
-    ca2 = corpus_in(client, a)
-    assert rows(client, ca2)["plazo"]["dropped"] is True
-    ci = client.post("/api/corpora", json={"name": "it", "lang": "it", "project_id": a}).json()["id"]
+    # the target side of the same project, in another language, has its own stop list
+    ci = sides(client, a)[1]
     assert client.get(f"/api/corpora/{ci}/rejections").json() == []
     assert [r["term"] for r in client.get(f"/api/corpora/{ca}/rejections").json()] == ["plazo"]
 
@@ -85,7 +118,7 @@ def test_job_tables_follow_the_stop_list_of_their_project(client):
 def test_in_termbase_by_lemma_and_phrase_by_form(client):
     a, b = project(client), project(client)
     ca, cb = corpus_in(client, a), corpus_in(client, b)
-    mk = lambda **f: client.post("/api/terms", json={"src_lang": "es", "project_id": a, **f})   # noqa: E731
+    mk = lambda **f: client.post("/api/terms", json={"project_id": a, **f})   # noqa: E731
     assert mk(src_term="plazo", tgt_term="termine", status="admitted").status_code == 201
     assert mk(src_term="plazo de entrega", tgt_term="termine di consegna", status="superseded").status_code == 201
     assert mk(src_term="contratar").status_code == 201                                        # a candidate counts too
@@ -99,7 +132,7 @@ def test_in_termbase_by_lemma_and_phrase_by_form(client):
 def test_in_termbase_matches_a_lemma_of_an_inflected_entry_and_follows_edits(client):
     a = project(client)
     ca = corpus_in(client, a)
-    r = client.post("/api/terms", json={"src_lang": "es", "project_id": a, "src_term": "plazos",
+    r = client.post("/api/terms", json={"project_id": a, "src_term": "plazos",
                                         "tgt_term": "termini", "status": "approved"})
     tid = r.json()["id"]
     assert rows(client, ca)["plazo"]["in_termbase"] == "approved"            # entry lemma == candidate lemma
@@ -112,7 +145,7 @@ def test_in_termbase_matches_a_lemma_of_an_inflected_entry_and_follows_edits(cli
 def test_term_status_endpoint_and_job_report(client):
     a = project(client)
     ca = corpus_in(client, a, CLIENT)
-    client.post("/api/terms", json={"src_lang": "es", "project_id": a, "src_term": "plazo", "tgt_term": "t",
+    client.post("/api/terms", json={"project_id": a, "src_term": "plazo", "tgt_term": "t",
                                     "status": "approved"})
     got = client.post(f"/api/corpora/{ca}/term-status", json={"terms": ["Plazo", "casa"]}).json()
     assert [(r["item"], r["in_termbase"]) for r in got] == [("Plazo", "approved"), ("casa", "")]
@@ -123,7 +156,7 @@ def test_term_status_endpoint_and_job_report(client):
 def test_index_is_cached_per_termbase_version(client, monkeypatch):
     a = project(client)
     ca = corpus_in(client, a)
-    client.post("/api/terms", json={"src_lang": "es", "project_id": a, "src_term": "plazo", "tgt_term": "t",
+    client.post("/api/terms", json={"project_id": a, "src_term": "plazo", "tgt_term": "t",
                                     "status": "approved"})
     calls = []
     real = candidates._build
@@ -131,13 +164,14 @@ def test_index_is_cached_per_termbase_version(client, monkeypatch):
     rows(client, ca)
     rows(client, ca)
     assert len(calls) <= 1
-    client.post("/api/terms", json={"src_lang": "es", "project_id": a, "src_term": "garantía"})
+    client.post("/api/terms", json={"project_id": a, "src_term": "garantía"})
     rows(client, ca)
     assert len(calls) <= 2 and len(calls) >= 1
 
 
 # --------------------------------------------------------------------------- migration
-def test_migration_adds_rejections_and_keeps_data(tmp_path):
+def test_migration_adds_rejections_and_keeps_data(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                    # v17 clears the termbase and refuses NULL projects
     path = tmp_path / "v6.db"
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row

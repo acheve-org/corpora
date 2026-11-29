@@ -25,8 +25,8 @@ beforeEach(() => {
   languages = null;
   messages.clear();
   corpusStore.list = [
-    { id: 1, name: 'ES', lang: 'es', project_id: null, is_reference: 0, docs: 0, tokens: 0 },
-    { id: 2, name: 'IT', lang: 'it', project_id: null, is_reference: 0, docs: 0, tokens: 0 },
+    { id: 1, name: 'ES', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
+    { id: 2, name: 'IT', lang: 'it', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
   ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
@@ -61,7 +61,7 @@ async function propose() {
 describe('AlignDocuments', () => {
   it('asks for the translation language when several others are set up, and sends it', async () => {
     languages = { es: 'Spanish', it: 'Italian', fr: 'French' };
-    corpusStore.list = [...corpusStore.list, { id: 3, name: 'FR', lang: 'fr', project_id: null, is_reference: 0, docs: 0, tokens: 0 } as never];
+    corpusStore.list = [...corpusStore.list, { id: 3, name: 'FR', lang: 'fr', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 } as never];
     render(AlignDocuments);
     const pick = await screen.findByLabelText('Language of the translation');
     await fireEvent.change(pick, { target: { value: 'fr' } });

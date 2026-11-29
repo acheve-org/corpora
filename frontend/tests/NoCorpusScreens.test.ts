@@ -25,8 +25,8 @@ const screensUnderTest = {
   AddDocuments,
 } as unknown as Record<string, AnyScreen>;
 
-const CARD_TEXT = 'Create or select a corpus first.';
-const LINK_TEXT = 'Choose a corpus';
+const CARD_TEXT = 'Start or choose a project first.';
+const LINK_TEXT = 'Choose a project';
 
 beforeEach(() => {
   setLang('en');
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe.each(Object.entries(screensUnderTest))('%s without a corpus', (_name, Screen) => {
-  it('shows the choose-a-corpus card with a link to projects', () => {
+  it('shows the choose-a-project card with a link to projects', () => {
     corpusStore.loaded = true;
     render(Screen);
     expect(screen.getByText(CARD_TEXT)).toBeInTheDocument();

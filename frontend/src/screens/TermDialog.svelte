@@ -36,8 +36,7 @@
     const c = termStore.ctx;
     if (!c) return '';
     const l = termStore.langs;
-    const pair = t('term.langs', { src: l[c.src_lang] ?? c.src_lang, tgt: l[c.tgt_lang] ?? (c.tgt_lang || '?') });
-    return c.project_id == null && termStore.editingId === null ? `${pair} · ${t('term.general')}` : pair;
+    return t('term.langs', { src: l[c.src_lang] ?? c.src_lang, tgt: l[c.tgt_lang] ?? c.tgt_lang });
   });
 
   // Examples come from the current corpus: when editing, only if it has the entry's source language.

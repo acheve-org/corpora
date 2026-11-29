@@ -7,7 +7,8 @@ import pytest
 
 from corpora import backup, db, trash
 
-from .test_api import ES_TEXT, add, make_corpus, wait_for_jobs
+from .test_api import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
+from .test_migrations import stop_at
 from .test_parallel import build_pairs, import_tmx, tmx
 from .test_projects import project
 
@@ -22,6 +23,8 @@ def _clean(client):
         conn.execute("DELETE FROM settings")
         conn.execute("DELETE FROM corpora WHERE deleted_at IS NOT NULL")
         conn.execute("DELETE FROM documents WHERE deleted_at IS NOT NULL")
+        conn.execute("DELETE FROM corpora WHERE project_id IN (SELECT id FROM projects WHERE deleted_at IS NOT NULL)")
+        conn.execute("DELETE FROM projects WHERE deleted_at IS NOT NULL")
 
 
 def term(client, pid, **fields):
@@ -34,6 +37,14 @@ def term(client, pid, **fields):
 
 def ids(client, kind):
     return {x["id"] for x in client.get("/api/trash").json()[kind]}
+
+
+def base_corpus(client, lang="es"):
+    """The base corpus of `lang` (created when missing: the database lives for the whole run)."""
+    r = client.post("/api/references", json={"lang": lang})
+    if r.status_code == 201:
+        return r.json()["id"]
+    return next(c["id"] for c in client.get("/api/references").json() if c["lang"] == lang)
 
 
 # --------------------------------------------------------------------------- soft delete
@@ -49,7 +60,7 @@ def test_deleted_document_leaves_every_query_and_comes_back_whole(client):
     assert client.get(f"/api/documents/{gone['id']}").status_code == 404
     assert client.get(f"/api/corpora/{cid}/scope").json()["total_docs"] == 1
     assert client.get(f"/api/corpora/{cid}/facets").json()["tags"] == []
-    assert client.get("/api/corpora").json()[-1]["docs"] == 1
+    assert next(c for c in client.get("/api/corpora").json() if c["id"] == cid)["docs"] == 1
     assert ids(client, "documents") == {gone["id"]}
     assert client.get(f"/api/corpora/{cid}/frequency").json() != before
     assert client.post("/api/trash/restore", json={"kind": "document", "ids": [gone["id"]]}).json()["restored"] == 1
@@ -79,28 +90,30 @@ def test_restored_document_gets_its_aligned_partner_back(client):
 
 
 def test_deleted_corpus_is_hidden_with_its_documents_and_restorable(client):
-    cid = make_corpus(client, "es", "gone-corpus")
-    d = add(client, cid, ES_TEXT).json()
+    cid = base_corpus(client)
+    d = add(client, cid, ES_TEXT + " Una frase propia de esta prueba sobre la papelera.").json()
     assert client.delete(f"/api/corpora/{cid}").status_code == 204
-    assert cid not in {c["id"] for c in client.get("/api/corpora").json()}
+    assert cid not in {c["id"] for c in client.get("/api/references").json()}
     assert client.get(f"/api/corpora/{cid}/documents").status_code == 404
     assert client.get(f"/api/corpora/{cid}/frequency").status_code == 404
     assert client.get(f"/api/documents/{d['id']}").status_code == 404
     listed = client.get("/api/trash").json()
-    assert [c["id"] for c in listed["corpora"]] == [cid] and listed["corpora"][0]["docs"] == 1
+    assert [c["id"] for c in listed["corpora"]] == [cid] and listed["corpora"][0]["docs"] >= 1
     assert listed["documents"] == []                      # its documents come back with it
     assert client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]}).status_code in (200, 409)
     client.post("/api/trash/restore", json={"kind": "corpus", "ids": [cid]})
-    assert client.get(f"/api/corpora/{cid}/documents").json()[0]["id"] == d["id"]
+    assert d["id"] in {x["id"] for x in client.get(f"/api/corpora/{cid}/documents").json()}
+    client.delete(f"/api/documents/{d['id']}")              # leave the shared base corpus as it was
 
 
 def test_restoring_a_document_of_a_trashed_corpus_is_refused(client):
-    cid = make_corpus(client, "es")
-    d = add(client, cid, ES_TEXT).json()
+    cid = base_corpus(client)
+    d = add(client, cid, ES_TEXT + " Otra frase propia de esta prueba sobre restaurar.").json()
     client.delete(f"/api/documents/{d['id']}")
     client.delete(f"/api/corpora/{cid}")
     r = client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]})
     assert r.status_code == 409
+    client.post("/api/trash/restore", json={"kind": "corpus", "ids": [cid]})
 
 
 def test_deleted_term_is_ignored_and_a_new_identical_one_can_be_added(client):
@@ -134,9 +147,87 @@ def test_base_corpus_in_trash_gives_up_its_slot(client):
     assert ref in {c["id"] for c in client.get("/api/corpora").json()}
 
 
+def test_project_goes_to_the_trash_as_one_row_and_comes_back(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], ES_TEXT).status_code == 201
+    tid = term(client, p["id"])
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert all(x["id"] != p["id"] for x in client.get("/api/projects").json())
+    assert all(c["id"] not in (p["source_corpus_id"], p["target_corpus_id"]) for c in client.get("/api/corpora").json())
+    assert client.get(f"/api/corpora/{p['source_corpus_id']}/documents").status_code == 404
+    assert client.get("/api/terms", params={"project": p["id"]}).json() == []
+    assert tid not in {t["id"] for t in client.get("/api/terms").json()}
+    listing = client.get("/api/trash").json()
+    assert [x["id"] for x in listing["projects"]].count(p["id"]) == 1
+    row = next(x for x in listing["projects"] if x["id"] == p["id"])
+    assert (row["src_lang"], row["tgt_lang"], row["docs"], row["terms"]) == ("es", "it", 1, 1)
+    assert all(c["id"] != p["source_corpus_id"] for c in listing["corpora"])
+    assert listing["documents"] == [] and listing["terms"] == []
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 404           # already in the Trash
+    assert client.post("/api/trash/restore", json={"kind": "project", "ids": [p["id"]]}).json() == {"restored": 1}
+    assert client.get(f"/api/corpora/{p['source_corpus_id']}/documents").status_code == 200
+    assert [t["id"] for t in client.get("/api/terms", params={"project": p["id"]}).json()] == [tid]
+    assert ids(client, "projects") == set()
+
+
+def test_purging_a_project_deletes_its_corpora(client):
+    p = make_project(client)
+    add(client, p["source_corpus_id"], ES_TEXT)
+    term(client, p["id"])
+    client.delete(f"/api/projects/{p['id']}")
+    assert client.post("/api/trash/delete", json={"kind": "project", "ids": [p["id"]]}).json() == {"deleted": 1}
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE id IN (?,?)",
+                            (p["source_corpus_id"], p["target_corpus_id"])).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM projects WHERE id=?", (p["id"],)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM terms WHERE project_id=?", (p["id"],)).fetchone()[0] == 0
+
+
+def test_emptying_and_retention_purge_projects_with_their_corpora(client):
+    a, b = make_project(client), make_project(client)
+    client.delete(f"/api/projects/{a['id']}")
+    with db.session() as conn:
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-31 days') WHERE id=?", (a["id"],))
+        assert trash.purge_expired(conn)["project"] == 1
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE project_id IS NULL AND id IN (?,?)",
+                            (a["source_corpus_id"], a["target_corpus_id"])).fetchone()[0] == 0
+    client.delete(f"/api/projects/{b['id']}")
+    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["project"] == 1
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE id IN (?,?)",
+                            (b["source_corpus_id"], b["target_corpus_id"])).fetchone()[0] == 0
+
+
+def test_a_side_cannot_be_trashed_alone(client):
+    p = make_project(client)
+    assert client.delete(f"/api/corpora/{p['source_corpus_id']}").status_code == 409
+    assert p["source_corpus_id"] in {c["id"] for c in client.get("/api/corpora").json()}
+
+
+def test_documents_trashed_before_the_project_stay_in_the_trash(client):
+    p = make_project(client)
+    d = add(client, p["source_corpus_id"], ES_TEXT).json()
+    tid = term(client, p["id"])
+    client.delete(f"/api/documents/{d['id']}")
+    client.delete(f"/api/terms/{tid}")
+    assert ids(client, "documents") == {d["id"]} and ids(client, "terms") == {tid}   # listed while the project lives
+    client.delete(f"/api/projects/{p['id']}")
+    assert ids(client, "documents") == set() and ids(client, "terms") == set()       # hidden with the project
+    assert client.post("/api/trash/restore", json={"kind": "document", "ids": [d["id"]]}).status_code == 409
+    client.post("/api/trash/restore", json={"kind": "project", "ids": [p["id"]]})
+    assert ids(client, "documents") == {d["id"]} and ids(client, "terms") == {tid}   # still in the Trash on their own
+    assert [x["id"] for x in client.get(f"/api/corpora/{p['source_corpus_id']}/documents").json()] == []
+    client.delete(f"/api/projects/{p['id']}")
+    client.post("/api/trash/delete", json={"kind": "project", "ids": [p["id"]]})
+    with db.session() as conn:                                                          # purged with the project
+        assert conn.execute("SELECT COUNT(*) FROM documents WHERE id=?", (d["id"],)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM terms WHERE id=?", (tid,)).fetchone()[0] == 0
+
+
 # --------------------------------------------------------------------------- permanent delete and retention
 def test_permanent_delete_is_explicit(client):
-    cid = make_corpus(client, "es")
+    p = make_project(client)
+    cid = p["source_corpus_id"]
     d = add(client, cid, ES_TEXT).json()
     assert client.post("/api/trash/delete", json={"kind": "document", "ids": [d["id"]]}).json() == {"deleted": 0}
     client.delete(f"/api/documents/{d['id']}")
@@ -146,39 +237,36 @@ def test_permanent_delete_is_explicit(client):
     assert ids(client, "documents") == set()
     with db.session() as conn:
         assert conn.execute("SELECT COUNT(*) FROM tokens WHERE doc_id=?", (d["id"],)).fetchone()[0] == 0
-    client.delete(f"/api/corpora/{cid}")
-    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["corpus"] >= 1
-    assert client.get("/api/trash").json()["corpora"] == []
+    client.delete(f"/api/projects/{p['id']}")
+    assert client.delete("/api/trash", params={"confirm": True}).json()["deleted"]["project"] >= 1
+    assert client.get("/api/trash").json()["projects"] == []
 
 
 def test_retention_purges_old_items_only(client):
-    old, new = make_corpus(client, "es", "old"), make_corpus(client, "es", "new")
-    client.delete(f"/api/corpora/{old}")
-    client.delete(f"/api/corpora/{new}")
+    old, new = make_project(client)["id"], make_project(client)["id"]
+    client.delete(f"/api/projects/{old}")
+    client.delete(f"/api/projects/{new}")
     with db.session() as conn:
-        conn.execute("UPDATE corpora SET deleted_at=datetime('now','-31 days') WHERE id=?", (old,))
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-31 days') WHERE id=?", (old,))
     assert client.get("/api/trash").json()["retention_days"] == trash.DEFAULT_DAYS
-    assert ids(client, "corpora") == {new}                                   # listing purges what expired
+    assert ids(client, "projects") == {new}                                  # listing purges what expired
     client.put("/api/trash/settings", json={"retention_days": 0})            # 0 = keep until emptied
     with db.session() as conn:
-        conn.execute("UPDATE corpora SET deleted_at=datetime('now','-400 days') WHERE id=?", (new,))
-    assert ids(client, "corpora") == {new}
+        conn.execute("UPDATE projects SET deleted_at=datetime('now','-400 days') WHERE id=?", (new,))
+    assert ids(client, "projects") == {new}
     assert client.put("/api/trash/settings", json={"retention_days": -1}).status_code == 422
 
 
 # --------------------------------------------------------------------------- export and import
 def build_project(client, name):
-    pid = project(client, name)
-    es = client.post("/api/corpora", json={"name": f"{name} ES", "lang": "es", "project_id": pid}).json()["id"]
-    it = client.post("/api/corpora", json={"name": f"{name} IT", "lang": "it", "project_id": pid}).json()["id"]
+    p = make_project(client, name=name)
+    pid, es, it = p["id"], p["source_corpus_id"], p["target_corpus_id"]
     d1 = add(client, es, ES_TEXT, "contrato").json()
     add(client, it, IT_TEXT, "contratto")
     client.patch(f"/api/documents/{d1['id']}", json={"tags": ["alquiler"], "text_type": "contract",
                                                      "doc_date": "2024-01", "author": "Ana"})
-    mem_es = client.post("/api/corpora", json={"name": f"{name} mem ES", "lang": "es", "project_id": pid}).json()["id"]
-    mem_it = client.post("/api/corpora", json={"name": f"{name} mem IT", "lang": "it", "project_id": pid}).json()["id"]
-    import_tmx(client, mem_es, tmx(build_pairs()), partner_corpus_id=mem_it)
-    assert wait_for_jobs(client, mem_es)[0]["status"] == "done"
+    import_tmx(client, es, tmx(build_pairs()), partner_corpus_id=it)
+    assert wait_for_jobs(client, es)[-1]["status"] == "done"
     term(client, pid)
     term(client, pid, src_term="plazo", tgt_term="termine", status="forbidden", notes="n")
     return pid
@@ -207,11 +295,8 @@ def export_zip(client, pid):
 
 
 def wipe_project(client, pid):
-    for c in client.get("/api/corpora").json():
-        if c["project_id"] == pid:
-            client.delete(f"/api/corpora/{c['id']}")
-    client.delete("/api/trash", params={"confirm": True})
     assert client.delete(f"/api/projects/{pid}").status_code == 204
+    client.delete("/api/trash", params={"confirm": True})
 
 
 def test_project_round_trip_restores_an_identical_project(client):
@@ -226,11 +311,16 @@ def test_project_round_trip_restores_an_identical_project(client):
     assert client.get("/api/projects").json() == [p for p in client.get("/api/projects").json()
                                                   if p["name"] != "RoundTrip Cliente"]      # nothing written yet
     done = client.post("/api/import", data={"dry_run": "false"}, files={"file": ("p.zip", data)}).json()
-    assert done["created"]["projects"] == 1 and done["created"]["corpora"] == 4 and done["created"]["terms"] == 2
+    assert done["created"]["projects"] == 1 and done["created"]["corpora"] == 2 and done["created"]["terms"] == 2
     assert done["created"]["links"] == 1
     for j in done["jobs"]:
         wait_for_jobs(client, j["corpus_id"])
-    new = next(p["id"] for p in client.get("/api/projects").json() if p["name"] == "RoundTrip Cliente")
+    new = next(p for p in client.get("/api/projects").json() if p["name"] == "RoundTrip Cliente")
+    assert (new["src_lang"], new["tgt_lang"]) == ("es", "it")
+    with db.session() as conn:
+        assert dict(conn.execute("SELECT role, lang FROM corpora WHERE project_id=?", (new["id"],)).fetchall()) \
+            == {"source": "es", "target": "it"}
+    new = new["id"]
     assert snapshot(client, new) == before
     # a second import changes nothing and reports why
     again = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
@@ -254,78 +344,123 @@ def test_import_reports_a_term_that_differs_and_keeps_the_existing_one(client):
     assert client.get("/api/terms", params={"project": pid}).json()[0]["status"] == "admitted"
 
 
-def test_import_into_a_chosen_project(client):
-    src = project(client, "Origen")
-    cid = client.post("/api/corpora", json={"name": "c-origen", "lang": "es", "project_id": src}).json()["id"]
-    add(client, cid, ES_TEXT)
-    term(client, src)
-    data = export_zip(client, src)
-    dst = project(client, "Destino")
-    rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false", "project_id": str(dst)},
-                      files={"file": ("p.zip", data)}).json()
-    assert rep["created"]["projects"] == 0 and rep["created"]["corpora"] == 1
-    assert [c["project_id"] for c in client.get("/api/corpora").json() if c["name"] == "c-origen"
-            and c["project_id"] == dst]
-    assert len(client.get("/api/terms", params={"project": dst}).json()) == 1
-
-
-def test_import_puts_a_projectless_working_corpus_into_general(client):
-    payload = {"format": "corpora-export", "format_version": 1,
-               "corpora": [{"ref": 1, "name": "orphan", "lang": "es", "project_ref": None},
-                           {"ref": 2, "name": "base", "lang": "es", "is_reference": True}],
-               "documents": [{"ref": 1, "corpus_ref": 1, "title": "d", "text": ES_TEXT}]}
-    for _ in range(2):
-        r = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
-                        files={"file": ("p.json", json.dumps(payload).encode())})
-        assert r.status_code == 200, r.text
-    general = [p["id"] for p in client.get("/api/projects").json() if p["name"].lower() == "general"]
-    assert len(general) == 1
-    corpora = client.get("/api/corpora").json()
-    orphans = [c for c in corpora if c["name"] == "orphan"]
-    assert [c["project_id"] for c in orphans] == general
-    with db.session() as conn:
-        assert [r[0] for r in conn.execute("SELECT project_id FROM corpora WHERE name='base'")] == [None]
-
-
-def drop_general(client):
-    """The test database is shared by the whole run: make sure no General project exists yet."""
-    with db.session() as conn:
-        for (gid,) in conn.execute("SELECT id FROM projects WHERE name = 'General' COLLATE NOCASE").fetchall():
-            conn.execute("DELETE FROM corpora WHERE project_id = ?", (gid,))
-            conn.execute("DELETE FROM projects WHERE id = ?", (gid,))
-
-
-def test_import_counts_a_lazily_created_general_and_dry_run_agrees(client):
-    drop_general(client)
-    payload = {"format": "corpora-export", "format_version": 1,
-               "corpora": [{"ref": 1, "name": "orphan", "lang": "es", "project_ref": None}],
-               "documents": [{"ref": 1, "corpus_ref": 1, "title": "d", "text": ES_TEXT}]}
-    files = {"file": ("p.json", json.dumps(payload).encode())}
-    dry = client.post("/api/import", data={"dry_run": "true", "annotate": "false"}, files=files).json()
-    real = client.post("/api/import", data={"dry_run": "false", "annotate": "false"}, files=files).json()
-    assert dry["created"]["projects"] == real["created"]["projects"] == 1
-
-
-def test_explicit_target_project_wins_over_general(client):
-    drop_general(client)
-    dst = project(client)
-    payload = {"format": "corpora-export", "format_version": 1,
-               "corpora": [{"ref": 1, "name": "orphan", "lang": "es", "project_ref": None}],
-               "documents": [{"ref": 1, "corpus_ref": 1, "title": "d", "text": ES_TEXT}]}
-    r = client.post("/api/import", data={"dry_run": "false", "annotate": "false", "project_id": str(dst)},
+def post_payload(client, payload, dry_run=False):
+    r = client.post("/api/import", data={"dry_run": str(dry_run).lower(), "annotate": "false"},
                     files={"file": ("p.json", json.dumps(payload).encode())})
     assert r.status_code == 200, r.text
-    assert r.json()["created"]["projects"] == 0
-    assert [c["project_id"] for c in client.get("/api/corpora").json() if c["name"] == "orphan"] == [dst]
-    assert not [p for p in client.get("/api/projects").json() if p["name"].lower() == "general"]
+    return r.json()
+
+
+def v2(projects=(), corpora=(), documents=(), terms=(), rejections=()):
+    return {"format": "corpora-export", "format_version": 2, "projects": list(projects), "corpora": list(corpora),
+            "documents": list(documents), "terms": list(terms), "rejections": list(rejections)}
+
+
+def pair_payload(name, src="es", tgt="it", text=ES_TEXT):
+    """A one-project payload: `name` src -> tgt with both sides and one document in the source side."""
+    return v2(projects=[{"ref": 1, "name": name, "src_lang": src, "tgt_lang": tgt}],
+              corpora=[{"ref": 1, "name": f"{name} · source", "lang": src, "role": "source", "project_ref": 1},
+                       {"ref": 2, "name": f"{name} · target", "lang": tgt, "role": "target", "project_ref": 1}],
+              documents=[{"ref": 1, "corpus_ref": 1, "title": "d", "text": text}])
+
+
+def projects_named(client, prefix):
+    return {p["name"]: p for p in client.get("/api/projects").json() if p["name"].startswith(prefix)}
+
+
+def test_export_carries_the_pair_and_the_roles(client):
+    p = make_project(client, "it", "es")
+    payload = json.loads(zipfile.ZipFile(io.BytesIO(export_zip(client, p["id"]))).read("data.json"))
+    assert payload["format_version"] == backup.FORMAT_VERSION == 2
+    assert [(x["src_lang"], x["tgt_lang"]) for x in payload["projects"]] == [("it", "es")]
+    assert {c["role"]: c["lang"] for c in payload["corpora"]} == {"source": "it", "target": "es"}
+
+
+def test_same_name_and_pair_merges_into_the_sides(client):
+    p = make_project(client, name="Fusión")
+    rep = post_payload(client, pair_payload("Fusión"))
+    assert rep["created"]["projects"] == 0 and rep["created"]["corpora"] == 0
+    assert rep["existing"]["projects"] == 1 and rep["existing"]["corpora"] == 2
+    assert rep["created"]["documents"] == 1
+    assert len(client.get(f"/api/corpora/{p['source_corpus_id']}/documents").json()) == 1
+    assert list(projects_named(client, "Fusión")) == ["Fusión"]
+
+
+def test_same_name_other_pair_gets_a_numbered_project(client):
+    make_project(client, name="Par")
+    rep = post_payload(client, pair_payload("Par", "it", "es", IT_TEXT))
+    assert rep["created"]["projects"] == 1 and rep["created"]["corpora"] == 2
+    made = projects_named(client, "Par")
+    assert (made["Par (2)"]["src_lang"], made["Par (2)"]["tgt_lang"]) == ("it", "es")
+    assert made["Par (2)"]["source_docs"] == 1
+    again = post_payload(client, pair_payload("Par", "it", "es", IT_TEXT))       # the same file merges into (2)
+    assert again["created"]["projects"] == 0 and again["existing"]["documents"] == 1
+    assert set(projects_named(client, "Par")) == {"Par", "Par (2)"}
+
+
+def test_a_trashed_project_never_receives_imported_data(client):
+    p = make_project(client, name="Papelera")
+    client.delete(f"/api/projects/{p['id']}")
+    rep = post_payload(client, pair_payload("Papelera"))
+    assert rep["created"]["projects"] == 1
+    assert list(projects_named(client, "Papelera")) == ["Papelera (2)"]
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM documents WHERE corpus_id=?",
+                            (p["source_corpus_id"],)).fetchone()[0] == 0
+
+
+def test_a_project_without_a_valid_pair_is_rejected_with_its_corpora(client):
+    for src, tgt in (("", ""), ("es", "es"), ("es", "xx")):
+        payload = pair_payload(f"Sin par {src}{tgt}", src, tgt)
+        rep = post_payload(client, payload, dry_run=True)
+        assert rep["created"]["projects"] == 0 and rep["created"]["documents"] == 0
+        assert any(c["kind"] == "project" and "pair" in c["message"] for c in rep["conflicts"])
+
+
+def test_a_corpus_needs_a_role_and_the_language_of_its_side(client):
+    payload = pair_payload("Roles")
+    payload["corpora"] += [{"ref": 3, "name": "no role", "lang": "es", "project_ref": 1},
+                           {"ref": 4, "name": "wrong lang", "lang": "it", "role": "source", "project_ref": 1},
+                           {"ref": 5, "name": "no project", "lang": "es", "role": "source"}]
+    payload["documents"] += [{"ref": n, "corpus_ref": n, "title": f"d{n}", "text": IT_TEXT} for n in (3, 4, 5)]
+    rep = post_payload(client, payload)
+    assert rep["created"]["corpora"] == 2 and rep["created"]["documents"] == 1
+    assert sum(c["kind"] == "corpus" for c in rep["conflicts"]) == 3
+    with db.session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM corpora WHERE name IN ('no role','wrong lang','no project')"
+                            ).fetchone()[0] == 0
+
+
+def test_terms_take_the_pair_of_their_project(client):
+    payload = pair_payload("Términos")
+    payload["terms"] = [{"project_ref": 1, "src_term": "plazo", "tgt_term": "termine", "status": "approved"},
+                        {"project_ref": 1, "src_lang": "it", "tgt_lang": "es", "src_term": "x", "tgt_term": "y"},
+                        {"project_ref": 1, "src_lang": "es", "tgt_lang": "it", "src_term": "a", "tgt_term": "b"}]
+    rep = post_payload(client, payload)
+    assert rep["created"]["terms"] == 2 and rep["rejected"] == 1
+    assert any(c["kind"] == "term" and "pair" in c["message"] for c in rep["conflicts"])
+    pid = projects_named(client, "Términos")["Términos"]["id"]
+    assert {(t["src_lang"], t["tgt_lang"]) for t in client.get("/api/terms", params={"project": pid}).json()} \
+        == {("es", "it")}
+
+
+def test_an_export_from_an_older_version_is_refused(client):
+    old = {**pair_payload("Antiguo"), "format_version": 1}
+    r = client.post("/api/import", files={"file": ("p.json", json.dumps(old).encode())})
+    assert r.status_code == 400 and "older version of Corpora" in r.json()["detail"]
+    with db.session() as conn, pytest.raises(backup.BackupError, match="older version of Corpora"):
+        backup.import_payload(conn, old)
 
 
 def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(client, tmp_path):
     cid = make_corpus(client, "es", "in-backup")
     add(client, cid, ES_TEXT)
-    trashed = make_corpus(client, "es", "trashed-corpus")
+    gone = make_project(client)
+    trashed = gone["source_corpus_id"]
     add(client, trashed, ES_TEXT)
-    client.delete(f"/api/corpora/{trashed}")
+    term(client, gone["id"])
+    name = {c["id"]: c["name"] for c in client.get("/api/corpora").json()}
+    client.delete(f"/api/projects/{gone['id']}")
     r = client.get("/api/backup")
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert set(z.namelist()) == {"manifest.json", "data.json", "corpus.db"}
@@ -336,8 +471,10 @@ def test_database_backup_has_a_consistent_sqlite_copy_and_excludes_the_trash(cli
     assert copy.execute("SELECT COUNT(*) FROM tokens").fetchone()[0] > 0
     copy.close()
     payload = json.loads(z.read("data.json"))
-    assert "in-backup" in {c["name"] for c in payload["corpora"]}
-    assert "trashed-corpus" not in {c["name"] for c in payload["corpora"]}
+    assert name[cid] in {c["name"] for c in payload["corpora"]}
+    assert name[trashed] not in {c["name"] for c in payload["corpora"]}
+    assert gone["id"] not in {p["ref"] for p in payload["projects"]}
+    assert payload["terms"] == []
     assert json.loads(z.read("manifest.json"))["counts"]["corpora"] == len(payload["corpora"])
     assert client.get("/api/backup", params={"include_sqlite": False}).content[:2] == b"PK"
 
@@ -374,40 +511,40 @@ def test_oversized_and_malformed_files_are_rejected(client, monkeypatch):
 
 
 def test_invalid_records_are_reported_not_stored(client):
-    payload = {"format": "corpora-export", "format_version": 1,
-               "projects": [{"ref": 1, "name": ""}, {"ref": 2, "name": "Hostil"}],
-               "corpora": [{"ref": 1, "name": "bad lang", "lang": "fr", "project_ref": 2},
-                           {"ref": 2, "name": "ok", "lang": "es", "project_ref": 2}],
-               "documents": [{"ref": 1, "corpus_ref": 2, "title": "t", "text": ES_TEXT, "doc_date": "31/12/2024"},
-                             {"ref": 2, "corpus_ref": 1, "title": "orphan", "text": ES_TEXT},
-                             {"ref": 3, "corpus_ref": 2, "title": "fine", "text": ES_TEXT, "tags": ["a"]}],
-               "terms": [{"src_lang": "es", "tgt_lang": "es", "src_term": "a", "tgt_term": "b"},
-                         {"src_lang": "es", "src_term": "x" * 500}, {"src_lang": "es", "src_term": "ok"}]}
-    rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
-                      files={"file": ("p.json", json.dumps(payload).encode())}).json()
-    assert rep["created"]["documents"] == 1 and rep["created"]["corpora"] == 1
+    payload = v2(projects=[{"ref": 1, "name": "", "src_lang": "es", "tgt_lang": "it"},
+                           {"ref": 2, "name": "Hostil", "src_lang": "es", "tgt_lang": "it"}],
+                 corpora=[{"ref": 1, "name": "bad lang", "lang": "fr", "role": "target", "project_ref": 2},
+                          {"ref": 2, "name": "ok", "lang": "es", "role": "source", "project_ref": 2}],
+                 documents=[{"ref": 1, "corpus_ref": 2, "title": "t", "text": ES_TEXT, "doc_date": "31/12/2024"},
+                            {"ref": 2, "corpus_ref": 1, "title": "orphan", "text": ES_TEXT},
+                            {"ref": 3, "corpus_ref": 2, "title": "fine", "text": ES_TEXT, "tags": ["a"]}],
+                 terms=[{"src_lang": "es", "tgt_lang": "es", "src_term": "a", "tgt_term": "b", "project_ref": 2},
+                        {"src_lang": "es", "src_term": "x" * 500, "project_ref": 2},
+                        {"src_lang": "es", "tgt_lang": "it", "src_term": "ok", "project_ref": 2}])
+    rep = post_payload(client, payload)
+    assert rep["created"]["documents"] == 1 and rep["created"]["corpora"] == 2
     assert rep["created"]["terms"] == 1 and rep["rejected"] == 6
     assert {c["kind"] for c in rep["conflicts"]} >= {"project", "corpus", "document", "term"}
 
 
 def test_a_restored_url_document_gets_its_host(client):
-    payload = {"format": "corpora-export", "format_version": 1,
-               "projects": [{"ref": 1, "name": "Hosts"}],
-               "corpora": [{"ref": 1, "name": "hosts es", "lang": "es", "project_ref": 1}],
-               "documents": [{"ref": 1, "corpus_ref": 1, "title": "page", "text": ES_TEXT, "kind": "url",
-                              "source": "https://News.Example.com:8443/a/b"},
-                             {"ref": 2, "corpus_ref": 1, "title": "file", "text": IT_TEXT, "kind": "file",
-                              "source": "https://example.com/x.pdf"}]}
+    payload = v2(projects=[{"ref": 1, "name": "Hosts", "src_lang": "es", "tgt_lang": "it"}],
+                 corpora=[{"ref": 1, "name": "hosts es", "lang": "es", "role": "source", "project_ref": 1}],
+                 documents=[{"ref": 1, "corpus_ref": 1, "title": "page", "text": ES_TEXT, "kind": "url",
+                             "source": "https://News.Example.com:8443/a/b"},
+                            {"ref": 2, "corpus_ref": 1, "title": "file", "text": IT_TEXT, "kind": "file",
+                             "source": "https://example.com/x.pdf"}])
     rep = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
                       files={"file": ("p.json", json.dumps(payload).encode())}).json()
     assert rep["created"]["documents"] == 2
     with db.session() as conn:
         rows = dict(conn.execute("SELECT d.title, d.host FROM documents d JOIN corpora c ON c.id = d.corpus_id "
-                                 "WHERE c.name = 'hosts es'").fetchall())
+                                 "WHERE c.name = 'Hosts · source'").fetchall())
     assert rows == {"page": "news.example.com", "file": ""}
 
 
-def test_v9_database_upgrades_to_v10_keeping_everything_visible(tmp_path):
+def test_v9_database_upgrades_to_v10_keeping_everything_visible(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
     conn = db.connect(str(tmp_path / "v9.db"))
     conn.executescript("".join(sql for v, sql in db.MIGRATIONS if v <= 9) + "PRAGMA user_version = 9;")
     conn.execute("INSERT INTO corpora (name, lang) VALUES ('c', 'es')")
@@ -423,11 +560,10 @@ def test_v9_database_upgrades_to_v10_keeping_everything_visible(tmp_path):
 
 
 def test_import_rejects_only_the_corpus_in_an_unregistered_language(client):
-    payload = {"format": "corpora-export", "format_version": 1,
-               "corpora": [{"ref": 1, "name": "klingon", "lang": "xx"}, {"ref": 2, "name": "ok", "lang": "es"}],
-               "documents": [{"ref": 1, "corpus_ref": 2, "title": "fine", "text": ES_TEXT}]}
+    payload = pair_payload("Klingon")
+    payload["corpora"].append({"ref": 3, "name": "klingon", "lang": "xx", "is_reference": True})
     rep = client.post("/api/import", data={"dry_run": "true", "annotate": "false"},
                       files={"file": ("p.json", json.dumps(payload).encode())}).json()
-    assert rep["created"]["corpora"] == 1 and rep["rejected"] == 1
+    assert rep["created"]["corpora"] == 2 and rep["created"]["documents"] == 1 and rep["rejected"] == 1
     msg = next(c["message"] for c in rep["conflicts"] if c["kind"] == "corpus")
     assert "“xx”" in msg and "Languages screen" in msg

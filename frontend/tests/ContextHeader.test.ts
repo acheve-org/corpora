@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ContextHeader from '../src/lib/ui/ContextHeader.svelte';
@@ -6,23 +6,27 @@ import { corpusStore } from '../src/lib/corpus.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { go } from '../src/lib/router.svelte';
+import type { Corpus } from '../src/lib/types';
+import { project } from './fixtures';
 
-const corpus = (id: number, name: string, project_id: number | null, is_reference = 0) => ({
-  id, name, lang: 'es', project_id, is_reference, docs: 1, tokens: 1,
+const corpus = (id: number, name: string, project_id: number | null, role: Corpus['role'], lang = 'es'): Corpus => ({
+  id, name, lang, project_id, is_reference: role ? 0 : 1, role, docs: 1, tokens: 1,
 });
 
 beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async (u: string) => ({
     ok: true, status: 200, statusText: 'OK',
-    json: async () => (String(u).includes('/parallel') ? { documents: 0, segments: 0, partners: [] } : { es: 'Spanish' }),
+    json: async () => (String(u).includes('/parallel') ? { documents: 0, segments: 0, partners: [] } : { es: 'Spanish', it: 'Italian' }),
   })));
   await loadLanguageNames();
   projectStore.list = [
-    { id: 7, name: 'Acme', corpora: 2, trashed: 0, terms: 0 },
-    { id: 8, name: 'Bolt', corpora: 1, trashed: 0, terms: 0 },
+    project({ id: 7, name: 'Acme', source_corpus_id: 1, target_corpus_id: 2 }),
+    project({ id: 8, name: 'Bolt', source_corpus_id: 3, target_corpus_id: 4 }),
   ];
   corpusStore.list = [
-    corpus(1, 'A1', 7), corpus(2, 'A2', 7), corpus(3, 'B1', 8), corpus(4, 'Loose', null), corpus(5, 'RefCorpus', null, 1),
+    corpus(1, 'Acme · source', 7, 'source'), corpus(2, 'Acme · target', 7, 'target', 'it'),
+    corpus(3, 'Bolt · source', 8, 'source'), corpus(4, 'Bolt · target', 8, 'target', 'it'),
+    corpus(5, 'RefCorpus', null, null),
   ];
   corpusStore.currentId = 1;
   corpusStore.aligned = false;
@@ -35,18 +39,29 @@ afterEach(() => {
   go('sources');
 });
 
-const gear = () => screen.getByRole('link', { name: 'Change corpus or project' });
+const gear = () => screen.getByRole('link', { name: 'Change project' });
 
 describe('ContextHeader', () => {
-  it('shows the corpus name, language code and its project', () => {
+  it('shows Working in, the project name and its pair, not the corpus name', () => {
     render(ContextHeader);
     const group = screen.getByRole('group', { name: 'Working in' });
-    expect(group).toHaveTextContent('A1');
-    expect(group).toHaveTextContent('ES');
+    expect(within(group).getByText('Working in')).toBeInTheDocument();
     expect(within(group).getByText('Acme')).toBeInTheDocument();
+    expect(within(group).getByText('es → it')).toHaveAttribute('title', 'Spanish → Italian');
+    expect(group).not.toHaveTextContent('Acme · source');
   });
 
-  it('has no dropdown', () => {
+  it('has the side switch, with the working side pressed', async () => {
+    render(ContextHeader);
+    expect(screen.getByRole('button', { name: 'Source · es' })).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(screen.getByRole('button', { name: 'Target · it' }));
+    await tick();
+    expect(corpusStore.currentId).toBe(2);
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Target · it' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('has no corpus dropdown', () => {
     render(ContextHeader);
     expect(document.querySelector('button[aria-expanded]')).toBeNull();
   });
@@ -73,25 +88,26 @@ describe('ContextHeader', () => {
     expect(screen.getByText(/^aligned$/i)).toBeInTheDocument();
   });
 
-  it('names a corpus without a project', () => {
-    corpusStore.currentId = 4;
-    render(ContextHeader);
-    expect(screen.getByText('No project')).toBeInTheDocument();
-    expect(screen.getByText('Loose')).toBeInTheDocument();
-  });
-
-  it('offers to choose a corpus when none is selected', () => {
+  it('offers to choose a project when none is selected', () => {
     corpusStore.currentId = null;
     render(ContextHeader);
-    expect(screen.getByText('No corpus selected')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Choose a corpus' })).toHaveAttribute('href', '#/projects');
-    expect(screen.queryByRole('link', { name: 'Change corpus or project' })).toBeNull();
+    expect(screen.getByText('No project selected')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose a project' })).toHaveAttribute('href', '#/projects');
+    expect(screen.queryByRole('link', { name: 'Change project' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Side' })).toBeNull();
   });
 
-  it('the Choose a corpus link is the current page on Projects', async () => {
+  it('a corpus outside any project counts as no project selected', () => {
+    corpusStore.currentId = 5;
+    render(ContextHeader);
+    expect(screen.getByText('No project selected')).toBeInTheDocument();
+    expect(screen.queryByText('RefCorpus')).toBeNull();
+  });
+
+  it('the Choose a project link is the current page on Projects', async () => {
     corpusStore.currentId = null;
     render(ContextHeader);
-    const choose = screen.getByRole('link', { name: 'Choose a corpus' });
+    const choose = screen.getByRole('link', { name: 'Choose a project' });
     expect(choose).not.toHaveAttribute('aria-current');
     go('projects');
     await tick();
@@ -104,9 +120,9 @@ describe('ContextHeader', () => {
     expect(screen.getByText('scope here')).toBeInTheDocument();
   });
 
-  it('long names keep their full text in a title', () => {
+  it('long project names keep their full text in a title', () => {
     const long = 'x'.repeat(120);
-    corpusStore.list = [corpus(1, long, 7)];
+    projectStore.list = [project({ id: 7, name: long })];
     render(ContextHeader);
     expect(screen.getByText(long)).toHaveAttribute('title', long);
   });

@@ -84,9 +84,9 @@ describe('LinkButton', () => {
 });
 
 describe('NoCorpus', () => {
-  it('asks for a corpus and links to the projects screen', () => {
+  it('asks for a project and links to the projects screen', () => {
     render(NoCorpus);
-    expect(screen.getByText('Create or select a corpus first.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Choose a corpus' })).toHaveAttribute('href', '#/projects');
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose a project' })).toHaveAttribute('href', '#/projects');
   });
 });

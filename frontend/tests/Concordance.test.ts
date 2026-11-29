@@ -7,14 +7,18 @@ import TermDialog from '../src/screens/TermDialog.svelte';
 import StatusBar from '../src/lib/ui/StatusBar.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { setPlatform } from '../src/lib/shortcuts.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { ConcLine } from '../src/lib/types';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
+import { project } from './fixtures';
 
+// The two sides of project 7: corpus 1 is the source side, corpus 2 the target side.
 const corpus = (id: number) => ({
-  id, name: `C${id}`, lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 100,
+  id, name: `C${id}`, lang: 'es', project_id: 7, is_reference: 0, role: id === 2 ? 'target' as const : 'source' as const,
+  docs: 2, tokens: 100,
 });
 
 const line = (i: number, over: Partial<ConcLine> = {}): ConcLine => ({
@@ -64,6 +68,7 @@ beforeEach(() => {
   conc = { status: 200, body: { total: 2, lines: [line(1), line(2)] } };
   bi = { status: 200, body: { total: 0, lines: [] } };
   corpusStore.list = [corpus(1), corpus(2)];
+  projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.aligned = false;
   corpusStore.loaded = true;
@@ -109,6 +114,7 @@ beforeEach(() => {
 afterEach(() => {
   window.getSelection()?.removeAllRanges();
   vi.unstubAllGlobals();
+  projectStore.list = [];
   corpusStore.list = [];
   corpusStore.currentId = null;
   corpusStore.aligned = false;
@@ -315,7 +321,7 @@ describe('Concordance', () => {
     render(Concordance);
     await tick();
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getByText('Create or select a corpus first.')).toBeInTheDocument();
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
 
@@ -376,10 +382,39 @@ describe('Concordance', () => {
     await waitFor(() => expect(dlg).not.toHaveAttribute('open'));
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/terms');
     expect(post?.body).toMatchObject({
-      src_term: 'casa', tgt_term: 'casa', src_lang: 'es', tgt_lang: 'it', status: 'candidate',
-      context: 'left 1 casa right 1', context_source: 'doc1', origin: 'concordance', project_id: null,
+      src_term: 'casa', tgt_term: 'casa', status: 'candidate',
+      context: 'left 1 casa right 1', context_source: 'doc1', origin: 'concordance', project_id: 7,
     });
+    // The server fills the pair from the project.
+    expect(post?.body).not.toHaveProperty('src_lang');
+    expect(post?.body).not.toHaveProperty('tgt_lang');
     expect(messages.current?.kind).toBe('ok');
+  });
+
+  it('the term dialog header reads the project pair, whatever languages are installed', async () => {
+    projectStore.list = [project({ src_lang: 'es', tgt_lang: 'fr' })];
+    render(TermDialog);
+    render(Concordance);
+    await search('casa');
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
+    const dlg = await screen.findByRole('dialog', { name: 'Add term' });
+    await waitFor(() => expect(within(dlg).getByText('Spanish → fr')).toBeInTheDocument());
+    expect(termStore.ctx).toMatchObject({ project_id: 7, src_lang: 'es', tgt_lang: 'fr' });
+  });
+
+  it('on the Target side offers no + Term and Mod+E does nothing', async () => {
+    corpusStore.currentId = 2;
+    render(TermDialog);
+    render(Concordance);
+    expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
+    await search('casa');
+    await fireEvent.click(bodyRows()[0]);
+    expect(screen.getByRole('region', { name: 'Selected hit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add term/ })).toBeNull();
+    await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
+    await tick();
+    expect(termStore.open).toBe(false);
   });
 
   it('Mod+K focuses the query input', async () => {
