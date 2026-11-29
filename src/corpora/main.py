@@ -263,9 +263,11 @@ def _project(conn, project_id: int):
 
 
 def _project_sides(conn, project_id: int) -> tuple[int, int]:
-    """Ids of the project's source and target corpora."""
+    """Ids of the project's source and target corpora (409 when one is missing)."""
     sides = dict(conn.execute("SELECT role, id FROM corpora WHERE project_id=? AND role IS NOT NULL",
                               (project_id,)).fetchall())
+    if "source" not in sides or "target" not in sides:
+        raise HTTPException(409, f"Project {project_id} is missing its source or target corpus")
     return sides["source"], sides["target"]
 
 

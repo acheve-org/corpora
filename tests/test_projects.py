@@ -2,6 +2,7 @@ import itertools
 import sqlite3
 
 import pytest
+from fastapi import HTTPException
 
 from corpora import analysis, db, main, metadata
 
@@ -71,6 +72,11 @@ def test_project_sides_helper(client):
     p = make_project(client, "it", "es")
     with db.session() as conn:
         assert main._project_sides(conn, p["id"]) == (p["source_corpus_id"], p["target_corpus_id"])
+        conn.execute("UPDATE corpora SET role=NULL WHERE id=?", (p["target_corpus_id"],))
+        with pytest.raises(HTTPException) as err:
+            main._project_sides(conn, p["id"])
+        conn.execute("UPDATE corpora SET role='target' WHERE id=?", (p["target_corpus_id"],))
+    assert err.value.status_code == 409 and "missing its source or target corpus" in err.value.detail
 
 
 def test_project_pair_cannot_be_changed(client):
