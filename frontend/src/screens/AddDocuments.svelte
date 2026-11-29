@@ -16,7 +16,8 @@
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import Tabs from '../lib/ui/Tabs.svelte';
 
-  const METHODS: readonly Method[] = ['web', 'up', 'paste', 'al'];
+  // Aligned texts ('al') are hidden for now (TMX would put translations into the source side); the code stays.
+  const METHODS: readonly Method[] = ['web', 'up', 'paste'];
   const SUBS: Record<Method, readonly string[]> = { web: ['one', 'list', 'index'], up: [], paste: [], al: ['tm', 'two'] };
 
   const uid = $props.id();

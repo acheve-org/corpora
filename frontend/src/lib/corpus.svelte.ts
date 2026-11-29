@@ -1,5 +1,6 @@
 import { get } from './api';
 import { messages } from './messages.svelte';
+import { sideOf } from './projects.svelte';
 import type { Corpus, ParallelInfo } from './types';
 
 export const CORPUS_CHANGED = 'corpus-changed';
@@ -95,4 +96,9 @@ async function loadAligned(): Promise<void> {
 export function scopeParams(): Record<string, string> {
   const s = corpusStore.scope;
   return { tags: s.tags, text_type: s.type, date_from: s.from, date_to: s.to };
+}
+
+/** Terms are created from words on the source side only (the target side gets "use as translation" later). */
+export function canAddTerms(): boolean {
+  return sideOf(corpusStore.current) === 'source';
 }

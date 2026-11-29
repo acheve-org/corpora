@@ -6,7 +6,7 @@
 </script>
 
 {#snippet actions()}
-  <LinkButton href={hrefFor('projects')} variant="primary">{t('empty.chooseCorpus')}</LinkButton>
+  <LinkButton href={hrefFor('projects')} variant="primary">{t('empty.chooseProject')}</LinkButton>
 {/snippet}
 
 <EmptyCard icon="corpus" title={t('corpus.selectFirst')} {actions} />

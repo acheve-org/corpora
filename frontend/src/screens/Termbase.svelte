@@ -1,10 +1,6 @@
 <script module lang="ts">
   const STATUSES = ['candidate', 'approved', 'admitted', 'superseded', 'forbidden'] as const;
   type Status = (typeof STATUSES)[number];
-
-  /** `project` in the URL: 'all' stands for the empty value, which `go()` would drop. */
-  const toUrlScope = (s: string) => (s === '' ? 'all' : s);
-  const fromUrlScope = (s: string) => (s === 'all' ? '' : s);
 </script>
 
 <script lang="ts">
@@ -14,9 +10,10 @@
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
+  import { projectOf } from '../lib/projects.svelte';
   import { go, route } from '../lib/router.svelte';
   import { openTerm, TERM_POS, TERM_SAVED, termStore } from '../lib/term.svelte';
-  import type { Project, Term } from '../lib/types';
+  import type { Term } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
@@ -26,6 +23,7 @@
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
   import LinkButton from '../lib/ui/LinkButton.svelte';
   import Field from '../lib/ui/Field.svelte';
+  import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import Select from '../lib/ui/Select.svelte';
   import Toggle from '../lib/ui/Toggle.svelte';
   import Toolbar from '../lib/ui/Toolbar.svelte';
@@ -33,10 +31,6 @@
 
   // Form state, restored from the route so a reload keeps the filters.
   const initial = untrack(() => ({ ...route.params }));
-  const hasScopeParam = initial.project !== undefined;
-  let scope = $state(hasScopeParam ? fromUrlScope(initial.project) : '');
-  // Like the old tab: the scope follows the current corpus until the user picks one.
-  let pinned = hasScopeParam;
   let status = $state(STATUSES.includes(initial.status as (typeof STATUSES)[number]) ? initial.status : '');
   let q = $state(initial.q ?? '');
   let domain = $state(initial.domain ?? '');
@@ -53,7 +47,6 @@
   let domainChoices = $state.raw<string[]>([]);
 
   let terms = $state.raw<Term[]>([]);
-  let projects = $state.raw<Project[]>([]);
   // Compared by key (id) inside DataTable, never by identity.
   let selected = $state.raw<Term | null>(null);
   let filter = $state('');
@@ -71,20 +64,9 @@
 
   const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-  const corpusScope = (): string => {
-    const c = corpusStore.current;
-    return c ? (c.project_id ? String(c.project_id) : 'none') : '';
-  };
-
-  const scopeOptions = $derived([
-    { value: '', label: t('tb.scope.all') },
-    { value: 'none', label: t('tb.scope.none') },
-    ...projects.map((p) => ({ value: String(p.id), label: p.name })),
-    // keep a scope the project list does not (yet) contain selectable
-    ...(scope && scope !== 'none' && !projects.some((p) => String(p.id) === scope)
-      ? [{ value: scope, label: scope }]
-      : []),
-  ]);
+  // Always the termbase of the current project (either side).
+  const projectId = $derived(corpusStore.current?.project_id ?? null);
+  const scope = $derived(projectId === null ? '' : String(projectId));
   const statusOptions = [
     { value: '', label: t('tb.status.all') },
     ...STATUSES.map((s) => ({ value: s, label: t(`badge.${s}`) })),
@@ -133,6 +115,7 @@
   const count = $derived(terms.length === 1 ? t('tb.count1') : t('tb.count', { n: terms.length }));
 
   async function load(): Promise<void> {
+    if (!scope) return;
     const n = ++seq;
     loading = true; // previous rows stay visible (and selected) while loading
     const params = {
@@ -156,7 +139,7 @@
       for (const id of [...checked]) if (!ids.has(id)) checked.delete(id);
       loadedOnce = true;
       // Persist only a load that worked.
-      go('termbase', { project: toUrlScope(scope), status, q: params.q, domain, pos, since });
+      go('termbase', { status, q: params.q, domain, pos, since });
     } catch (err) {
       if (n !== seq) return;
       messages.say(errMsg(err), 'err');
@@ -170,25 +153,7 @@
     timer = setTimeout(load, 300);
   }
 
-  function onScope(): void {
-    pinned = true;
-    load();
-  }
-
-  async function loadProjects(): Promise<void> {
-    try {
-      projects = await get<Project[]>('/api/projects');
-    } catch (err) {
-      messages.say(errMsg(err), 'err');
-    }
-  }
-
-  function syncScope(): void {
-    if (!pinned) scope = corpusScope();
-  }
-
   function onCorpusChanged(): void {
-    syncScope();
     load();
   }
 
@@ -228,7 +193,7 @@
       domain: r.domain,
       status: 'approved',
       conceptId: r.concept_id,
-      projectId: r.project_id,
+      projectId: r.project_id ?? undefined,
       srcLang: r.src_lang,
       tgtLang: r.tgt_lang,
       srcGender: kind === 'source' ? '' : r.src_gender,
@@ -362,16 +327,12 @@
     }
   }
 
-  // The termbase is global: it loads with or without a corpus, once the corpus store knows
-  // the current one (the default scope depends on it).
+  // Loads once the corpus store knows the current side (the project comes from it).
   let autoRan = false;
   $effect(() => {
-    if (autoRan || !corpusStore.loaded) return;
+    if (autoRan || !corpusStore.loaded || !scope) return;
     autoRan = true;
-    untrack(() => {
-      syncScope();
-      load();
-    });
+    untrack(load);
   });
 
   // Sorting also goes to the server, so a termbase longer than the page limit is cut after sorting.
@@ -387,7 +348,6 @@
   onMount(() => {
     window.addEventListener(CORPUS_CHANGED, onCorpusChanged);
     window.addEventListener(TERM_SAVED, load);
-    loadProjects();
     return () => {
       window.removeEventListener(CORPUS_CHANGED, onCorpusChanged);
       window.removeEventListener(TERM_SAVED, load);
@@ -401,7 +361,7 @@
   {#if col.key === 'src_term'}
     <span class="src">
       <b>{row.src_term}</b>
-      <span class="muted">{row.src_lang}→{row.tgt_lang}{row.project ? ` · ${row.project}` : ''}</span>
+      <span class="muted">{row.src_lang}→{row.tgt_lang}</span>
     </span>
   {:else if col.key === 'sel'}
     <input
@@ -443,182 +403,183 @@
 {/snippet}
 
 <div class="tb">
-  <form
-    class="tb-form"
-    onsubmit={(e) => {
-      e.preventDefault();
-      clearTimeout(timer);
-      load();
-    }}
-  >
-    <Toolbar label={t('tb.toolbar')}>
-      <Field label={t('tb.scope')}>
-        <Select label={t('tb.scope')} bind:value={scope} options={scopeOptions} onchange={onScope} />
-      </Field>
-      <Field label={t('tb.status')}>
-        <Select label={t('tb.status')} bind:value={status} options={statusOptions} onchange={load} />
-      </Field>
-      <Field label={t('tb.domain')}>
-        <Select label={t('tb.domain')} bind:value={domain} options={domainOptions} onchange={load} />
-      </Field>
-      <Field label={t('tb.pos')}>
-        <Select label={t('tb.pos')} bind:value={pos} options={posOptions} onchange={load} />
-      </Field>
-      <Field label={t('tb.modified')}>
-        <input type="date" aria-label={t('tb.modified')} bind:value={since} onchange={load} />
-      </Field>
-      <Field label={t('tb.search')}>
-        <input
-          class="search"
-          type="search"
-          bind:value={q}
-          placeholder={t('tb.searchPlaceholder')}
-          autocomplete="off"
-          oninput={loadSoon}
-        />
-      </Field>
-      <Button type="submit">{t('tb.reload')}</Button>
-      {#if filtered}<Button onclick={clearFilters}>{t('tb.clearFilters')}</Button>{/if}
-    </Toolbar>
-  </form>
-  <div class="export" role="group" aria-label={t('tb.exportGroup')}>
-    <Button onclick={() => (importOpen = true)}>{t('imp.open')}</Button>
-    <b>{t('tb.export')}</b>
-    <span title={t('tb.includeHint')}>
-      <Toggle bind:checked={includeCandidates} label={t('tb.includeCandidates')} />
-    </span>
-    {#each exports as e (e.format)}
-      <a class="csv" href={exportHref(e.format)} title={e.title} download>{e.label}</a>
-    {/each}
-  </div>
+  {#if projectId === null}
+    {#if corpusStore.loaded}<NoCorpus />{/if}
+  {:else}
+    <form
+      class="tb-form"
+      onsubmit={(e) => {
+        e.preventDefault();
+        clearTimeout(timer);
+        load();
+      }}
+    >
+      <Toolbar label={t('tb.toolbar')}>
+        <Field label={t('tb.status')}>
+          <Select label={t('tb.status')} bind:value={status} options={statusOptions} onchange={load} />
+        </Field>
+        <Field label={t('tb.domain')}>
+          <Select label={t('tb.domain')} bind:value={domain} options={domainOptions} onchange={load} />
+        </Field>
+        <Field label={t('tb.pos')}>
+          <Select label={t('tb.pos')} bind:value={pos} options={posOptions} onchange={load} />
+        </Field>
+        <Field label={t('tb.modified')}>
+          <input type="date" aria-label={t('tb.modified')} bind:value={since} onchange={load} />
+        </Field>
+        <Field label={t('tb.search')}>
+          <input
+            class="search"
+            type="search"
+            bind:value={q}
+            placeholder={t('tb.searchPlaceholder')}
+            autocomplete="off"
+            oninput={loadSoon}
+          />
+        </Field>
+        <Button type="submit">{t('tb.reload')}</Button>
+        {#if filtered}<Button onclick={clearFilters}>{t('tb.clearFilters')}</Button>{/if}
+      </Toolbar>
+    </form>
+    <div class="export" role="group" aria-label={t('tb.exportGroup')}>
+      <Button onclick={() => (importOpen = true)}>{t('imp.open')}</Button>
+      <b>{t('tb.export')}</b>
+      <span title={t('tb.includeHint')}>
+        <Toggle bind:checked={includeCandidates} label={t('tb.includeCandidates')} />
+      </span>
+      {#each exports as e (e.format)}
+        <a class="csv" href={exportHref(e.format)} title={e.title} download>{e.label}</a>
+      {/each}
+    </div>
 
-  {#if loadedOnce}
-    <div class="strip">
-      <input
-        type="checkbox"
-        checked={terms.length > 0 && checked.size === terms.length}
-        disabled={!terms.length || !!filter.trim()}
-        aria-label={t('tb.selectAll')}
-        title={t('tb.selectAll')}
-        onchange={(e) => toggleAll(e.currentTarget.checked)}
-      />
-      <span class="count">{count}</span>
-      {#if terms.length}
+    {#if loadedOnce}
+      <div class="strip">
         <input
-          class="filter"
-          type="search"
-          bind:value={filter}
-          placeholder={t('cc.filter')}
-          aria-label={t('cc.filter')}
+          type="checkbox"
+          checked={terms.length > 0 && checked.size === terms.length}
+          disabled={!terms.length || !!filter.trim()}
+          aria-label={t('tb.selectAll')}
+          title={t('tb.selectAll')}
+          onchange={(e) => toggleAll(e.currentTarget.checked)}
+        />
+        <span class="count">{count}</span>
+        {#if terms.length}
+          <input
+            class="filter"
+            type="search"
+            bind:value={filter}
+            placeholder={t('cc.filter')}
+            aria-label={t('cc.filter')}
+          />
+        {/if}
+      </div>
+    {/if}
+
+    {#if checked.size}
+      <div class="bulk" role="group" aria-label={t('tb.bulk')}>
+        <b>{t('tb.selected', { n: checked.size })}</b>
+        <Select
+          label={t('tb.bulkStatus')}
+          bind:value={bulkStatus}
+          options={bulkOptions}
+          disabled={busyId !== null}
+          onchange={(v) => v && bulkApply({ status: v })}
+        />
+        <input
+          class="bulk-domain"
+          bind:value={bulkDomain}
+          placeholder={t('tb.bulkDomainPlaceholder')}
+          aria-label={t('tb.bulkDomain')}
+          maxlength="80"
+        />
+        <Button disabled={busyId !== null} onclick={() => bulkApply({ domain: bulkDomain })}>
+          {t('tb.bulkApply')}
+        </Button>
+        <Button variant="danger" disabled={busyId !== null} onclick={() => (bulkConfirmOpen = true)}>
+          {t('tb.bulkDelete')}
+        </Button>
+      </div>
+    {/if}
+
+    <div class="table" bind:this={tableEl}>
+      {#if loadedOnce && !terms.length && !loading && !filtered}
+        <EmptyCard icon="book" title={t('tb.empty')} hint={t('tb.emptyHint')}>
+          {#snippet actions()}
+            <Button variant="primary" onclick={() => (importOpen = true)}>{t('empty.tb.import')}</Button>
+            <LinkButton href="#/concordance">{t('empty.tb.concordance')}</LinkButton>
+          {/snippet}
+        </EmptyCard>
+      {:else}
+        <DataTable
+          {columns}
+          rows={terms}
+          rowKey={(r) => r.id}
+          bind:selected
+          bind:filter
+          bind:sort
+          {loading}
+          {cell}
+          onactivate={edit}
+          emptyText={t('tb.noFilterMatch')}
         />
       {/if}
     </div>
-  {/if}
 
-  {#if checked.size}
-    <div class="bulk" role="group" aria-label={t('tb.bulk')}>
-      <b>{t('tb.selected', { n: checked.size })}</b>
-      <Select
-        label={t('tb.bulkStatus')}
-        bind:value={bulkStatus}
-        options={bulkOptions}
-        disabled={busyId !== null}
-        onchange={(v) => v && bulkApply({ status: v })}
-      />
-      <input
-        class="bulk-domain"
-        bind:value={bulkDomain}
-        placeholder={t('tb.bulkDomainPlaceholder')}
-        aria-label={t('tb.bulkDomain')}
-        maxlength="80"
-      />
-      <Button disabled={busyId !== null} onclick={() => bulkApply({ domain: bulkDomain })}>
-        {t('tb.bulkApply')}
-      </Button>
-      <Button variant="danger" disabled={busyId !== null} onclick={() => (bulkConfirmOpen = true)}>
-        {t('tb.bulkDelete')}
-      </Button>
-    </div>
-  {/if}
-
-  <div class="table" bind:this={tableEl}>
-    {#if loadedOnce && !terms.length && !loading && !filtered}
-      <EmptyCard icon="book" title={t('tb.empty')} hint={t('tb.emptyHint')}>
-        {#snippet actions()}
-          <Button variant="primary" onclick={() => (importOpen = true)}>{t('empty.tb.import')}</Button>
-          <LinkButton href="#/concordance">{t('empty.tb.concordance')}</LinkButton>
-        {/snippet}
-      </EmptyCard>
-    {:else}
-      <DataTable
-        {columns}
-        rows={terms}
-        rowKey={(r) => r.id}
-        bind:selected
-        bind:filter
-        bind:sort
-        {loading}
-        {cell}
-        onactivate={edit}
-        emptyText={t('tb.noFilterMatch')}
-      />
+    {#if selected}
+      {@const r = selected}
+      <div class="detail">
+        <DetailStrip title={t('tb.detail')}>
+          {#snippet actions()}
+            <Button disabled={busyId === r.id} onclick={() => edit(r)}>{t('tb.edit')}</Button>
+            <Button disabled={busyId === r.id || r.status === 'approved'} onclick={() => setStatus(r, 'approved')}>{t('tb.approve')}</Button>
+            <Button disabled={busyId === r.id || r.status === 'forbidden'} onclick={() => setStatus(r, 'forbidden')}>{t('tb.forbid')}</Button>
+            <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'translation')}>{t('tb.addTranslation')}</Button>
+            <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'source')}>{t('tb.addSynonym')}</Button>
+            <Button variant="danger" disabled={busyId === r.id} onclick={() => askDelete(r)}>{t('tb.delete')}</Button>
+          {/snippet}
+          <dl>
+            <dt>{t('tb.col.source')}</dt>
+            <dd><b>{r.src_term}</b></dd>
+            <dt>{t('tb.col.target')}</dt>
+            <dd>{#if r.tgt_term}{r.tgt_term}{:else}<span class="muted">—</span>{/if}</dd>
+            <dt>{t('tb.languages')}</dt>
+            <dd>{r.src_lang}→{r.tgt_lang}</dd>
+            <dt>{t('tb.col.status')}</dt>
+            <dd><Badge kind={r.status as Status} /></dd>
+            {#if termData(r.src_gender, r.src_number)}<dt>{t('tb.srcData')}</dt><dd>{termData(r.src_gender, r.src_number)}</dd>{/if}
+            {#if termData(r.tgt_gender, r.tgt_number)}<dt>{t('tb.tgtData')}</dt><dd>{termData(r.tgt_gender, r.tgt_number)}</dd>{/if}
+            {#if r.src_note}<dt>{t('term.srcNote')}</dt><dd>{r.src_note}</dd>{/if}
+            {#if r.tgt_note}<dt>{t('term.tgtNote')}</dt><dd>{r.tgt_note}</dd>{/if}
+            {#if relatives(r).length}
+              <dt>{t('tb.concept')}</dt>
+              <dd>
+                <ul class="concept">
+                  {#each relatives(r) as x (x.id)}<li>{x.src_term} → {x.tgt_term || '—'} <Badge kind={x.status as Status} /></li>{/each}
+                </ul>
+              </dd>
+            {/if}
+            {#if r.pos}<dt>{t('tb.col.pos')}</dt><dd>{r.pos}</dd>{/if}
+            {#if r.domain}<dt>{t('tb.col.domain')}</dt><dd>{r.domain}</dd>{/if}
+            {#if r.definition}<dt>{t('tb.definition')}</dt><dd>{r.definition}</dd>{/if}
+            {#if r.notes}<dt>{t('tb.notes')}</dt><dd>{r.notes}</dd>{/if}
+            {#if r.context}
+              <dt>{t('tb.col.example')}</dt>
+              <dd>
+                {r.context}
+                {#if r.context_source}<span class="muted">{t('tb.exampleFrom', { doc: r.context_source })}</span>{/if}
+              </dd>
+            {/if}
+            <dt>{t('tb.origin')}</dt>
+            <dd>{r.origin}</dd>
+            {#if r.updated}<dt>{t('tb.col.updated')}</dt><dd>{r.updated}</dd>{/if}
+          </dl>
+        </DetailStrip>
+      </div>
     {/if}
-  </div>
-
-  {#if selected}
-    {@const r = selected}
-    <div class="detail">
-      <DetailStrip title={t('tb.detail')}>
-        {#snippet actions()}
-          <Button disabled={busyId === r.id} onclick={() => edit(r)}>{t('tb.edit')}</Button>
-          <Button disabled={busyId === r.id || r.status === 'approved'} onclick={() => setStatus(r, 'approved')}>{t('tb.approve')}</Button>
-          <Button disabled={busyId === r.id || r.status === 'forbidden'} onclick={() => setStatus(r, 'forbidden')}>{t('tb.forbid')}</Button>
-          <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'translation')}>{t('tb.addTranslation')}</Button>
-          <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'source')}>{t('tb.addSynonym')}</Button>
-          <Button variant="danger" disabled={busyId === r.id} onclick={() => askDelete(r)}>{t('tb.delete')}</Button>
-        {/snippet}
-        <dl>
-          <dt>{t('tb.col.source')}</dt>
-          <dd><b>{r.src_term}</b></dd>
-          <dt>{t('tb.col.target')}</dt>
-          <dd>{#if r.tgt_term}{r.tgt_term}{:else}<span class="muted">—</span>{/if}</dd>
-          <dt>{t('tb.languages')}</dt>
-          <dd>{r.src_lang}→{r.tgt_lang}{r.project ? ` · ${r.project}` : ''}</dd>
-          <dt>{t('tb.col.status')}</dt>
-          <dd><Badge kind={r.status as Status} /></dd>
-          {#if termData(r.src_gender, r.src_number)}<dt>{t('tb.srcData')}</dt><dd>{termData(r.src_gender, r.src_number)}</dd>{/if}
-          {#if termData(r.tgt_gender, r.tgt_number)}<dt>{t('tb.tgtData')}</dt><dd>{termData(r.tgt_gender, r.tgt_number)}</dd>{/if}
-          {#if r.src_note}<dt>{t('term.srcNote')}</dt><dd>{r.src_note}</dd>{/if}
-          {#if r.tgt_note}<dt>{t('term.tgtNote')}</dt><dd>{r.tgt_note}</dd>{/if}
-          {#if relatives(r).length}
-            <dt>{t('tb.concept')}</dt>
-            <dd>
-              <ul class="concept">
-                {#each relatives(r) as x (x.id)}<li>{x.src_term} → {x.tgt_term || '—'} <Badge kind={x.status as Status} /></li>{/each}
-              </ul>
-            </dd>
-          {/if}
-          {#if r.pos}<dt>{t('tb.col.pos')}</dt><dd>{r.pos}</dd>{/if}
-          {#if r.domain}<dt>{t('tb.col.domain')}</dt><dd>{r.domain}</dd>{/if}
-          {#if r.definition}<dt>{t('tb.definition')}</dt><dd>{r.definition}</dd>{/if}
-          {#if r.notes}<dt>{t('tb.notes')}</dt><dd>{r.notes}</dd>{/if}
-          {#if r.context}
-            <dt>{t('tb.col.example')}</dt>
-            <dd>
-              {r.context}
-              {#if r.context_source}<span class="muted">{t('tb.exampleFrom', { doc: r.context_source })}</span>{/if}
-            </dd>
-          {/if}
-          <dt>{t('tb.origin')}</dt>
-          <dd>{r.origin}</dd>
-          {#if r.updated}<dt>{t('tb.col.updated')}</dt><dd>{r.updated}</dd>{/if}
-        </dl>
-      </DetailStrip>
-    </div>
   {/if}
 </div>
 
-<TermImport bind:open={importOpen} {projects} {scope} onimported={load} />
+<TermImport bind:open={importOpen} project={projectOf(corpusStore.current)} onimported={load} />
 
 <Dialog bind:open={confirmOpen} title={t('tb.confirmTitle')}>
   <p class="confirm">{t('tb.confirmBody', { term: toDelete?.src_term ?? '' })}</p>

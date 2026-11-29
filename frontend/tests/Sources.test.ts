@@ -128,8 +128,14 @@ describe('Sources', () => {
     corpusStore.list = [];
     corpusStore.currentId = null;
     render(Sources);
-    expect(screen.getByText('Create or select a corpus first.')).toBeInTheDocument();
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
     expect(docCalls().length).toBe(0);
+  });
+
+  it('on the source side the size pill reads the words and "texts to translate", with no band', async () => {
+    corpusStore.list = [{ ...corpus(1, 'es', 7), role: 'source' }, corpus(2, 'it')];
+    await ready();
+    expect(screen.getByText('3,000 words · texts to translate')).toBeInTheDocument();
   });
 
   it('lists the documents with the old columns', async () => {
@@ -202,14 +208,15 @@ describe('Sources', () => {
     await waitFor(() => expect(docCalls().length).toBe(before + 1));
   });
 
-  it('shows the four methods as tiles for an empty corpus', async () => {
+  it('shows the three methods as tiles for an empty corpus', async () => {
     docs.body = [];
     render(Sources);
     const empty = await screen.findByText('No documents yet.');
     expect(empty.closest('.ready')).not.toBeNull(); // a quiet hint, not a card
     expect(screen.getByText('Choose how to add documents below.')).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    for (const m of ['web', 'up', 'paste', 'al']) expect(hrefs).toContain(`#/sources/add?m=${m}`);
+    for (const m of ['web', 'up', 'paste']) expect(hrefs).toContain(`#/sources/add?m=${m}`);
+    expect(hrefs).not.toContain('#/sources/add?m=al');
     expect(screen.getByRole('button', { name: 'Find near-duplicates' })).toBeDisabled();
   });
 

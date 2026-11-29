@@ -44,9 +44,13 @@ describe('nav model', () => {
     expect(plain).toHaveLength(8);
     expect(plain).not.toContain('equivalents');
     expect(plain).not.toContain('lookup');
+  });
+
+  it('visibleTabs hides Equivalents and Segment lookup for now, even for an aligned corpus', () => {
     const aligned = visibleTabs('explore', true);
-    expect(aligned).toHaveLength(10);
-    expect(aligned.slice(-2)).toEqual(['equivalents', 'lookup']);
+    expect(aligned).toHaveLength(8);
+    expect(aligned).not.toContain('equivalents');
+    expect(aligned).not.toContain('lookup');
   });
 
   it('settings is the bottom area', () => {

@@ -91,13 +91,13 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
   });
 
-  it('adds the aligned tabs for an aligned corpus', async () => {
+  it('hides the aligned tabs for now, even for an aligned corpus', async () => {
     corpusStore.aligned = true;
     go('concordance');
     render(PageHeader);
     await tick();
-    expect(screen.getByRole('link', { name: 'Equivalents' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Segment lookup' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Equivalents' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Segment lookup' })).toBeNull();
   });
 
   it('follows the interface language', async () => {

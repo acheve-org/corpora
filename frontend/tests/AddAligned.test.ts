@@ -52,7 +52,8 @@ const pairCalls = () => calls.filter((c) => c.path === '/api/corpora/1/upload-pa
 const chooseFile = (name = 'tm.tmx') =>
   fireEvent.change(screen.getByLabelText('Aligned file'), { target: { files: [new File(['<tmx/>'], name)] } });
 
-describe('Aligned texts', () => {
+// Aligned texts are hidden from Add documents for now; the code and these tests stay for when they come back.
+describe.skip('Aligned texts', () => {
   it('the chips pick the sub-choice and are pressed buttons in a named group', async () => {
     open();
     expect(screen.getByRole('group', { name: 'Aligned texts' })).toBeInTheDocument();

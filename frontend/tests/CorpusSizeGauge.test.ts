@@ -30,6 +30,19 @@ describe('CorpusSizeGauge', () => {
     expect(popover()).toBeNull();
   });
 
+  it('on the source side reads the words and "texts to translate", with no band or popover', () => {
+    const { container } = render(CorpusSizeGauge, { docs: [doc(1, 'Manual', 8_000), doc(2, 'Notes', 412)], side: 'source' });
+    expect(screen.getByText('8,412 words · texts to translate')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.querySelector('.meter')).toBeNull();
+    expect(container).not.toHaveTextContent(/small|workable|solid|large/);
+  });
+
+  it('on the target side keeps the band', () => {
+    render(CorpusSizeGauge, { docs: balanced, side: 'target' });
+    expect(pill()).toHaveTextContent('182k words · workable');
+  });
+
   it('opens the readiness popover, labelled by its heading', async () => {
     render(CorpusSizeGauge, { docs: balanced });
     await fireEvent.click(pill());

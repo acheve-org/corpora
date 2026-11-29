@@ -8,11 +8,15 @@ import Ngrams from '../src/screens/Ngrams.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { termStore } from '../src/lib/term.svelte';
+import { project } from './fixtures';
 
+// Corpora 1 and 2 are the source and target sides of project 7; corpus 3 is a base corpus.
 const corpus = (id: number, lang = 'es') => ({
-  id, name: `C${id}`, lang, project_id: null, is_reference: 0, role: null, docs: 2, tokens: 100,
+  id, name: `C${id}`, lang, project_id: id < 3 ? 7 : null, is_reference: 0,
+  role: id === 1 ? 'source' as const : id === 2 ? 'target' as const : null, docs: 2, tokens: 100,
 });
 
 const freqRows = [
@@ -58,6 +62,7 @@ beforeEach(() => {
     equivalents: { status: 200, body: { node_segments: 5, rows: eqRows } },
   };
   corpusStore.list = [corpus(1), corpus(2), corpus(3, 'it')];
+  projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.aligned = true;
   corpusStore.loaded = true;
@@ -86,6 +91,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  projectStore.list = [];
   corpusStore.list = [];
   corpusStore.currentId = null;
   corpusStore.aligned = false;
@@ -177,6 +183,15 @@ describe('Frequency', () => {
     expect(termStore.draft.src_term).toBe('casa');
     expect(termStore.draft.pos).toBe('noun');
     expect(termStore.ctx?.origin).toBe('frequency');
+  });
+
+  it('on the Target side offers no + Term, but keeps Drop', async () => {
+    corpusStore.currentId = 2;
+    render(Frequency);
+    await click('Show');
+    await waitFor(() => expect(bodyRows()).toHaveLength(3));
+    expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Drop' })).toHaveLength(3);
   });
 
   it('keeps previous rows and the form on an error, and reports it', async () => {
@@ -272,7 +287,7 @@ describe('Frequency', () => {
   it('shows an empty state and sends nothing without a corpus', async () => {
     corpusStore.currentId = null;
     render(Frequency);
-    expect(screen.getByText('Create or select a corpus first.')).toBeInTheDocument();
+    expect(screen.getByText('Start or choose a project first.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
     expect(calls.filter((c) => c.path.includes('/frequency'))).toHaveLength(0);
   });

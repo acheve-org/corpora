@@ -6,7 +6,7 @@
     { m: 'web', title: 'add.method.web', text: 'add.tile.web' },
     { m: 'up', title: 'add.method.up', text: 'add.tile.up' },
     { m: 'paste', title: 'add.method.paste', text: 'add.tile.paste' },
-    { m: 'al', title: 'add.method.al', text: 'add.tile.al' },
+    // Aligned texts are hidden for now, as on Add documents.
   ];
 </script>
 

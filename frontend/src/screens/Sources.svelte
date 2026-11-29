@@ -13,6 +13,7 @@
   import { hrefFor } from '../lib/router.svelte';
   import { t, fmt } from '../lib/i18n';
   import { JOBS_DONE, jobLogs } from '../lib/jobs.svelte';
+  import { sideOf } from '../lib/projects.svelte';
   import { messages } from '../lib/messages.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import type { Doc, Facets, Job, NearDupMatch, NearDupReport } from '../lib/types';
@@ -413,7 +414,7 @@
       {#if loadedOnce}
         <span class="count" aria-live="polite">{checked.size ? t('src.selected', { n: checked.size }) : count}</span>
       {/if}
-      <CorpusSizeGauge {docs} />
+      <CorpusSizeGauge {docs} side={sideOf(corpusStore.current)} />
       {#if docs.length}
         <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
       {/if}

@@ -37,6 +37,9 @@ export const BACK_LINKS: Partial<Record<ScreenId, ScreenId>> = {
 /** Screens shown only when the current corpus is aligned. */
 export const ALIGNED_ONLY: readonly ScreenId[] = ['equivalents', 'lookup'];
 
+/** Tabs hidden for now, whatever the corpus: aligned texts cannot be added to a project yet (their screens stay). */
+export const HIDDEN_TABS: readonly ScreenId[] = ['equivalents', 'lookup'];
+
 /** Screens whose results the document filter (the scope) applies to: the control is shown in the header there. */
 export const SCOPE_SCREENS: readonly ScreenId[] = [
   'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
@@ -49,7 +52,7 @@ export function areaOf(screen: ScreenId): AreaId {
 
 export function visibleTabs(area: AreaId, aligned: boolean): ScreenId[] {
   const tabs = AREAS.find((a) => a.id === area)?.tabs ?? [];
-  return tabs.filter((t) => aligned || !ALIGNED_ONLY.includes(t));
+  return tabs.filter((t) => !HIDDEN_TABS.includes(t) && (aligned || !ALIGNED_ONLY.includes(t)));
 }
 
 /**

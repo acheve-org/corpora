@@ -1,10 +1,14 @@
+import { render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Candidates from '../src/screens/Candidates.svelte';
 import {
   accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, syncBasket, visible,
 } from '../src/lib/candidates.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { Corpus } from '../src/lib/types';
+import { project } from './fixtures';
 
 let calls: { path: string; body: unknown }[];
 
@@ -15,7 +19,11 @@ beforeEach(() => {
     return { ok: true, status: 200, statusText: 'ok', json: async () => ({}) };
   });
   localStorage.clear();
-  corpusStore.list = [{ id: 1, name: 'c', lang: 'es', project_id: 5 } as unknown as Corpus];
+  corpusStore.list = [
+    { id: 1, name: 'c', lang: 'es', project_id: 5, role: 'source' },
+    { id: 2, name: 't', lang: 'it', project_id: 5, role: 'target' },
+  ] as unknown as Corpus[];
+  projectStore.list = [project({ id: 5 })];
   corpusStore.currentId = 1;
   window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
   review.showDropped = false;
@@ -24,7 +32,10 @@ beforeEach(() => {
   basket.items = [];
   syncBasket();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  projectStore.list = [];
+});
 
 const row = (item: string, extra = {}) => ({ item, ...extra });
 
@@ -73,9 +84,19 @@ describe('the Candidates table', () => {
     expect(await accept(c)).toBe(true);
     expect(calls[0].path).toBe('/api/terms');
     expect(calls[0].body).toMatchObject({
-      project_id: 5, src_lang: 'es', src_term: 'plazo', tgt_term: 'termine', status: 'approved', origin: 'keyness',
+      project_id: 5, src_term: 'plazo', tgt_term: 'termine', status: 'approved', origin: 'keyness',
     });
+    expect(calls[0].body).not.toHaveProperty('src_lang');
     expect(inTermbase(row('plazo'))).toBe('candidate');
+  });
+
+  it('accept does nothing on the Target side', async () => {
+    corpusStore.currentId = 2;
+    sendToCandidates([entry('termine')]);
+    expect(await accept({ ...basket.items[0], translation: 'plazo' })).toBe(false);
+    expect(await accept(basket.items[0])).toBe(false);
+    expect(calls.some((c) => c.path === '/api/terms')).toBe(false);
+    expect(termStore.open).toBe(false);
   });
 
   it('accept without a translation opens the prefilled add-term dialog', async () => {
@@ -85,5 +106,30 @@ describe('the Candidates table', () => {
     expect(termStore.open).toBe(true);
     expect(termStore.draft.src_term).toBe('plazo');
     termStore.open = false;
+  });
+});
+
+describe('the Candidates screen', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', async (path: string) => {
+      const body = path.endsWith('/term-status') ? [{ item: 'plazo' }] : [];
+      return { ok: true, status: 200, statusText: 'ok', json: async () => body };
+    });
+  });
+  const entry = { item: 'plazo', pos: 'NOUN', origin: 'keyness', measure: 'log-likelihood', score: 12, freq: 3, example: '' };
+
+  it('offers Accept on the Source side', async () => {
+    sendToCandidates([entry]);
+    render(Candidates);
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it('on the Target side hides Accept but keeps Drop', async () => {
+    corpusStore.currentId = 2;
+    syncBasket();
+    sendToCandidates([entry]);
+    render(Candidates);
+    expect(await screen.findByRole('button', { name: 'Drop' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   });
 });

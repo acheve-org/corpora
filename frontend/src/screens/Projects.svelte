@@ -294,7 +294,7 @@
             <span class="ctitle" id="{uid}-tb">{t('nav.termbase')}</span>
             <span class="cfig">{count(p.terms, 'tb.count', 'tb.count1')}</span>
             <span class="cmeta">
-              {t('proj.approved', { n: fmt(p.terms_approved) })} · {count(p.terms_candidate, 'proj.candidates', 'proj.candidates1')}
+              {count(p.terms_approved, 'proj.approved', 'proj.approved1')} · {count(p.terms_candidate, 'proj.candidates', 'proj.candidates1')}
             </span>
           </section>
         </div>

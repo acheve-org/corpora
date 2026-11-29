@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Trash from '../src/screens/Trash.svelte';
 
 const LIST = {
   retention_days: 30,
+  projects: [{ id: 5, name: 'Acme', src_lang: 'es', tgt_lang: 'it', docs: 12, terms: 40, deleted_at: '2026-01-03 10:00:00' }],
   corpora: [{ id: 3, name: 'Old corpus', lang: 'es', docs: 2, deleted_at: '2026-01-01 10:00:00' }],
   documents: [{ id: 9, title: 'Lease', corpus: 'ES', aligned: 1, partner: 'Contratto', deleted_at: '2026-01-02 10:00:00' }],
   terms: [],
@@ -36,7 +37,7 @@ describe('Trash screen', () => {
     expect(await screen.findByText('Old corpus')).toBeInTheDocument();
     expect(screen.getByText(/aligned with “Contratto”/)).toBeInTheDocument();
     const restore = screen.getAllByRole('button', { name: 'Restore' });
-    await fireEvent.click(restore[1]);
+    await fireEvent.click(restore[2]);
     await waitFor(() => expect(calls.some((c) => c.url === '/api/trash/restore')).toBe(true));
     const sent = calls.find((c) => c.url === '/api/trash/restore')!;
     expect(JSON.parse(sent.body!)).toEqual({ kind: 'document', ids: [9] });
@@ -45,12 +46,38 @@ describe('Trash screen', () => {
   it('asks before deleting forever', async () => {
     render(Trash);
     await screen.findByText('Old corpus');
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Delete forever' })[0]);
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Delete forever' })[1]);
     expect(calls.some((c) => c.url === '/api/trash/delete')).toBe(false);
     const all = screen.getAllByRole('button', { name: 'Delete forever', hidden: true });
     await fireEvent.click(all[all.length - 1]);                 // the dialog's own button comes last
     await waitFor(() => expect(calls.some((c) => c.url === '/api/trash/delete')).toBe(true));
     expect(JSON.parse(calls.find((c) => c.url === '/api/trash/delete')!.body!)).toEqual({ kind: 'corpus', ids: [3] });
+  });
+});
+
+describe('Trashed projects', () => {
+  it('shows a trashed project as one row, with its pair, and restores it whole', async () => {
+    render(Trash);
+    const name = await screen.findByText('Acme');
+    const row = name.closest('tr')!;
+    expect(row).toHaveTextContent('(es → it)');
+    expect(row).toHaveTextContent('12');
+    expect(row).toHaveTextContent('40');
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Base corpora' })).toBeInTheDocument();
+    await fireEvent.click(within(row).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/trash/restore')).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.url === '/api/trash/restore')!.body!)).toEqual({ kind: 'project', ids: [5] });
+  });
+
+  it('deletes a project forever after confirmation', async () => {
+    render(Trash);
+    const row = (await screen.findByText('Acme')).closest('tr')!;
+    await fireEvent.click(within(row).getByRole('button', { name: 'Delete forever' }));
+    const all = screen.getAllByRole('button', { name: 'Delete forever', hidden: true });
+    await fireEvent.click(all[all.length - 1]);
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/trash/delete')).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.url === '/api/trash/delete')!.body!)).toEqual({ kind: 'project', ids: [5] });
   });
 });
 
@@ -99,5 +126,7 @@ describe('Backup passphrase', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/import')).toBe(true));
     const form = calls.find((c) => c.url === '/api/import')!.body as unknown as FormData;
     expect(form.get('passphrase')).toBe('a long passphrase');
+    expect(form.has('project_id')).toBe(false);
+    expect(screen.queryByLabelText('Import into')).toBeNull();
   });
 });
