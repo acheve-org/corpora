@@ -1,0 +1,49 @@
+import { del, get, post } from './api';
+import type {
+  CompareRow,
+  ConcordanceResult,
+  DomainVerdict,
+  TranslationCandidate,
+  TranslationEntry,
+  Worklist,
+} from './types';
+
+/** The Translations bench: a project's termbase entries to settle, and their candidates compared in the Target corpus. */
+
+export type WorkFilter = 'open' | 'all';
+
+/** Every termbase status, superseded included, so a stored one is shown as it is. */
+export const TRANSLATION_STATUSES = ['candidate', 'approved', 'admitted', 'forbidden', 'superseded'] as const;
+
+/** At most this many candidates per entry (the server refuses the next one). */
+export const MAX_CANDIDATES = 10;
+
+/** Lines of the selected candidate shown under the table. */
+export const LINES = 20;
+
+const base = (project: number) => `/api/projects/${project}/translations`;
+
+export const loadWorklist = (project: number, filter: WorkFilter) => get<Worklist>(base(project), { filter });
+
+export const loadEntry = (project: number, concept: number) => get<TranslationEntry>(`${base(project)}/${concept}`);
+
+export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>
+  candidates.length ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows : [];
+
+export const addCandidate = (project: number, concept: number, candidate: string) =>
+  post<TranslationCandidate>(`${base(project)}/${concept}/candidates`, { candidate });
+
+export const removeCandidate = (project: number, concept: number, termId: number) =>
+  del(`${base(project)}/${concept}/candidates/${termId}`);
+
+/** Stores the statuses (and the evidence, measured again); answers the next entry under `filter`. */
+export const saveEntry = (project: number, concept: number, statuses: Record<number, string>, filter: WorkFilter) =>
+  post<{ next: number | null }>(`${base(project)}/${concept}/save`, { statuses, filter });
+
+/** The first lines of a candidate in the Target corpus (its counted query, read on lemmas). */
+export const candidateLines = (targetCorpus: number, query: string) =>
+  get<ConcordanceResult>(`/api/corpora/${targetCorpus}/concordance`, { q: query, unit: 'lemma', limit: LINES });
+
+/** The i18n key of a domain verdict. */
+export const verdictKey = (d: DomainVerdict): string =>
+  ({ domain: 'tr.verdict.domain', general: 'tr.verdict.general', 'not found': 'tr.verdict.notFound', 'no base corpus': 'tr.verdict.noBase' })[d];

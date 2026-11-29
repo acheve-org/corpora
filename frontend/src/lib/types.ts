@@ -515,3 +515,71 @@ export interface DocBlocks {
   /** The number of blocks in the whole document. */
   total: number;
 }
+
+// ── Translations bench ──
+
+/** What names a termbase concept on the bench: its first source term and the others. */
+export interface TranslationHeader {
+  concept_id: number;
+  src_term: string;
+  synonyms: string[];
+  pos: string;
+  src_gender: string;
+}
+
+/** A row of the Translations worklist: a concept, its hits in the Source corpus and how far it is. */
+export interface WorklistItem extends TranslationHeader {
+  source_hits: number;
+  source_docs: number;
+  /** Distinct translations of the concept (any status). */
+  candidates: number;
+  /** One of its translations is approved. */
+  settled: boolean;
+}
+
+export interface Worklist {
+  /** Over all the project's concepts, whatever the filter. */
+  settled: number;
+  total: number;
+  items: WorklistItem[];
+}
+
+/** The domain signal of a candidate: against the target language's base corpus. */
+export type DomainVerdict = "domain" | "general" | "not found" | "no base corpus";
+
+/** The evidence stored on a candidate when the entry was last saved. */
+export interface CandidateEvidence {
+  hits: number;
+  docs: number;
+  total_docs: number;
+  per_million: number;
+  domain: DomainVerdict;
+  measured: string;
+}
+
+/** A candidate translation of an entry (a termbase row of the concept). */
+export interface TranslationCandidate {
+  id: number;
+  tgt_term: string;
+  status: string;
+  tgt_context: string;
+  evidence: CandidateEvidence | null;
+}
+
+export interface TranslationEntry {
+  entry: TranslationHeader & { source_hits: number; source_docs: number; example: string };
+  candidates: TranslationCandidate[];
+}
+
+/** One candidate measured in the Target corpus; `base_form` is the query that was counted. */
+export interface CompareRow {
+  candidate: string;
+  base_form: string;
+  hits: number;
+  per_million: number;
+  docs: number;
+  total_docs: number;
+  /** Its part (0..1) of all the candidates' hits. */
+  share: number;
+  domain: DomainVerdict;
+}
