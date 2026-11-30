@@ -354,6 +354,17 @@ describe('Validate: saved reports', () => {
   });
 });
 
+describe('Validate: saved report times', () => {
+  it('lists a saved report at its stored UTC time in local time', async () => {
+    savedList = [SAVED];
+    render(Validate);
+    const when = new Date(Date.UTC(2026, 10, 29, 10, 0)).toLocaleString('en', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+    expect(await screen.findByText(new RegExp(`^${when.replace(/[/.]/g, '\\$&')} · `))).toBeInTheDocument();
+  });
+});
+
 describe('Validate: without a project, and next to Job', () => {
   it('shows the NoCorpus card without a project', () => {
     corpusStore.list = [];

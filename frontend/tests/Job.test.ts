@@ -498,6 +498,15 @@ describe('Job saved reports', () => {
     expect(screen.getByRole('link', { name: 'CSV: Gaps' }).getAttribute('href')).toBe('/api/reports/3/result?section=gaps&format=csv');
   });
 
+  it('lists a saved report at its stored UTC time in local time', async () => {
+    savedList = [{ id: 3, title: 'Contrato Acme', source: 'acme.docx', created: '2026-11-23 09:00:00', has_text: true, words: 900, coverage_tokens_pct: 61, gaps: 4, terms_found: 1 }];
+    render(Job);
+    const when = new Date(Date.UTC(2026, 10, 23, 9, 0)).toLocaleString('en', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+    expect(await screen.findByText(new RegExp(`^${when.replace(/[/.]/g, '\\$&')} · `))).toBeInTheDocument();
+  });
+
   it('opens a saved report after a restart and shows the text with the termbase hits marked', async () => {
     savedList = [{ id: 3, title: 'Contrato Acme', source: 'acme.docx', created: '2026-11-23 09:00:00', has_text: true, words: 900, coverage_tokens_pct: 61, gaps: 4, terms_found: 1 }];
     render(Job);
