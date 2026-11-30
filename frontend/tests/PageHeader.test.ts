@@ -53,8 +53,9 @@ describe('PageHeader', () => {
     ['projects', 'Projects', 'Settings'],
     ['languages', 'Languages', 'Settings'],
     ['termbase', 'Termbase', 'Terms'],
-    ['sources', 'Sources', 'Corpus'],
-  ] as const)('on %s has one hidden h1 and no area label', async (id, title, area) => {
+    ['sources', 'Sources', 'Texts'],
+    ['overview', 'Overview', 'Project'],
+  ] as const)('on %s has one hidden h1 and no step label', async (id, title, area) => {
     go(id);
     render(PageHeader);
     await tick();
@@ -79,7 +80,7 @@ describe('PageHeader', () => {
     expect(screen.getByRole('group', { name: 'Working in' })).toBeInTheDocument();
   });
 
-  it('has a title and no tab strip on single-screen areas', async () => {
+  it('has a title and no tab strip on single-screen steps', async () => {
     go('sources');
     render(PageHeader);
     await tick();
@@ -87,12 +88,21 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
   });
 
-  it('shows the Job and Validate tabs in the Job area', async () => {
+  it('shows the Validate and Check text tabs in the Validate step', async () => {
+    go('check');
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('heading', { level: 1, name: 'Check text' })).toBeInTheDocument();
+    expect(tabNames()).toEqual(['Validate', 'Check text']);
+  });
+
+  it('shows Job among the Source tools of step 3', async () => {
     go('job');
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Job' })).toBeInTheDocument();
-    expect(tabNames()).toEqual(['Job', 'Validate']);
+    expect(tabNames()).toContain('Job');
+    expect(tabNames()).toContain('Termbase');
   });
 
   it('hides the aligned tabs for now, even for an aligned corpus', async () => {
@@ -117,8 +127,15 @@ describe('PageHeader', () => {
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Add documents' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources');
+    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
+  });
+
+  it('the back link keeps the side the page was opened with', async () => {
+    go('sources-read', { doc: '7', side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('link', { name: '← Documents' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
   it('shows a back link and no tabs on the document reader', async () => {
@@ -126,8 +143,29 @@ describe('PageHeader', () => {
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Document' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources');
+    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sources-add', {}],
+    ['sources-read', { doc: '7' }],
+  ] as const)('on the Target side, %s has the back link in place of the tabs', async (id, params) => {
+    go(id, { ...params, side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('link', { name: '← Documents' })).toHaveAttribute('href', '#/sources?side=target');
+    expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
+  });
+
+  it('names the step-3 Target documents Documents in the hidden title (step 2 keeps Sources)', async () => {
+    go('sources', { side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Documents');
+    go('sources', { side: 'source' });
+    await tick();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sources');
   });
 
   it('has no back link on Sources', async () => {

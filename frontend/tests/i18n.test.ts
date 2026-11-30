@@ -13,7 +13,7 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
 
 // Values that are legitimately the same as the English ones: product and format names, statistics, cognates, symbols.
 const SAME = new Set([
-  'app.name', 'theme.auto', 'nav.menu', 'nav.group.corpus', 'trash.corpus', 'shortcuts.global', 'filter.docs',
+  'app.name', 'theme.auto', 'nav.menu', 'trash.corpus', 'shortcuts.global', 'filter.docs',
   'ex.col.docs', 'ex.col.logdice', 'ex.col.tscore', 'ex.col.logRatio', 'ex.col.dice', 'term.langs', 'imp.langs',
   'cand.measure', 'cc.csv', 'tb.csv', 'tb.tbx', 'tb.xlsx', 'job.csv', 'job.csvOf', 'job.glossary.csv', 'job.glossary.tbx',
   'job.glossary.xlsx', 'base.leipzig', 'bk.k.corpora', 'trash.corpora', 'cc.unit.lemma',
@@ -56,13 +56,13 @@ describe('language switch', () => {
 
   it('re-renders already mounted screens without remounting them', async () => {
     render(Rail);
-    const link = screen.getByRole('link', { name: 'Explore' });
+    const link = screen.getByRole('link', { name: 'Texts' });
     setLang('es');
     await tick();
-    expect(screen.getByRole('link', { name: 'Explorar' })).toBe(link);
+    expect(screen.getByRole('link', { name: 'Textos' })).toBe(link);
     setLang('it');
     await tick();
-    expect(screen.getByRole('link', { name: 'Esplora' })).toBe(link);
+    expect(screen.getByRole('link', { name: 'Testi' })).toBe(link);
   });
 
   it('is offered in the rail menu, names each language in itself, and marks the current one', async () => {

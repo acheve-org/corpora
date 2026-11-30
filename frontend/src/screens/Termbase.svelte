@@ -11,8 +11,9 @@
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
   import { projectOf } from '../lib/projects.svelte';
-  import { go, route } from '../lib/router.svelte';
+  import { go, hrefFor, route } from '../lib/router.svelte';
   import { openTerm, TERM_POS, TERM_SAVED, termStore } from '../lib/term.svelte';
+  import { reloadProgress } from '../lib/progress.svelte';
   import type { Term } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
@@ -206,6 +207,9 @@
   /** The other rows of the selected entry's concept (its synonyms), from the entries loaded. */
   const relatives = (r: Term) =>
     r.concept_id == null ? [] : terms.filter((x) => x.concept_id === r.concept_id && x.id !== r.id);
+  /** Settled: one of the concept's translations (among the rows loaded) is approved. */
+  const settled = (r: Term) =>
+    r.status === 'approved' || relatives(r).some((x) => x.status === 'approved');
   const termData = (g?: string, n?: string) =>
     [g ? t(`term.gender.${g}`) : '', n ? t(`term.number.${n}`) : ''].filter(Boolean).join(', ');
 
@@ -221,6 +225,7 @@
       terms = terms.map((x) => (x.id === r.id ? updated : x));
       if (selected?.id === r.id) selected = updated;
       messages.say(t('tb.updated'), 'ok');
+      void reloadProgress(); // an approval settles (or unsettles) its entry
     } catch (err) {
       messages.say(errMsg(err), 'err');
     } finally {
@@ -243,6 +248,7 @@
       const updated = { ...r, [field]: value };
       terms = terms.map((x) => (x.id === r.id ? updated : x));
       if (selected?.id === r.id) selected = updated;
+      if (field === 'status') void reloadProgress();
     } catch (err) {
       el.value = r[field];
       messages.say(errMsg(err), 'err');
@@ -269,6 +275,7 @@
       messages.say(t('tb.bulkDone', { n: res.updated }), 'ok');
       bulkStatus = '';
       bulkDomain = '';
+      if (changes.status) void reloadProgress();
       await load();
     } catch (err) {
       bulkStatus = '';
@@ -287,6 +294,7 @@
       checked.clear();
       selected = null;
       messages.say(t('tb.bulkDeleted', { n: res.deleted }), 'ok');
+      void reloadProgress();
       await load();
     } catch (err) {
       messages.say(errMsg(err), 'err');
@@ -318,6 +326,7 @@
       terms = terms.filter((x) => x.id !== r.id);
       if (selected?.id === r.id) selected = null;
       messages.say(t('tb.deleted'), 'ok');
+      void reloadProgress();
       await tick();
       tableEl?.querySelector<HTMLElement>('[role="grid"]')?.focus();
     } catch (err) {
@@ -506,7 +515,8 @@
         <EmptyCard icon="book" title={t('tb.empty')} hint={t('tb.emptyHint')}>
           {#snippet actions()}
             <Button variant="primary" onclick={() => (importOpen = true)}>{t('empty.tb.import')}</Button>
-            <LinkButton href="#/concordance">{t('empty.tb.concordance')}</LinkButton>
+            <!-- Terms come from the Source side. -->
+            <LinkButton href={hrefFor('concordance', { side: 'source' })}>{t('empty.tb.concordance')}</LinkButton>
           {/snippet}
         </EmptyCard>
       {:else}
@@ -536,6 +546,9 @@
             <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'translation')}>{t('tb.addTranslation')}</Button>
             <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'source')}>{t('tb.addSynonym')}</Button>
             <Button variant="danger" disabled={busyId === r.id} onclick={() => askDelete(r)}>{t('tb.delete')}</Button>
+            {#if r.concept_id != null && !settled(r)}
+              <LinkButton href={hrefFor('translations', { concept: String(r.concept_id) })}>{t('term.translateNow')}</LinkButton>
+            {/if}
           {/snippet}
           <dl>
             <dt>{t('tb.col.source')}</dt>
@@ -580,7 +593,10 @@
   {/if}
 </div>
 
-<TermImport bind:open={importOpen} project={projectOf(corpusStore.current)} onimported={load} />
+<TermImport bind:open={importOpen} project={projectOf(corpusStore.current)} onimported={() => {
+    void reloadProgress();
+    load();
+  }} />
 
 <Dialog bind:open={confirmOpen} title={t('tb.confirmTitle')}>
   <p class="confirm">{t('tb.confirmBody', { term: toDelete?.src_term ?? '' })}</p>

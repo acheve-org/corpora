@@ -10,8 +10,12 @@ export function toInt(v: unknown, def: number, min = 1, max = Number.MAX_SAFE_IN
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.trunc(n))) : def;
 }
 
-/** Route params a screen was opened with (read once, at construction). */
-export const initialParams = (): Record<string, string> => untrack(() => ({ ...route.params }));
+/**
+ * Route params a screen was opened with (read once, at construction), without the side: that is the screen's
+ * address, not one of its options, so it never makes a screen run its analysis by itself.
+ */
+export const initialParams = (): Record<string, string> =>
+  untrack(() => Object.fromEntries(Object.entries(route.params).filter(([k]) => k !== 'side')));
 
 /** The `{ref, min_freq, pos}` of the last successful Keyness run, for the word cloud. */
 export const keynessMemo = $state.raw<{ last: Record<string, string | number> | null }>({ last: null });

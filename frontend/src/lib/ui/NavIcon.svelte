@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { AreaId } from '../nav';
+  import type { StepId } from '../nav';
 
-  let { name }: { name: AreaId | 'menu' | 'gear' } = $props();
+  let { name }: { name: StepId | 'menu' | 'gear' } = $props();
 </script>
 
 <svg
@@ -17,19 +17,18 @@
   focusable="false"
   data-icon={name}
 >
-  {#if name === 'corpus'}
-    <ellipse cx="12" cy="6" rx="7" ry="3" />
-    <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
-    <path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
-  {:else if name === 'explore'}
-    <circle cx="11" cy="11" r="6.5" />
-    <path d="m16 16 4.5 4.5" />
-  {:else if name === 'terms'}
-    <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
-    <path d="M9 9h6M9 13h6" />
-  {:else if name === 'job'}
+  {#if name === 'project'}
     <rect x="4" y="7" width="16" height="12" rx="2" />
     <path d="M9 7V5h6v2M4 12h16" />
+  {:else if name === 'texts'}
+    <path d="M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+    <path d="M14 3v4h4M9 12h6M9 16h6" />
+  {:else if name === 'termbase'}
+    <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+    <path d="M9 9h6M9 13h6" />
+  {:else if name === 'validate'}
+    <circle cx="12" cy="12" r="8" />
+    <path d="m8.5 12 2.5 2.5 4.5-5" />
   {:else if name === 'settings'}
     <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
     <circle cx="16" cy="7" r="2" />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hrefFor } from '../../router.svelte';
+  import { hrefFor, sideParams } from '../../router.svelte';
   import { t } from '../../i18n';
 
   const tiles = [
@@ -12,7 +12,7 @@
 
 <div class="tiles">
   {#each tiles as x (x.m)}
-    <a class="tile" href={hrefFor('sources-add', { m: x.m })}>
+    <a class="tile" href={hrefFor('sources-add', { m: x.m, ...sideParams() })}>
       <strong>{t(x.title)}</strong>
       <span>{t(x.text)}</span>
     </a>

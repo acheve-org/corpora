@@ -66,4 +66,17 @@ describe('messages fade', () => {
     vi.advanceTimersByTime(MESSAGE_FADE_MS * 2);
     expect(messages.current).toEqual({ text: 'D', kind: 'err' });
   });
+
+  it('carries an action; a message with an action does not fade until the next one replaces it', () => {
+    const action = { label: 'Translate now', href: '#/translations?concept=5' };
+    messages.say('Term added', 'ok', action);
+    expect(messages.current).toEqual({ text: 'Term added', kind: 'ok', action });
+    vi.advanceTimersByTime(MESSAGE_FADE_MS * 5);
+    expect(messages.current).toEqual({ text: 'Term added', kind: 'ok', action });
+    messages.say('Next', 'ok');
+    expect(messages.current).toEqual({ text: 'Next', kind: 'ok' });
+    expect(messages.current).not.toHaveProperty('action');
+    vi.advanceTimersByTime(MESSAGE_FADE_MS);
+    expect(messages.current).toBeNull();
+  });
 });

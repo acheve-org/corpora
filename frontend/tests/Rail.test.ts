@@ -1,34 +1,59 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { route, go } from '../src/lib/router.svelte';
+import { setLang } from '../src/lib/i18n';
+import { progressStore } from '../src/lib/progress.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
+import { project } from './fixtures';
 
 afterEach(() => {
+  setLang('en');
   corpusStore.aligned = false;
   corpusStore.loaded = false;
+  progressStore.settled = 0;
+  progressStore.total = 0;
+  progressStore.loaded = false;
   go('sources');
 });
 
 describe('Rail', () => {
-  it('is a nav landmark with the five areas in order', () => {
+  it('is a nav landmark with the four steps and Settings, in order, with their numbers', () => {
     render(Rail);
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
-    const links = screen.getAllByRole('link').map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Corpus', 'Explore', 'Terms', 'Job', 'Settings']);
+    const links = screen.getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Termbase', 'Validate', 'Settings']);
+    expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual([
+      '1', '2', '3', '4', null,
+    ]);
     expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('every rail entry has an accessible name and a visible label', () => {
     render(Rail);
-    for (const name of ['Corpus', 'Explore', 'Terms', 'Job', 'Settings']) {
+    for (const name of ['Project', 'Texts', 'Termbase', 'Validate', 'Settings']) {
       const link = screen.getByRole('link', { name });
-      expect(link.textContent?.trim()).toBe(name);
+      expect(link.querySelector('.label')?.textContent?.trim()).toBe(name);
       expect(link).toHaveAttribute('title', name);
       expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
     expect(screen.getByRole('button', { name: 'Menu' }).textContent?.trim()).toBe('Menu');
+  });
+
+  it('uses short step labels that fit the rail in Spanish and Italian', async () => {
+    render(Rail);
+    setLang('es');
+    await tick();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
+      'Proyecto', 'Textos', 'Términos', 'Validar', 'Ajustes',
+    ]);
+    setLang('it');
+    await tick();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
+      'Progetto', 'Testi', 'Termini', 'Convalida', 'Opzioni',
+    ]);
   });
 
   it('does not keep reloading language names for a code the API lacks', async () => {
@@ -49,29 +74,102 @@ describe('Rail', () => {
     vi.unstubAllGlobals();
   });
 
-  it('marks only the active area with aria-current', () => {
+  it('marks only the active step with aria-current', () => {
     route.screen = 'keyness';
     render(Rail);
     const current = screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
     expect(current).toHaveLength(1);
-    expect(current[0]).toHaveTextContent('Explore');
+    expect(current[0]).toHaveAttribute('title', 'Termbase');
   });
 
-  it('an area links to its last used screen with its last search', () => {
-    go('concordance', { q: 'x' });
-    go('termbase');
+  it('files the documents under Texts on the Source side and under Termbase on the Target side', async () => {
+    go('sources');
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '#/concordance?q=x');
-    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '#/termbase');
+    const active = () => screen.getAllByRole('link').find((a) => a.getAttribute('aria-current') === 'page');
+    expect(active()).toHaveAttribute('title', 'Texts');
+    go('sources', { side: 'target' });
+    await tick();
+    expect(active()).toHaveAttribute('title', 'Termbase');
+    go('check');
+    await tick();
+    expect(active()).toHaveAttribute('title', 'Validate');
+  });
+
+  it('a step links to its last used screen with its last search', () => {
+    go('concordance', { q: 'x' });
+    go('validate');
+    render(Rail);
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/concordance?q=x&side=source');
+    expect(screen.getByRole('link', { name: 'Validate' })).toHaveAttribute('href', '#/validate');
+    expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '#/overview');
+    expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/languages');
   });
 
-  it('an area whose last screen is hidden links to its first visible tab', () => {
+  it('a step whose last screen is hidden links to its first visible tab', () => {
     go('equivalents');
-    go('termbase');
+    go('validate');
     corpusStore.aligned = false;
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('href')).toMatch(/^#\/concordance/);
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/frequency?side=source');
+  });
+
+  it('the first visible tab keeps the side step 3 was last on', () => {
+    go('equivalents', { side: 'target' });
+    go('validate');
+    corpusStore.aligned = false;
+    render(Rail);
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/sources?side=target');
+  });
+
+  describe('step marks', () => {
+    afterEach(() => {
+      corpusStore.list = [];
+      corpusStore.currentId = null;
+      projectStore.list = [];
+    });
+
+    it('a done step shows the tick and a "done" for screen readers; step 3 shows how far it is', () => {
+      projectStore.list = [project({ id: 7, source_docs: 0 })];
+      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
+      corpusStore.currentId = 1;
+      progressStore.settled = 41;
+      progressStore.total = 57;
+      progressStore.loaded = true;
+      render(Rail);
+      const step1 = screen.getByRole('link', { name: /^Project/ });
+      expect(step1.querySelector('[data-step-done]')).not.toBeNull();
+      expect(step1.querySelector('[data-step-n]')?.textContent?.trim()).toBe('');
+      const sr = [...step1.querySelectorAll('.sr-only')].map((e) => e.textContent?.trim());
+      expect(sr).toEqual(['done']);
+      const step2 = screen.getByRole('link', { name: 'Texts' });
+      expect(step2.querySelector('[data-step-done]')).toBeNull();
+      expect(step2.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
+      const bar = within(screen.getByRole('link', { name: /^Termbase/ })).getByRole('progressbar');
+      expect(bar).toHaveAttribute('aria-valuenow', '41');
+      expect(bar).toHaveAttribute('aria-valuemax', '57');
+      expect(bar).toHaveAccessibleName('41 of 57 settled');
+      expect(screen.getByRole('link', { name: /^Termbase/ })).toHaveAccessibleName('Termbase 41 of 57 settled');
+      expect(step1).toHaveAccessibleName('Project done');
+    });
+
+    it('step 3 is ticked once every entry is settled, without a progress mark', () => {
+      projectStore.list = [project({ id: 7 })];
+      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
+      corpusStore.currentId = 1;
+      progressStore.settled = 57;
+      progressStore.total = 57;
+      progressStore.loaded = true;
+      render(Rail);
+      const step3 = screen.getByRole('link', { name: /^Termbase/ });
+      expect(step3.querySelector('[data-step-done]')).not.toBeNull();
+      expect(within(step3).queryByRole('progressbar')).toBeNull();
+    });
+
+    it('no progress mark before the totals are known, or with an empty termbase', () => {
+      render(Rail);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
   });
 
   describe('Equivalents redirect', () => {

@@ -17,7 +17,7 @@ test('Scope: pill, chip and panel in the page header', async ({ page }) => {
     await page.getByLabel('Pasted text', { exact: true }).fill(text);
     await page.getByLabel('Tags').fill(tag);
     await page.getByRole('button', { name: 'Add text' }).click();
-    await expect(page).toHaveURL(/#\/sources$/);
+    await expect(page).toHaveURL(/#\/sources\?side=source$/);
     await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toBeVisible({ timeout: 60_000 });
   }
 

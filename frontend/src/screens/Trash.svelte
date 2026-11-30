@@ -57,6 +57,7 @@
   import { corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
+  import { reloadProgress } from '../lib/progress.svelte';
   import { projectStore, reloadProjects } from '../lib/projects.svelte';
   import Button from '../lib/ui/Button.svelte';
   import Dialog from '../lib/ui/Dialog.svelte';
@@ -93,6 +94,8 @@
 
   async function refreshApp(): Promise<void> {
     await Promise.all([corpusStore.reload(), reloadProjects()]);
+    // A restored (or removed) term or project changes the job's progress: the rail's marks and the overview.
+    void reloadProgress();
   }
 
   async function act(fn: () => Promise<unknown>, done?: string): Promise<void> {

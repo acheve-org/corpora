@@ -1,32 +1,34 @@
 <script lang="ts">
-  // The working project's two sides, Source and Target: choosing one makes its corpus the working corpus.
+  // Step 3's switch between the working project's two sides, Source and Target: two links that open the same tool
+  // (or that side's last one) on the other side. The working corpus follows the URL (`followRoute`).
   import { corpusStore } from '../corpus.svelte';
   import { languageName } from '../context.svelte';
   import { t } from '../i18n';
-  import { projectOf, sideOf } from '../projects.svelte';
+  import { SHARED_TOOLS } from '../nav';
+  import { projectOf } from '../projects.svelte';
+  import { route, sideHref, sideOfRoute } from '../router.svelte';
   import type { Side } from '../types';
 
   const project = $derived(projectOf(corpusStore.current));
-  const current = $derived(sideOf(corpusStore.current));
+  // A shared tool (Termbase, Translations) covers both sides: neither is current there.
+  const current = $derived(SHARED_TOOLS.includes(route.screen) ? null : sideOfRoute(route.params));
   const sides = $derived(
     project
       ? ([
-          { side: 'source', lang: project.src_lang, id: project.source_corpus_id },
-          { side: 'target', lang: project.tgt_lang, id: project.target_corpus_id },
-        ] satisfies { side: Side; lang: string; id: number }[])
+          { side: 'source', lang: project.src_lang },
+          { side: 'target', lang: project.tgt_lang },
+        ] satisfies { side: Side; lang: string }[])
       : [],
   );
-
-  function choose(id: number): void {
-    if (id !== corpusStore.currentId) void corpusStore.select(id);
-  }
 </script>
 
 {#if project}
   <div class="switch" role="group" aria-label={t('side.group')}>
     {#each sides as s (s.side)}
-      <button type="button" aria-pressed={s.side === current} title={languageName(s.lang)} onclick={() => choose(s.id)}
-        >{t(`side.${s.side}`)} · {s.lang}</button
+      <a
+        href={sideHref(s.side)}
+        aria-current={s.side === current ? 'page' : undefined}
+        title={languageName(s.lang)}>{t(`side.${s.side}`)} · {s.lang}</a
       >
     {/each}
   </div>
@@ -41,9 +43,12 @@
     border-radius: var(--radius);
     background: var(--bg);
   }
-  button {
-    height: 26px; /* literal: fits the 30px gear with the 2px track around it */
+  a {
+    display: inline-flex;
+    align-items: center;
+    height: 26px; /* literal: the switch's 30px height with the 2px track around it */
     padding: 0 var(--s-2);
+    text-decoration: none;
     border: 0;
     border-radius: var(--radius);
     background: transparent;
@@ -52,10 +57,10 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  button:hover {
+  a:hover {
     color: var(--fg);
   }
-  button[aria-pressed='true'] {
+  a[aria-current='page'] {
     background: var(--accent-soft);
     color: var(--accent);
   }

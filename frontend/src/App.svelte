@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { corpusStore } from './lib/corpus.svelte';
+  import { corpusStore, followRoute } from './lib/corpus.svelte';
   import { t } from './lib/i18n';
   import { startJobTracking } from './lib/jobs.svelte';
   import { messages } from './lib/messages.svelte';
-  import { go, route } from './lib/router.svelte';
+  import { SIDED_SCREENS } from './lib/nav';
+  import { go, route, sideOfRoute, sideParams } from './lib/router.svelte';
   import { registerShortcut } from './lib/shortcuts.svelte';
   import { redirectOnce } from './lib/setup.svelte';
   import AppShell from './lib/ui/AppShell.svelte';
+  import CandidateForDialog from './lib/ui/CandidateForDialog.svelte';
   import SetupGate from './lib/ui/SetupGate.svelte';
   import ShortcutHelp from './lib/ui/ShortcutHelp.svelte';
   import type { Component } from 'svelte';
@@ -35,9 +37,11 @@
   import AddDocuments from './screens/AddDocuments.svelte';
   import DocumentReader from './screens/DocumentReader.svelte';
   import Projects from './screens/Projects.svelte';
+  import Overview from './screens/Overview.svelte';
 
   // Screen outlet: every route has its screen.
   const SCREEN_COMPONENTS: Record<ScreenId, Component> = {
+    overview: Overview,
     sources: Sources,
     'sources-add': AddDocuments,
     'sources-read': DocumentReader,
@@ -62,6 +66,11 @@
     trash: Trash,
   };
   const Screen = $derived(SCREEN_COMPONENTS[route.screen]);
+  // A side-scoped screen is rebuilt from its URL on a side switch: its query and options are never carried over (the
+  // other side is another language), and Back brings the search back through its autoRun.
+  const screenKey = $derived(
+    `${route.screen}|${SIDED_SCREENS.includes(route.screen) ? sideOfRoute(route.params) : ''}`,
+  );
 
   let helpOpen = $state(false);
 
@@ -69,6 +78,15 @@
   const redirect = redirectOnce();
   $effect(() => {
     redirect();
+  });
+
+  // The working corpus follows the side in the URL: on a new address, and once the corpus list has loaded (a reload
+  // first comes back to the remembered side, which the URL may not be on).
+  $effect(() => {
+    void route.screen;
+    void route.params.side;
+    void corpusStore.currentId;
+    followRoute();
   });
 
   // Not from inside a modal (the term dialog, the shortcut help): it would navigate behind it.
@@ -79,7 +97,7 @@
     const sel = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
     const fill = sel && sel.length <= 120 ? sel : '';
     // Keep the current search params when already on the concordance.
-    if (route.screen !== 'concordance') go('concordance', fill ? { q: fill } : {});
+    if (route.screen !== 'concordance') go('concordance', { ...sideParams(), ...(fill ? { q: fill } : {}) });
     await tick();
     requestAnimationFrame(() => {
       const input = document.getElementById('cc-query') as HTMLInputElement | null;
@@ -135,8 +153,9 @@
 
 <AppShell>
   <SetupGate>
-    {#key route.screen}<Screen />{/key}
+    {#key screenKey}<Screen />{/key}
   </SetupGate>
 </AppShell>
 <ShortcutHelp bind:open={helpOpen} />
 <TermDialog />
+<CandidateForDialog />

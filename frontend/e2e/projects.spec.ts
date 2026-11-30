@@ -29,8 +29,10 @@ test('a project made with the New project dialog shows its name and pair in the 
   const bar = context(page);
   await expect(bar).toContainText(name);
   await expect(bar).toContainText('es → it');
-  await expect(sideSwitch(page).getByRole('button', { name: 'Source · es' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(sideSwitch(page).getByRole('button', { name: 'Target · it' })).toHaveAttribute('aria-pressed', 'false');
+  // Step 3 opens on the Source side.
+  await openScreen(page, 'Concordance');
+  await expect(sideSwitch(page).getByRole('link', { name: 'Source · es' })).toHaveAttribute('aria-current', 'page');
+  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).not.toHaveAttribute('aria-current');
 });
 
 test('switching: opening another project changes the context', async ({ page }) => {
@@ -52,10 +54,11 @@ test('switching: opening another project changes the context', async ({ page }) 
   await expect(context(page)).toContainText('it → es');
   await expect(context(page).getByText(a, { exact: true })).toHaveCount(0);
   // Opening a project starts on its Source side.
-  await expect(sideSwitch(page).getByRole('button', { name: 'Source · it' })).toHaveAttribute('aria-pressed', 'true');
+  await openScreen(page, 'Concordance');
+  await expect(sideSwitch(page).getByRole('link', { name: 'Source · it' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s Sources', async ({ page }) => {
+test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s documents', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const name = await newProject(page, 'Cards');
   await expect(page.getByRole('button', { name: /^Source · Spanish/ })).toContainText('0 texts to translate');
@@ -63,9 +66,11 @@ test('the project panel shows the Source, Target and Termbase cards; a side card
   await expect(page.getByRole('region', { name: 'Termbase' })).toContainText('0 entries');
 
   await page.getByRole('button', { name: /^Target · Italian/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  // Step 3's Target documents are named Documents (step 2 keeps Sources).
+  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   await expect(context(page)).toContainText(name);
-  await expect(sideSwitch(page).getByRole('button', { name: 'Target · it' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/#\/sources\?side=target$/);
+  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('the notes of a project are saved when the field loses focus', async ({ page }) => {

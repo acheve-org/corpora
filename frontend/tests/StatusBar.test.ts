@@ -76,4 +76,13 @@ describe('StatusBar', () => {
     await tick();
     expect(screen.getByRole('status', { name: 'Status' })).toHaveTextContent('Working…');
   });
+
+  it('shows a message action as a link after the text', async () => {
+    render(StatusBar);
+    messages.say('Term added', 'ok', { label: 'Translate now', href: '#/translations?concept=5' });
+    await tick();
+    const link = screen.getByRole('link', { name: 'Translate now' });
+    expect(link).toHaveAttribute('href', '#/translations?concept=5');
+    expect(screen.getByRole('status', { name: 'Status' })).toContainElement(link);
+  });
 });

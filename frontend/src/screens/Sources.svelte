@@ -10,7 +10,7 @@
   import { del, get, post } from '../lib/api';
   import { act, still, watch, work } from '../lib/addDocuments.svelte';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
-  import { hrefFor } from '../lib/router.svelte';
+  import { hrefFor, sideParams } from '../lib/router.svelte';
   import { t, fmt, fmtDateTime } from '../lib/i18n';
   import { JOBS_DONE, dismissJobs, undismissedJobs } from '../lib/jobs.svelte';
   import { sideOf } from '../lib/projects.svelte';
@@ -454,7 +454,7 @@
           <Button disabled={work.busy !== null || !docs.length} onclick={openDuplicates}>{t('dup.find')}</Button>
           <TmxExport mode="button" />
           <ActionMenu label={t('src.more')} items={[{ label: t('src.reload'), onclick: refresh }]} />
-          <a class="linkbtn" href={hrefFor('sources-add')}>{t('add.add')}</a>
+          <a class="linkbtn" href={hrefFor('sources-add', sideParams())}>{t('add.add')}</a>
         </span>
       {/if}
     </div>
@@ -510,7 +510,7 @@
             <dd>{fmtDateTime(d.added)}</dd>
           </dl>
           <div class="panel-actions">
-            <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id) })}>{t('src.read')}</a>
+            <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id), ...sideParams() })}>{t('src.read')}</a>
             <Button disabled={work.busy !== null} onclick={() => openEdit(d)}>{t('src.edit')}</Button>
             <ActionMenu
               label={t('src.moreFor', { title: d.title })}

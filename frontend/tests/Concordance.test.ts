@@ -10,6 +10,7 @@ import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { setPlatform } from '../src/lib/shortcuts.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { ConcLine } from '../src/lib/types';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
@@ -75,6 +76,7 @@ beforeEach(() => {
   corpusStore.clearScope();
   messages.clear();
   termStore.open = false;
+  candidateFor.open = false;
   go('concordance');
   setPlatform('other');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -403,18 +405,24 @@ describe('Concordance', () => {
     expect(termStore.ctx).toMatchObject({ project_id: 7, src_lang: 'es', tgt_lang: 'fr' });
   });
 
-  it('on the Target side offers no + Term and Mod+E does nothing', async () => {
+  it('on the Target side offers Add as candidate for… instead of + Term, and Mod+E opens the picker', async () => {
     corpusStore.currentId = 2;
     render(TermDialog);
     render(Concordance);
     expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
     await search('casa');
+    // The query button: the searched word.
+    await fireEvent.click(screen.getByRole('button', { name: 'Add as candidate for…' }));
+    expect(candidateFor).toMatchObject({ open: true, word: 'casa' });
+    candidateFor.open = false;
     await fireEvent.click(bodyRows()[0]);
     expect(screen.getByRole('region', { name: 'Selected hit' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add term/ })).toBeNull();
     await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
     await tick();
     expect(termStore.open).toBe(false);
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(line(1).node);
   });
 
   it('Mod+K focuses the query input', async () => {
@@ -493,6 +501,27 @@ describe('Concordance', () => {
     expect(within(dlg).getByLabelText('Translation')).toHaveValue('La casa grande');
   });
 
+  it('on the Target side, Mod+E never takes text from the aligned (source-language) column: it uses the hit', async () => {
+    corpusStore.currentId = 2;
+    corpusStore.aligned = true;
+    bi.body = { total: 1, lines: [line(1, { source: 'La casa grande', target: 'Il grande palazzo' })] };
+    render(Concordance);
+    await fireEvent.click(screen.getByRole('switch', { name: 'Source + target' }));
+    await search('casa');
+    await fireEvent.click(bodyRows()[0]);
+    selectText(bodyRows()[0].querySelector('.tgt')!);
+    await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
+    await tick();
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(line(1).node);
+    candidateFor.open = false;
+    // The strip's button follows the same rule.
+    const strip = screen.getByRole('region', { name: 'Selected hit' });
+    selectText(strip.querySelector('[data-side="target"]')!);
+    await fireEvent.click(within(strip).getByRole('button', { name: /^Add as candidate for…/ }));
+    expect(candidateFor.word).toBe(line(1).node);
+  });
+
   it('Mod+E uses text selected in the detail strip as the source term', async () => {
     render(TermDialog);
     render(Concordance);
@@ -558,6 +587,30 @@ describe('Concordance', () => {
     await waitFor(() => expect(messages.current?.kind).toBe('err'));
     expect(window.location.hash).toContain('q=casa');
     expect(window.location.hash).not.toContain('ca(');
+  });
+
+  it('switching side starts an empty form; Back brings the Source search back on the Source corpus', async () => {
+    go('concordance', { side: 'source' });
+    render(App);
+    await waitFor(() => expect(queryInput()).toBeInTheDocument());
+    await search('casa');
+    expect(route.params.q).toBe('casa');
+    go('concordance', { side: 'target' });
+    await waitFor(() => expect(corpusStore.currentId).toBe(2));
+    await waitFor(() => expect(corpusStore.loaded).toBe(true));
+    await tick();
+    expect(queryInput().value).toBe('');
+    expect(bodyRows()).toHaveLength(0);
+    const before = searches().length;
+    window.history.back();
+    await waitFor(() => expect(route.params.side).toBe('source'));
+    await waitFor(() => expect(queryInput().value).toBe('casa'));
+    await waitFor(() => expect(screen.queryByText(/hits ·/)).toBeInTheDocument());
+    const runs = searches().slice(before);
+    expect(runs.length).toBeGreaterThan(0);
+    // Never on the Target corpus: the search comes back against the Source side.
+    expect(runs.every((c) => c.path === '/api/corpora/1/concordance')).toBe(true);
+    expect(corpusStore.currentId).toBe(1);
   });
 
   it('persists the query and options in route params when searching', async () => {

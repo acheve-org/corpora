@@ -7,7 +7,7 @@ describe('MethodTiles', () => {
     render(MethodTiles);
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
-      '#/sources/add?m=web', '#/sources/add?m=up', '#/sources/add?m=paste',
+      '#/sources/add?m=web&side=source', '#/sources/add?m=up&side=source', '#/sources/add?m=paste&side=source',
     ]);
   });
 

@@ -140,7 +140,7 @@ describe('Termbase empty', () => {
   it('Import a glossary opens the import dialog; the other action links to the Concordance', async () => {
     render(Termbase);
     await screen.findByText('No entries here yet.');
-    expect(screen.getByRole('link', { name: 'Add terms from the Concordance' })).toHaveAttribute('href', '#/concordance');
+    expect(screen.getByRole('link', { name: 'Add terms from the Concordance' })).toHaveAttribute('href', '#/concordance?side=source'); // terms come from the Source side
     await fireEvent.click(screen.getByRole('button', { name: 'Import a glossary' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
@@ -159,6 +159,6 @@ describe('Candidates empty', () => {
   it('links to the Frequency list', async () => {
     render(Candidates);
     expect(screen.getByText('No candidates yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency');
+    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency?side=source'); // the side Candidates is on
   });
 });

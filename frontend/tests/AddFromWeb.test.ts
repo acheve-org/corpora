@@ -119,7 +119,7 @@ describe('From the web: one page', () => {
       tags: 'law', text_type: '', doc_date: '', author: '', line_hashes: '',
     });
     await waitFor(() => expect(route.screen).toBe('sources'));
-    expect(window.location.hash).toBe('#/sources');
+    expect(window.location.hash).toBe('#/sources?side=source');
     expect(draft.preview).toBeNull();
   });
 

@@ -1,5 +1,6 @@
 import { post } from './api';
-import { canAddTerms, CORPUS_CHANGED, corpusStore } from './corpus.svelte';
+import { openCandidateFor } from './candidateFor.svelte';
+import { CORPUS_CHANGED, corpusStore, termAction } from './corpus.svelte';
 import { t } from './i18n';
 import { messages } from './messages.svelte';
 import { projectOf } from './projects.svelte';
@@ -139,10 +140,19 @@ export function setTranslation(item: string, translation: string): void {
   }
 }
 
-/** Accept: saved directly when a translation was typed, otherwise the add-term dialog opens prefilled. */
+/**
+ * Accept: saved directly when a translation was typed, otherwise the add-term dialog opens prefilled. On the Target
+ * side the word becomes a candidate translation of an entry instead: the *Add as candidate for…* picker opens.
+ * True only when a term was saved here.
+ */
 export async function accept(c: Candidate): Promise<boolean> {
   const p = projectOf(corpusStore.current);
-  if (!p || !canAddTerms()) return false;
+  const action = termAction();
+  if (!p || !action) return false;
+  if (action === 'candidate') {
+    openCandidateFor(c.item);
+    return false;
+  }
   const tr = c.translation.trim();
   if (!tr) {
     openTerm({ source: c.item, pos: c.pos, origin: c.origin === 'ngram' ? 'ngram' : c.origin, example: c.example });

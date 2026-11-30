@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row extends { item: string; pos?: string }">
   import { type Flagged, visible } from '../lib/candidates.svelte';
-  import { canAddTerms } from '../lib/corpus.svelte';
+  import { openCandidateFor } from '../lib/candidateFor.svelte';
+  import { termAction } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
@@ -43,9 +44,9 @@
     ...columns.slice(0, 1),
     ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '9rem' }] : []),
     ...columns.slice(1),
-    // Without review the column only holds `+ Term`, which the target side does not offer.
-    ...(onterm && (review || canAddTerms())
-      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: review ? '13rem' : '6rem' }]
+    // Without review the column only holds `+ Term` (Source) or *Add as candidate for…* (Target).
+    ...(onterm && (review || termAction())
+      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: review ? '13rem' : termAction() === 'candidate' ? '12rem' : '6rem' }]
       : []),
   ]);
   const numeric = (r: Row, k?: string): number | null => {
@@ -70,6 +71,16 @@
       freq={numeric(row, 'freq')}
       flags={flagged(row)}
     />
+  {:else if col.key === TERM_KEY && termAction() === 'candidate'}
+    <button
+      type="button"
+      class="term"
+      title={t('cf.actionHint')}
+      onclick={(e) => {
+        e.stopPropagation();
+        openCandidateFor(row.item);
+      }}>{t('cf.action')}</button
+    >
   {:else if col.key === TERM_KEY}
     <button
       type="button"

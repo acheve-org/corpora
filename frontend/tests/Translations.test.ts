@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Translations from '../src/screens/Translations.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
+import { progressStore } from '../src/lib/progress.svelte';
 import { setLang } from '../src/lib/i18n';
 import { go, route } from '../src/lib/router.svelte';
 import type { CompareRow, TranslationCandidate, Worklist, WorklistItem } from '../src/lib/types';
@@ -187,6 +188,18 @@ describe('Translations', () => {
     expect(compareCalls()[1].body).toEqual({ candidates: ['portaledge', 'tenda pensile'] });
   });
 
+  it('reloads the worklist totals after a removal (it can unsettle the entry)', async () => {
+    await ready();
+    // On the server, removing the approved candidate unsettled an entry.
+    worklist = { ...worklist, settled: 11 };
+    const before = calls.length;
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove amache' }));
+    await waitFor(() =>
+      expect(calls.slice(before).some((c) => c.method === 'GET' && c.path === '/api/projects/7/translations')).toBe(true),
+    );
+    await waitFor(() => expect(progressStore.settled).toBe(11));
+  });
+
   it('shows the lines of the candidate clicked, with a way to all of them on the Target side', async () => {
     await ready();
     await fireEvent.click(screen.getByRole('button', { name: 'amache' }));
@@ -195,11 +208,10 @@ describe('Translations', () => {
     expect(conc.params.get('q')).toBe('amaca');
     expect(conc.params.get('unit')).toBe('lemma');
     expect(conc.params.get('limit')).toBe('20');
-    // A button, not a link: an address cannot carry the working side, so a new tab would search the other one.
     expect(screen.queryByRole('link', { name: /All lines/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /All lines/ }));
     await waitFor(() => expect(route.screen).toBe('concordance'));
-    expect(route.params).toEqual({ q: 'amaca', unit: 'lemma' });
+    expect(route.params).toEqual({ q: 'amaca', unit: 'lemma', side: 'target' });
     expect(corpusStore.currentId).toBe(2);
   });
 

@@ -82,6 +82,14 @@ test('at 390px Projects shows the list first, then the project panel with Back a
   await expect(page.getByRole('region', { name: 'Termbase' })).toBeVisible();
   await expect(page.locator('table')).toHaveCount(0);
   expect(await noHorizontalScroll(page)).toBe(true);
+
+  // The Target card opens step 3 on the Target side: its switch fits the tab row without scrolling sideways.
+  await page.getByRole('button', { name: /^Target · Italian/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
+  const sw = page.getByRole('group', { name: 'Section screens' }).getByRole('group', { name: 'Side' });
+  await expect(sw.getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');
+  await expect(sw.getByRole('link', { name: 'Source · es' })).toBeVisible();
+  expect(await noHorizontalScroll(page)).toBe(true);
 });
 
 test('at 640px the Concordance shows the full toolbar', async ({ page }) => {

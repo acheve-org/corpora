@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Trash from '../src/screens/Trash.svelte';
+import { reloadProgress } from '../src/lib/progress.svelte';
+
+vi.mock('../src/lib/progress.svelte', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/lib/progress.svelte')>()),
+  reloadProgress: vi.fn(async () => {}),
+}));
 
 const LIST = {
   retention_days: 30,
@@ -56,6 +62,14 @@ describe('Trash screen', () => {
 });
 
 describe('Trashed projects', () => {
+  it('refreshes the job progress after a restore (a restored term can change the settled count)', async () => {
+    vi.mocked(reloadProgress).mockClear();
+    render(Trash);
+    const row = (await screen.findByText('Acme')).closest('tr')!;
+    await fireEvent.click(within(row).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(reloadProgress).toHaveBeenCalled());
+  });
+
   it('shows a trashed project as one row, with its pair, and restores it whole', async () => {
     render(Trash);
     const name = await screen.findByText('Acme');

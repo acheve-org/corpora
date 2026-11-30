@@ -1,6 +1,6 @@
 # Validate a translation
 
-The **Validate** screen (**Job** > Validate) checks a finished translation against its source text. It answers two
+The **Validate** screen (step **4 Validate**) checks a finished translation against its source text. It answers two
 questions:
 - Does the translation use the translations settled in the termbase?
 - Does it read the way the Target reference documents do?

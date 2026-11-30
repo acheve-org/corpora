@@ -52,64 +52,81 @@ export async function pickProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 }
 
-/** The header's Source / Target switch. */
-export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Working in' }).getByRole('group', { name: 'Side' });
+/** Step 3's Source / Target switch, at the start of its tab row. */
+export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Section screens' }).getByRole('group', { name: 'Side' });
 
-/** Switches the working side with the header switch (`Source · es` / `Target · it`). */
+/**
+ * Switches side with step 3's switch (`Source · es` / `Target · it`), opening step 3 first when another step is shown.
+ * It keeps the tool open when the other side has it (otherwise that side's first tool: Documents on Target, Frequency
+ * list on Source).
+ */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
-  const button = sideSwitch(page).getByRole('button', { name: side === 'source' ? /^Source · / : /^Target · / });
-  await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  if (!(await sideSwitch(page).isVisible())) {
+    await railStep(page, 'Termbase').click();
+    await expect(sideSwitch(page)).toBeVisible();
+  }
+  const link = sideSwitch(page).getByRole('link', { name: side === 'source' ? /^Source · / : /^Target · / });
+  await link.click();
+  await expect(link).toHaveAttribute('aria-current', 'page');
 }
 
 /**
- * Starts a fresh Spanish → Italian project (named after `prefix`, made unique), opens it on Sources
- * and chooses `side` (Source by default). Returns the project's name.
+ * Starts a fresh Spanish → Italian project (named after `prefix`, made unique) and opens the documents of `side`
+ * (Source by default: step 2; Target: step 3). Returns the project's name.
  */
 export async function startProject(page: Page, prefix: string, side: Side = 'source'): Promise<string> {
   const name = await newProject(page, prefix);
-  // The Source card opens the Source side on Sources, whether or not the project is current yet
-  // (the header switch is also "Source · …"; the card alone says "texts to translate").
-  await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  // A side card opens that side's documents, whether or not the project is current yet.
+  const card = side === 'source' ? /^Source · .*to translate/ : /^Target · .*reference document/;
+  await page.getByRole('button', { name: card }).click();
+  // Step 2's documents are named Sources; step 3's Target documents, Documents.
+  await expect(page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
-  if (side === 'target') await chooseSide(page, 'target');
+  if (side === 'target') await expect(sideSwitch(page).getByRole('link', { name: /^Target · / })).toHaveAttribute('aria-current', 'page');
   return name;
 }
 
+/**
+ * A step of the rail by its label: its name may go on with "done" (a finished step) or step 3's progress
+ * ("3 of 5 settled").
+ */
+export const railStep = (page: Page, step: string) =>
+  page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${step}( |$)`) });
+
 // Display names are English UI strings: call openScreen while the interface is in English.
-const AREA_OF: Record<string, string> = {
-  Sources: 'Corpus',
-  Concordance: 'Explore',
-  Collocations: 'Explore',
-  'N-grams': 'Explore',
-  'Frequency list': 'Explore',
-  'Dispersion plot': 'Explore',
-  Keyness: 'Explore',
-  'Word cloud': 'Explore',
-  'Related terms': 'Explore',
-  Equivalents: 'Explore',
-  'Segment lookup': 'Explore',
-  Termbase: 'Terms',
-  Translations: 'Terms',
-  Candidates: 'Terms',
-  'Check text': 'Terms',
-  Job: 'Job',
-  Validate: 'Job',
+const STEP_OF: Record<string, string> = {
+  Overview: 'Project',
+  Sources: 'Texts',
+  Concordance: 'Termbase',
+  Collocations: 'Termbase',
+  'N-grams': 'Termbase',
+  'Frequency list': 'Termbase',
+  'Dispersion plot': 'Termbase',
+  Keyness: 'Termbase',
+  'Word cloud': 'Termbase',
+  'Related terms': 'Termbase',
+  Equivalents: 'Termbase',
+  'Segment lookup': 'Termbase',
+  Candidates: 'Termbase',
+  Job: 'Termbase',
+  Termbase: 'Termbase',
+  Translations: 'Termbase',
+  Validate: 'Validate',
+  'Check text': 'Validate',
   Languages: 'Settings',
   Projects: 'Settings',
   'Backup and Trash': 'Settings',
 };
 
-/** Single-screen areas have no tab strip. */
-const SINGLE = new Set(['Corpus']);
+/** Single-screen steps have no tab strip. */
+const SINGLE = new Set(['Project', 'Texts']);
 
-/** Opens a screen by its display name: the rail area first, then its tab (through More when folded). */
+/** Opens a screen by its display name: the rail step first, then its tab (through More when folded). */
 export async function openScreen(page: Page, name: string): Promise<void> {
-  const area = AREA_OF[name];
-  if (!area) throw new Error(`Unknown screen: ${name}`);
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: area, exact: true }).click();
-  if (SINGLE.has(area)) {
+  const step = STEP_OF[name];
+  if (!step) throw new Error(`Unknown screen: ${name}`);
+  await railStep(page, step).click();
+  if (SINGLE.has(step)) {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     return;
   }
@@ -117,8 +134,8 @@ export async function openScreen(page: Page, name: string): Promise<void> {
   await expect(strip).toBeVisible();
   const tab = strip.getByRole('link', { name, exact: true });
   const more = strip.getByRole('button', { name: 'More' });
-  // The strip measures itself after it renders, and right after a change of area it may still show the previous
-  // area's More for a moment: retry until the tab itself is visible, opening More only when it is really there.
+  // The strip measures itself after it renders, and right after a change of step it may still show the previous
+  // step's More for a moment: retry until the tab itself is visible, opening More only when it is really there.
   await expect(async () => {
     if (await tab.isVisible()) return;
     await more.click({ timeout: 1_000 });

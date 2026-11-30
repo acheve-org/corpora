@@ -177,7 +177,7 @@ describe('Sources', () => {
 
   it('offers + Add documents and Find near-duplicates in the toolbar', async () => {
     await ready();
-    expect(screen.getByRole('link', { name: '+ Add documents' })).toHaveAttribute('href', '#/sources/add');
+    expect(screen.getByRole('link', { name: '+ Add documents' })).toHaveAttribute('href', '#/sources/add?side=source');
     expect(screen.getByRole('button', { name: 'Find near-duplicates' })).toBeEnabled();
     expect(screen.queryAllByRole('link', { name: /From the web/ }).length).toBe(0);
   });
@@ -217,8 +217,8 @@ describe('Sources', () => {
     expect(empty.closest('.ready')).not.toBeNull(); // a quiet hint, not a card
     expect(screen.getByText('Choose how to add documents below.')).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    for (const m of ['web', 'up', 'paste']) expect(hrefs).toContain(`#/sources/add?m=${m}`);
-    expect(hrefs).not.toContain('#/sources/add?m=al');
+    for (const m of ['web', 'up', 'paste']) expect(hrefs).toContain(`#/sources/add?m=${m}&side=source`);
+    expect(hrefs).not.toContain('#/sources/add?m=al&side=source');
     expect(screen.getByRole('button', { name: 'Find near-duplicates' })).toBeDisabled();
   });
 
@@ -270,7 +270,7 @@ describe('Sources', () => {
       await ready();
       await fireEvent.click(bodyRows()[1]);
       const p = screen.getByRole('complementary', { name: 'Doc 2' });
-      expect(within(p).getByRole('link', { name: 'Read' })).toHaveAttribute('href', '#/sources/read?doc=2');
+      expect(within(p).getByRole('link', { name: 'Read' })).toHaveAttribute('href', '#/sources/read?doc=2&side=source');
     });
 
     it('Esc closes the panel and clears the selection', async () => {

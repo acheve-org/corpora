@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Collocations from '../src/screens/Collocations.svelte';
 import Equivalents from '../src/screens/Equivalents.svelte';
@@ -6,6 +6,7 @@ import Frequency from '../src/screens/Frequency.svelte';
 import Keyness from '../src/screens/Keyness.svelte';
 import Ngrams from '../src/screens/Ngrams.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
@@ -152,8 +153,18 @@ describe('Frequency', () => {
     render(Frequency);
     await click('Show');
     await fireEvent.click(await screen.findByRole('link', { name: 'casa' }));
-    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma&side=source');
     expect(route.screen).toBe('concordance');
+  });
+
+  it('a word keeps the side of the results it is in', async () => {
+    go('frequency', { side: 'target' });
+    render(Frequency);
+    await click('Show');
+    const word = await screen.findByRole('link', { name: 'casa' });
+    expect(word).toHaveAttribute('href', '#/concordance?q=casa&unit=lemma&side=target');
+    await fireEvent.click(word);
+    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma&side=target');
   });
 
   it('sorts numeric columns numerically', async () => {
@@ -185,13 +196,20 @@ describe('Frequency', () => {
     expect(termStore.ctx?.origin).toBe('frequency');
   });
 
-  it('on the Target side offers no + Term, but keeps Drop', async () => {
+  it('on the Target side offers Add as candidate for… instead of + Term, and keeps Drop', async () => {
     corpusStore.currentId = 2;
     render(Frequency);
     await click('Show');
     await waitFor(() => expect(bodyRows()).toHaveLength(3));
     expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Drop' })).toHaveLength(3);
+    const add = screen.getAllByRole('button', { name: 'Add as candidate for…' });
+    expect(add).toHaveLength(3);
+    await fireEvent.click(add[0]);
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(within(bodyRows()[0]).getAllByRole('gridcell')[0].textContent?.trim());
+    expect(termStore.open).toBe(false);
+    candidateFor.open = false;
   });
 
   it('keeps previous rows and the form on an error, and reports it', async () => {
@@ -325,7 +343,7 @@ describe('Collocations', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^Co-occ/ }));
     expect(firstCol()).toEqual(['grande', 'vieja']); // 3 < 10
     await fireEvent.click(screen.getByRole('link', { name: 'vieja' }));
-    expect(window.location.hash).toBe('#/concordance?q=vieja&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=vieja&unit=lemma&side=source');
   });
 });
 
@@ -352,7 +370,7 @@ describe('Ngrams', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^Freq/ }));
     expect(firstCol()).toEqual(['de la casa', 'en el']); // 5 < 12
     await fireEvent.click(screen.getByRole('link', { name: 'de la casa' }));
-    expect(window.location.hash).toBe('#/concordance?q=de%20la%20casa&unit=form');
+    expect(window.location.hash).toBe('#/concordance?q=de%20la%20casa&unit=form&side=source');
   });
 });
 
@@ -385,7 +403,7 @@ describe('Keyness', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^LL/ }));
     expect(firstCol()).toEqual(['contrato', 'cláusula']); // 40.5 < 90.1
     await fireEvent.click(screen.getByRole('link', { name: 'contrato' }));
-    expect(window.location.hash).toBe('#/concordance?q=contrato&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=contrato&unit=lemma&side=source');
   });
 
   it('a restored route runs once, after the reference choices are known', async () => {
@@ -544,5 +562,16 @@ describe('WordCloud', () => {
     await click('Draw');
     await waitFor(() => expect(drawn).toEqual(['contrato']));
     expect(hits('keyness')[1].params.get('limit')).toBe('80');
+  });
+});
+
+describe('initialParams', () => {
+  it('leaves out the side: it is the address, not an option, so it never runs an analysis by itself', async () => {
+    const { go } = await import('../src/lib/router.svelte');
+    const { initialParams } = await import('../src/lib/explore.svelte');
+    go('frequency', { side: 'target' });
+    expect(initialParams()).toEqual({});
+    go('frequency', { side: 'target', unit: 'form' });
+    expect(initialParams()).toEqual({ unit: 'form' });
   });
 });

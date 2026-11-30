@@ -5,7 +5,7 @@
   import { findText } from '../lib/findText';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
-  import { go, route } from '../lib/router.svelte';
+  import { go, route, sideParams } from '../lib/router.svelte';
   import type { Doc, DocBlocks, Facets } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
@@ -239,7 +239,7 @@
       await del(`/api/documents/${d.id}`);
       messages.say(t('src.docRemoved'), 'ok');
       if (corpusStore.currentId === d.corpus_id) corpusStore.reload().catch(fail);
-      go('sources');
+      go('sources', sideParams());
     } catch (err) {
       fail(err);
     } finally {

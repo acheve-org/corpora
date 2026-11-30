@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Job from '../src/screens/Job.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { analysis } from '../src/lib/analysis.svelte';
 import { stopAllJobs } from '../src/lib/jobs.svelte';
@@ -288,7 +289,7 @@ describe('Job', () => {
     expect(termStore.draft.src_term).toBe('el contrato de');
   });
 
-  it('on the Target side the report rows offer no + Term, but keep Drop', async () => {
+  it('on the Target side the report rows offer Add as candidate for… instead of + Term, and keep Drop', async () => {
     corpusStore.currentId = 2;
     render(Job);
     await runToReport();
@@ -296,6 +297,9 @@ describe('Job', () => {
     expect(within(gapRow).queryByRole('button', { name: '+ Term' })).toBeNull();
     expect(within(gapRow).getByRole('button', { name: 'Drop' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
+    await fireEvent.click(within(gapRow).getByRole('button', { name: 'Add as candidate for…' }));
+    expect(candidateFor).toMatchObject({ open: true, word: 'fianza' });
+    candidateFor.open = false;
   });
 
   it('a failed job shows its error and re-enables the button', async () => {
