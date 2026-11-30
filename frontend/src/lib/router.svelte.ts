@@ -1,6 +1,6 @@
 import { SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, allStepTabs, stepOf, toolOnSide, type StepId } from './nav';
 import { hrefFor, parse, type ScreenId } from './routes';
-import { corpusStore } from './corpus.svelte';
+import { CORPUS_CHANGED, corpusStore, followRoute } from './corpus.svelte';
 import { sideOf } from './projects.svelte';
 import type { Side } from './types';
 
@@ -57,7 +57,27 @@ function remember(screen: ScreenId, params: Record<string, string>): void {
 
 remember(initial.screen, initial.params);
 
+// Params that name something of one project (an entry on the bench, a document): another project has none of them.
+const PROJECT_IDS = ['concept', 'doc'];
+
+const withoutIds = (params: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(params).filter(([k]) => !PROJECT_IDS.includes(k)));
+
+/** On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids. */
+function forgetProjectIds(e: Event): void {
+  const { id, from } = (e as CustomEvent<{ id: number | null; from: number | null }>).detail ?? {};
+  const projectOf = (x: number | null | undefined) => corpusStore.list.find((c) => c.id === x)?.project_id ?? null;
+  if (projectOf(from) === projectOf(id)) return;
+  for (const key of Object.keys(lastParams) as ScreenId[]) lastParams[key] = withoutIds(lastParams[key] ?? {});
+  for (const v of [...Object.values(lastScreen), ...Object.values(lastTool)]) v.params = withoutIds(v.params);
+}
+
+window.addEventListener(CORPUS_CHANGED, forgetProjectIds);
+
 function sync(): void {
+  // The working corpus follows the new address before the screen is rebuilt for it: a remounted screen's autoRun then
+  // waits for that side's corpus (`select` clears `loaded` at once) instead of running on the side being left.
+  followRoute();
   const r = parse(window.location.hash);
   route.screen = r.screen;
   route.params = r.params;

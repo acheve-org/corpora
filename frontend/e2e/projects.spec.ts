@@ -58,7 +58,7 @@ test('switching: opening another project changes the context', async ({ page }) 
   await expect(sideSwitch(page).getByRole('link', { name: 'Source · it' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s Sources', async ({ page }) => {
+test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s documents', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const name = await newProject(page, 'Cards');
   await expect(page.getByRole('button', { name: /^Source · Spanish/ })).toContainText('0 texts to translate');
@@ -66,7 +66,8 @@ test('the project panel shows the Source, Target and Termbase cards; a side card
   await expect(page.getByRole('region', { name: 'Termbase' })).toContainText('0 entries');
 
   await page.getByRole('button', { name: /^Target · Italian/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  // Step 3's Target documents are named Documents (step 2 keeps Sources).
+  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   await expect(context(page)).toContainText(name);
   await expect(page).toHaveURL(/#\/sources\?side=target$/);
   await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');

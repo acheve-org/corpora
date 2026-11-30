@@ -280,6 +280,19 @@ describe('TabStrip', () => {
       expect(screen.getByRole('link', { name: 'Documenti' })).toBeInTheDocument();
     });
 
+    it('measures the tabs again on a side switch (both sides have as many tools)', async () => {
+      go('concordance', { side: 'source' });
+      render(TabStrip, { step: 'termbase' });
+      await tick();
+      await tick();
+      const before = measured;
+      go('concordance', { side: 'target' });
+      await tick();
+      await tick();
+      expect(tabNames()[0]).toBe('Documents');
+      expect(measured).toBeGreaterThan(before);
+    });
+
     it('never folds Termbase and Translations under More', async () => {
       go('cloud', { side: 'source' });
       render(TabStrip, { step: 'termbase' });

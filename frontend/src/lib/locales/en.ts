@@ -130,7 +130,6 @@ export const en: Messages = {
   'chk.legend': 'Underlined: termbase term (hover for the translation). Struck through with ⚠: forbidden translation.',
   'nav.job': 'Job',
   'nav.projects': 'Projects',
-  'nav.group.settings': 'Settings',
   'nav.step.project': 'Project',
   'nav.step.texts': 'Texts',
   'nav.step.termbase': 'Termbase',

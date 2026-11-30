@@ -130,7 +130,6 @@ export const it: Messages = {
   'chk.legend': 'Sottolineato: termine della base terminologica (passa il cursore per vedere la traduzione). Barrato con ⚠: traduzione vietata.',
   'nav.job': 'Incarico',
   'nav.projects': 'Progetti',
-  'nav.group.settings': 'Impostazioni',
   'nav.step.project': 'Progetto',
   'nav.step.texts': 'Testi',
   'nav.step.termbase': 'Termini',

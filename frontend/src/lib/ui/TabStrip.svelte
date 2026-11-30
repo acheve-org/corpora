@@ -87,11 +87,12 @@
     return () => ro.disconnect();
   });
 
-  // Tab names change with the language, the tab list with the corpus and the side, and the switch comes and goes with
-  // the project: measure again once the DOM has caught up.
+  // Tab names change with the language, the tab list with the corpus and the side (both sides have as many tools, so
+  // it is the tabs themselves that count, not their number), and the switch comes and goes with the project: measure
+  // again once the DOM has caught up.
   $effect(() => {
     void locale.code;
-    void tabs.length;
+    void tabs.join(',');
     void hasSwitch;
     if (!measure) return;
     tick().then(remeasure);

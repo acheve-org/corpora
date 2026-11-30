@@ -35,7 +35,7 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await expect(page.getByRole('heading', { level: 1, name: 'Concordance' })).toBeVisible();
   await expect(page).toHaveURL(/#\/concordance\?side=target$/);
   await page.getByRole('group', { name: 'Section screens' }).getByRole('link', { name: 'Documents', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   const title = unique('Riferimento');
   await pasteText(page, 'Il parco eolico produce energia pulita. Il parco eolico della sierra è nuovo.', {
     title,

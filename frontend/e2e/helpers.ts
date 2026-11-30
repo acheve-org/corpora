@@ -57,7 +57,8 @@ export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Secti
 
 /**
  * Switches side with step 3's switch (`Source · es` / `Target · it`), opening step 3 first when another step is shown.
- * It keeps the tool open when the other side has it (otherwise that side's last tool).
+ * It keeps the tool open when the other side has it (otherwise that side's first tool: Documents on Target, Frequency
+ * list on Source).
  */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
   if (!(await sideSwitch(page).isVisible())) {
@@ -78,7 +79,8 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
   // A side card opens that side's documents, whether or not the project is current yet.
   const card = side === 'source' ? /^Source · .*to translate/ : /^Target · .*reference document/;
   await page.getByRole('button', { name: card }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  // Step 2's documents are named Sources; step 3's Target documents, Documents.
+  await expect(page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
   if (side === 'target') await expect(sideSwitch(page).getByRole('link', { name: /^Target · / })).toHaveAttribute('aria-current', 'page');
   return name;

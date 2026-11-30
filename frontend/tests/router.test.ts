@@ -171,6 +171,34 @@ describe('stepHref', () => {
   });
 });
 
+describe('a project change', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('forgets the remembered ids of the previous project (an entry on the bench, a document)', async () => {
+    const { go, stepHref, screenHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    const side = (id: number, project: number, role: 'source' | 'target') => ({
+      id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role, docs: 1, tokens: 1,
+    });
+    corpusStore.list = [side(1, 7, 'source'), side(2, 7, 'target'), side(3, 8, 'source'), side(4, 8, 'target')];
+    go('sources-read', { side: 'source', doc: '12' });
+    go('translations', { concept: '5', filter: 'all' });
+    go('validate');
+    expect(stepHref('termbase')).toBe('#/translations?concept=5&filter=all');
+    // Another side of the same project keeps them.
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 2, from: 1 } }));
+    expect(stepHref('termbase')).toBe('#/translations?concept=5&filter=all');
+    // Another project drops them, and keeps the rest.
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 2 } }));
+    expect(stepHref('termbase')).toBe('#/translations?filter=all');
+    expect(screenHref('translations')).toBe('#/translations?filter=all');
+    expect(screenHref('sources-read')).toBe('#/sources/read?side=source');
+    corpusStore.list = [];
+  });
+});
+
 describe('sideHref and lastSide', () => {
   beforeEach(() => {
     location.hash = '';

@@ -236,6 +236,9 @@
     } catch (err) {
       messages.say(errMsg(err), 'err');
     }
+    // A removal can unsettle the entry (its approved translation gone): the worklist totals, and with them the job's
+    // progress, are read again.
+    await refresh(false);
   }
 
   async function saveAndNext(): Promise<void> {

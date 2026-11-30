@@ -147,6 +147,27 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['sources-add', {}],
+    ['sources-read', { doc: '7' }],
+  ] as const)('on the Target side, %s has the back link in place of the tabs', async (id, params) => {
+    go(id, { ...params, side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('link', { name: '← Documents' })).toHaveAttribute('href', '#/sources?side=target');
+    expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
+  });
+
+  it('names the step-3 Target documents Documents in the hidden title (step 2 keeps Sources)', async () => {
+    go('sources', { side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Documents');
+    go('sources', { side: 'source' });
+    await tick();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sources');
+  });
+
   it('has no back link on Sources', async () => {
     go('sources');
     render(PageHeader);

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { chooseSide, createProject, escapeRegExp, openScreen, pickProject, railStep, unique } from './helpers';
+import { chooseSide, createProject, escapeRegExp, openScreen, pickProject, railStep, sideSwitch, unique } from './helpers';
 
 // Words chosen to lemmatise predictably with the small (sm) spaCy models the e2e run uses: "hamaca" (es_core_news_sm)
 // and "portaledge" (it_core_news_sm) keep their written forms as lemmas in these sentences, so a lemma search finds them.
@@ -77,4 +77,38 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await openScreen(page, 'Overview');
   const steps = page.getByRole('list', { name: 'The steps of the job' });
   await expect(steps.getByRole('listitem', { name: 'Termbase' })).toContainText('1 entry, 0 settled · 1 target document');
+});
+
+test('a side switch starts the Concordance empty; Back brings the Source search back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const name = unique('Sides');
+  const project = await createProject(page.request, { name, src: 'es', tgt: 'it' });
+  await addText(page.request, project.source_corpus_id, unique('pared'), SOURCE);
+  await addText(page.request, project.target_corpus_id, unique('parete'), TARGET);
+
+  await page.goto('/#/projects');
+  await page.reload();
+  await pickProject(page, name);
+  await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+
+  await openScreen(page, 'Concordance');
+  await page.getByLabel('Word or phrase').fill('hamaca');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page).toHaveURL(/q=hamaca/);
+  await expect(page.getByText(/hits ·/)).toBeVisible();
+
+  // The other side is another language: neither the query nor the results come along.
+  await chooseSide(page, 'target');
+  await expect(page).toHaveURL(/#\/concordance\?side=target$/);
+  await expect(page.getByLabel('Word or phrase')).toHaveValue('');
+  await expect(page.getByText(/hits ·/)).toHaveCount(0);
+
+  // Back: the Source search is restored and run again, on the Source side.
+  await page.goBack();
+  await expect(page).toHaveURL(/side=source/);
+  await expect(page.getByLabel('Word or phrase')).toHaveValue('hamaca');
+  await expect(page.getByText(/hits ·/)).toBeVisible();
+  await expect(page.getByRole('grid').getByText('hamaca').first()).toBeVisible();
+  await expect(sideSwitch(page).getByRole('link', { name: /^Source · / })).toHaveAttribute('aria-current', 'page');
 });

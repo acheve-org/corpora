@@ -130,7 +130,6 @@ export const es: Messages = {
   'chk.legend': 'Subrayado: término de la base terminológica (pasa el cursor para ver la traducción). Tachado con ⚠: traducción prohibida.',
   'nav.job': 'Encargo',
   'nav.projects': 'Proyectos',
-  'nav.group.settings': 'Ajustes',
   'nav.step.project': 'Proyecto',
   'nav.step.texts': 'Textos',
   'nav.step.termbase': 'Términos',

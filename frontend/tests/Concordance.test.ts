@@ -589,6 +589,30 @@ describe('Concordance', () => {
     expect(window.location.hash).not.toContain('ca(');
   });
 
+  it('switching side starts an empty form; Back brings the Source search back on the Source corpus', async () => {
+    go('concordance', { side: 'source' });
+    render(App);
+    await waitFor(() => expect(queryInput()).toBeInTheDocument());
+    await search('casa');
+    expect(route.params.q).toBe('casa');
+    go('concordance', { side: 'target' });
+    await waitFor(() => expect(corpusStore.currentId).toBe(2));
+    await waitFor(() => expect(corpusStore.loaded).toBe(true));
+    await tick();
+    expect(queryInput().value).toBe('');
+    expect(bodyRows()).toHaveLength(0);
+    const before = searches().length;
+    window.history.back();
+    await waitFor(() => expect(route.params.side).toBe('source'));
+    await waitFor(() => expect(queryInput().value).toBe('casa'));
+    await waitFor(() => expect(screen.queryByText(/hits ·/)).toBeInTheDocument());
+    const runs = searches().slice(before);
+    expect(runs.length).toBeGreaterThan(0);
+    // Never on the Target corpus: the search comes back against the Source side.
+    expect(runs.every((c) => c.path === '/api/corpora/1/concordance')).toBe(true);
+    expect(corpusStore.currentId).toBe(1);
+  });
+
   it('persists the query and options in route params when searching', async () => {
     render(Concordance);
     await search('casa');

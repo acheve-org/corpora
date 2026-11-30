@@ -4,7 +4,8 @@
   import { t } from './lib/i18n';
   import { startJobTracking } from './lib/jobs.svelte';
   import { messages } from './lib/messages.svelte';
-  import { go, route, sideParams } from './lib/router.svelte';
+  import { SIDED_SCREENS } from './lib/nav';
+  import { go, route, sideOfRoute, sideParams } from './lib/router.svelte';
   import { registerShortcut } from './lib/shortcuts.svelte';
   import { redirectOnce } from './lib/setup.svelte';
   import AppShell from './lib/ui/AppShell.svelte';
@@ -65,6 +66,11 @@
     trash: Trash,
   };
   const Screen = $derived(SCREEN_COMPONENTS[route.screen]);
+  // A side-scoped screen is rebuilt from its URL on a side switch: its query and options are never carried over (the
+  // other side is another language), and Back brings the search back through its autoRun.
+  const screenKey = $derived(
+    `${route.screen}|${SIDED_SCREENS.includes(route.screen) ? sideOfRoute(route.params) : ''}`,
+  );
 
   let helpOpen = $state(false);
 
@@ -147,7 +153,7 @@
 
 <AppShell>
   <SetupGate>
-    {#key route.screen}<Screen />{/key}
+    {#key screenKey}<Screen />{/key}
   </SetupGate>
 </AppShell>
 <ShortcutHelp bind:open={helpOpen} />
