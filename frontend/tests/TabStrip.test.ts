@@ -49,24 +49,27 @@ async function narrow(width: number) {
 }
 
 describe('TabStrip', () => {
-  it('renders the Explore tabs in a named group', async () => {
+  it('renders the tabs of step 3 on the Source side in a named group', async () => {
     go('concordance');
-    render(TabStrip, { area: 'explore' });
+    render(TabStrip, { step: 'termbase' });
     await tick();
     const group = screen.getByRole('group', { name: 'Section screens' });
     expect(group).toBeInTheDocument();
-    expect(screen.getAllByRole('link')).toHaveLength(8);
+    expect(screen.getAllByRole('link')).toHaveLength(12);
     expect(screen.getByRole('link', { name: 'Concordance' })).toHaveAttribute('href', '#/concordance');
+    expect(screen.getAllByRole('link').map((a) => a.textContent?.trim()).slice(-3)).toEqual([
+      'Job', 'Termbase', 'Translations',
+    ]);
   });
 
-  it('renders nothing for a single-screen area', () => {
-    render(TabStrip, { area: 'corpus' });
+  it('renders nothing for a single-screen step', () => {
+    render(TabStrip, { step: 'texts' });
     expect(screen.queryByRole('group')).toBeNull();
   });
 
   it('marks only the active tab', async () => {
     go('keyness');
-    render(TabStrip, { area: 'explore' });
+    render(TabStrip, { step: 'termbase' });
     await tick();
     const current = screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
     expect(current).toHaveLength(1);
@@ -76,7 +79,7 @@ describe('TabStrip', () => {
 
   async function overflowing() {
     go('cloud');
-    render(TabStrip, { area: 'explore' });
+    render(TabStrip, { step: 'termbase' });
     await tick();
     await narrow(350);
   }
@@ -85,7 +88,7 @@ describe('TabStrip', () => {
     await overflowing();
     const strip = screen.getByRole('group', { name: 'Section screens' });
     const names = screen.getAllByRole('link').map((a) => a.textContent?.trim());
-    expect(names).toEqual(['Concordance', 'Word cloud']);
+    expect(names).toEqual(['Frequency list', 'Word cloud']);
     expect(strip).toContainElement(screen.getByRole('link', { name: 'Word cloud' }));
     const more = screen.getByRole('button', { name: 'More' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -117,18 +120,19 @@ describe('TabStrip', () => {
 
   it('fits tabs to the width of the tab row, not of its padded parent', async () => {
     go('concordance');
-    render(TabStrip, { area: 'explore' });
+    render(TabStrip, { step: 'termbase' });
     await tick();
-    // row 299: 199 left after More, so one 100px tab; the parent reports 323, which would wrongly allow two
+    // row 299: 199 left after More, so one 100px tab (the active one); the parent reports 323, which would wrongly
+    // allow two
     await narrow(299);
     expect(screen.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Concordance']);
   });
 
   it('re-measures when the language changes and folds when the new names are wider', async () => {
     go('concordance');
-    render(TabStrip, { area: 'explore' });
-    await narrow(850);
-    expect(screen.getAllByRole('link')).toHaveLength(8);
+    render(TabStrip, { step: 'termbase' });
+    await narrow(1250);
+    expect(screen.getAllByRole('link')).toHaveLength(12);
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     const before = measured;
     tabWidth = 200; // longer names arrive with the new language
@@ -136,7 +140,7 @@ describe('TabStrip', () => {
     await tick();
     await tick();
     expect(measured).toBeGreaterThan(before);
-    expect(screen.getAllByRole('link').length).toBeLessThan(8);
+    expect(screen.getAllByRole('link').length).toBeLessThan(12);
     expect(screen.getByRole('button', { name: 'Más' })).toBeInTheDocument();
   });
 

@@ -53,8 +53,9 @@ describe('PageHeader', () => {
     ['projects', 'Projects', 'Settings'],
     ['languages', 'Languages', 'Settings'],
     ['termbase', 'Termbase', 'Terms'],
-    ['sources', 'Sources', 'Corpus'],
-  ] as const)('on %s has one hidden h1 and no area label', async (id, title, area) => {
+    ['sources', 'Sources', 'Texts'],
+    ['overview', 'Overview', 'Project'],
+  ] as const)('on %s has one hidden h1 and no step label', async (id, title, area) => {
     go(id);
     render(PageHeader);
     await tick();
@@ -79,7 +80,7 @@ describe('PageHeader', () => {
     expect(screen.getByRole('group', { name: 'Working in' })).toBeInTheDocument();
   });
 
-  it('has a title and no tab strip on single-screen areas', async () => {
+  it('has a title and no tab strip on single-screen steps', async () => {
     go('sources');
     render(PageHeader);
     await tick();
@@ -87,12 +88,21 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
   });
 
-  it('shows the Job and Validate tabs in the Job area', async () => {
+  it('shows the Validate and Check text tabs in the Validate step', async () => {
+    go('check');
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('heading', { level: 1, name: 'Check text' })).toBeInTheDocument();
+    expect(tabNames()).toEqual(['Validate', 'Check text']);
+  });
+
+  it('shows Job among the Source tools of step 3', async () => {
     go('job');
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Job' })).toBeInTheDocument();
-    expect(tabNames()).toEqual(['Job', 'Validate']);
+    expect(tabNames()).toContain('Job');
+    expect(tabNames()).toContain('Termbase');
   });
 
   it('hides the aligned tabs for now, even for an aligned corpus', async () => {

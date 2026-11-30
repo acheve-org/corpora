@@ -35,9 +35,11 @@
   import AddDocuments from './screens/AddDocuments.svelte';
   import DocumentReader from './screens/DocumentReader.svelte';
   import Projects from './screens/Projects.svelte';
+  import Overview from './screens/Overview.svelte';
 
   // Screen outlet: every route has its screen.
   const SCREEN_COMPONENTS: Record<ScreenId, Component> = {
+    overview: Overview,
     sources: Sources,
     'sources-add': AddDocuments,
     'sources-read': DocumentReader,

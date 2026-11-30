@@ -37,10 +37,16 @@ describe('router', () => {
     expect(route.params).toEqual({ q: 'x y' });
   });
 
-  it('falls back to sources on a bad hash', async () => {
+  it('falls back to the overview on a bad hash', async () => {
     location.hash = '#/nonsense';
     const { route } = await load();
-    expect(route.screen).toBe('sources');
+    expect(route.screen).toBe('overview');
+  });
+
+  it('parses the overview', async () => {
+    location.hash = '#/overview';
+    const { route } = await load();
+    expect(route.screen).toBe('overview');
   });
 
   it('reacts to hashchange', async () => {
@@ -105,28 +111,89 @@ describe('router', () => {
   });
 });
 
-describe('areaHref', () => {
+describe('stepHref', () => {
   beforeEach(() => {
     location.hash = '';
   });
 
-  it('returns the last screen of the area', async () => {
-    const { go, areaHref } = await load();
+  it('returns the last screen of the step', async () => {
+    const { go, stepHref } = await load();
     go('keyness');
-    go('termbase');
-    expect(areaHref('explore')).toBe('#/keyness');
+    go('languages');
+    go('check');
+    expect(stepHref('termbase')).toBe('#/keyness');
+    expect(stepHref('settings')).toBe('#/languages');
+    expect(stepHref('validate')).toBe('#/check');
   });
 
   it('keeps the last params of that screen', async () => {
-    const { go, areaHref } = await load();
+    const { go, stepHref } = await load();
     go('concordance', { q: 'x' });
-    expect(areaHref('explore')).toBe('#/concordance?q=x');
+    go('termbase');
+    go('validate');
+    expect(stepHref('termbase')).toBe('#/termbase');
+    go('concordance', { q: 'x' });
+    go('validate');
+    expect(stepHref('termbase')).toBe('#/concordance?q=x');
   });
 
-  it('starts as the first tab of an unvisited area', async () => {
-    const { areaHref } = await load();
-    expect(areaHref('settings')).toBe('#/languages');
-    expect(areaHref('job')).toBe('#/job');
+  it('starts as the first screen of an unvisited step', async () => {
+    const { stepHref } = await load();
+    expect(stepHref('project')).toBe('#/overview');
+    expect(stepHref('texts')).toBe('#/sources');
+    expect(stepHref('termbase')).toBe('#/frequency');
+    expect(stepHref('validate')).toBe('#/validate');
+    expect(stepHref('settings')).toBe('#/languages');
+  });
+
+  it('files a sided screen under the step of its side', async () => {
+    const { go, stepHref } = await load();
+    go('sources', { side: 'target' });
+    expect(stepHref('termbase')).toBe('#/sources?side=target');
+    expect(stepHref('texts')).toBe('#/sources');
+  });
+});
+
+describe('sideHref and lastSide', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('starts on Frequency for Source and Documents for Target', async () => {
+    const { sideHref, lastSide } = await load();
+    expect(sideHref('source')).toBe('#/frequency?side=source');
+    expect(sideHref('target')).toBe('#/sources?side=target');
+    expect(lastSide()).toBe('source');
+  });
+
+  it('keeps the current tool when switching side', async () => {
+    const { go, sideHref, lastSide } = await load();
+    location.hash = '#/concordance?side=target';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(lastSide()).toBe('target');
+    location.hash = '#/frequency?side=source';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(lastSide()).toBe('source');
+    expect(sideHref('target')).toBe('#/frequency?side=target');
+    go('job', { side: 'source' });
+    expect(sideHref('target')).toBe('#/sources?side=target');
+  });
+
+  it('does not carry the query to the other side', async () => {
+    const { go, sideHref } = await load();
+    go('concordance', { q: 'casa', side: 'source' });
+    expect(sideHref('target')).toBe('#/concordance?side=target');
+  });
+
+  it('opens that side\'s last tool from a shared tool', async () => {
+    const { go, sideHref } = await load();
+    location.hash = '#/concordance?side=target';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    location.hash = '#/frequency?side=source';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    go('translations');
+    expect(sideHref('target')).toBe('#/concordance?side=target');
+    expect(sideHref('source')).toBe('#/frequency?side=source');
   });
 });
 
@@ -153,11 +220,11 @@ describe('sources-add route', () => {
     expect(hrefFor('sources-add', { m: 'web' })).toBe('#/sources/add?m=web');
   });
 
-  it('never becomes the last screen of the corpus area', async () => {
-    const { go, areaHref } = await load();
+  it('never becomes the last screen of the Texts step', async () => {
+    const { go, stepHref } = await load();
     go('sources');
     go('sources-add');
-    expect(areaHref('corpus')).toBe('#/sources');
+    expect(stepHref('texts')).toBe('#/sources');
   });
 });
 
@@ -182,10 +249,10 @@ describe('sources-read route', () => {
     expect(route.params).toEqual({ doc: '7' });
   });
 
-  it('never becomes the last screen of the corpus area', async () => {
-    const { go, areaHref } = await load();
+  it('never becomes the last screen of the Texts step', async () => {
+    const { go, stepHref } = await load();
     go('sources');
     go('sources-read', { doc: '7' });
-    expect(areaHref('corpus')).toBe('#/sources');
+    expect(stepHref('texts')).toBe('#/sources');
   });
 });

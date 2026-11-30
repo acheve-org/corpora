@@ -78,38 +78,39 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
 }
 
 // Display names are English UI strings: call openScreen while the interface is in English.
-const AREA_OF: Record<string, string> = {
-  Sources: 'Corpus',
-  Concordance: 'Explore',
-  Collocations: 'Explore',
-  'N-grams': 'Explore',
-  'Frequency list': 'Explore',
-  'Dispersion plot': 'Explore',
-  Keyness: 'Explore',
-  'Word cloud': 'Explore',
-  'Related terms': 'Explore',
-  Equivalents: 'Explore',
-  'Segment lookup': 'Explore',
-  Termbase: 'Terms',
-  Translations: 'Terms',
-  Candidates: 'Terms',
-  'Check text': 'Terms',
-  Job: 'Job',
-  Validate: 'Job',
+const STEP_OF: Record<string, string> = {
+  Overview: 'Project',
+  Sources: 'Texts',
+  Concordance: 'Termbase',
+  Collocations: 'Termbase',
+  'N-grams': 'Termbase',
+  'Frequency list': 'Termbase',
+  'Dispersion plot': 'Termbase',
+  Keyness: 'Termbase',
+  'Word cloud': 'Termbase',
+  'Related terms': 'Termbase',
+  Equivalents: 'Termbase',
+  'Segment lookup': 'Termbase',
+  Candidates: 'Termbase',
+  Job: 'Termbase',
+  Termbase: 'Termbase',
+  Translations: 'Termbase',
+  Validate: 'Validate',
+  'Check text': 'Validate',
   Languages: 'Settings',
   Projects: 'Settings',
   'Backup and Trash': 'Settings',
 };
 
-/** Single-screen areas have no tab strip. */
-const SINGLE = new Set(['Corpus']);
+/** Single-screen steps have no tab strip. */
+const SINGLE = new Set(['Project', 'Texts']);
 
-/** Opens a screen by its display name: the rail area first, then its tab (through More when folded). */
+/** Opens a screen by its display name: the rail step first, then its tab (through More when folded). */
 export async function openScreen(page: Page, name: string): Promise<void> {
-  const area = AREA_OF[name];
-  if (!area) throw new Error(`Unknown screen: ${name}`);
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: area, exact: true }).click();
-  if (SINGLE.has(area)) {
+  const step = STEP_OF[name];
+  if (!step) throw new Error(`Unknown screen: ${name}`);
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: step, exact: true }).click();
+  if (SINGLE.has(step)) {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     return;
   }
@@ -117,8 +118,8 @@ export async function openScreen(page: Page, name: string): Promise<void> {
   await expect(strip).toBeVisible();
   const tab = strip.getByRole('link', { name, exact: true });
   const more = strip.getByRole('button', { name: 'More' });
-  // The strip measures itself after it renders, and right after a change of area it may still show the previous
-  // area's More for a moment: retry until the tab itself is visible, opening More only when it is really there.
+  // The strip measures itself after it renders, and right after a change of step it may still show the previous
+  // step's More for a moment: retry until the tab itself is visible, opening More only when it is really there.
   await expect(async () => {
     if (await tab.isVisible()) return;
     await more.click({ timeout: 1_000 });

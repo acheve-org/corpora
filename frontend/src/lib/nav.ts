@@ -1,32 +1,53 @@
 import type { ScreenId } from './router.svelte';
+import type { Side } from './types';
 
-export type AreaId = 'corpus' | 'explore' | 'terms' | 'job' | 'settings';
+export type StepId = 'project' | 'texts' | 'termbase' | 'validate' | 'settings';
 
-export interface Area {
-  id: AreaId;
-  /** i18n key of the area name */
+export interface Step {
+  id: StepId;
+  /** i18n key of the step name */
   label: string;
-  tabs: ScreenId[];
-  /** Screens of the area that are not tabs (reached from a link, with a way back). */
-  extra?: ScreenId[];
+  /** The step's number in the job (Settings has none). */
+  n?: 1 | 2 | 3 | 4;
   /** Placed at the foot of the rail. */
   bottom?: boolean;
 }
 
-export const AREAS: readonly Area[] = [
-  { id: 'corpus', label: 'nav.group.corpus', tabs: ['sources'], extra: ['sources-add', 'sources-read'] },
-  {
-    id: 'explore',
-    label: 'nav.group.explore',
-    tabs: [
-      'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
-      'equivalents', 'lookup',
-    ],
-  },
-  { id: 'terms', label: 'nav.group.terms', tabs: ['termbase', 'translations', 'candidates', 'check'] },
-  { id: 'job', label: 'nav.group.job', tabs: ['job', 'validate'] },
-  { id: 'settings', label: 'nav.group.settings', tabs: ['languages', 'projects', 'trash'], bottom: true },
+/** The rail: the four steps of the translation job, then Settings. */
+export const STEPS: readonly Step[] = [
+  { id: 'project', label: 'nav.step.project', n: 1 },
+  { id: 'texts', label: 'nav.step.texts', n: 2 },
+  { id: 'termbase', label: 'nav.termbase', n: 3 },
+  { id: 'validate', label: 'nav.validate', n: 4 },
+  { id: 'settings', label: 'nav.group.settings', bottom: true },
 ];
+
+const EXPLORE: readonly ScreenId[] = [
+  'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
+  'equivalents', 'lookup', 'candidates',
+];
+
+/** Step 3's tools on the Source side (the texts to translate). */
+export const SOURCE_TOOLS: readonly ScreenId[] = [...EXPLORE, 'job'];
+
+/** Step 3's tools on the Target side: its documents first (the Sources screen for that side). */
+export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...EXPLORE];
+
+/** Step 3's screens that cover both sides. */
+export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];
+
+/** Screens shown for one side of the project. */
+export const SIDED_SCREENS: readonly ScreenId[] = [
+  ...new Set<ScreenId>([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
+];
+
+/** The screens of the steps other than step 3. */
+const FIXED_TABS: Record<Exclude<StepId, 'termbase'>, readonly ScreenId[]> = {
+  project: ['overview'],
+  texts: ['sources'],
+  validate: ['validate', 'check'],
+  settings: ['languages', 'projects', 'trash'],
+};
 
 /** Extra screens with a link back to the screen they come from. */
 export const BACK_LINKS: Partial<Record<ScreenId, ScreenId>> = {
@@ -46,40 +67,71 @@ export const SCOPE_SCREENS: readonly ScreenId[] = [
   'equivalents', 'lookup', 'job',
 ];
 
-export function areaOf(screen: ScreenId): AreaId {
-  return (AREAS.find((a) => a.tabs.includes(screen) || a.extra?.includes(screen)) ?? AREAS[0]).id;
+const SOURCES_PAGES: readonly ScreenId[] = ['sources', 'sources-add', 'sources-read'];
+
+/** The step a screen belongs to: the documents are step 2 on the Source side (or with no side), step 3 on the Target side. */
+export function stepOf(screen: ScreenId, side: Side | null): StepId {
+  if (SOURCES_PAGES.includes(screen)) return side === 'target' ? 'termbase' : 'texts';
+  if (SOURCE_TOOLS.includes(screen) || TARGET_TOOLS.includes(screen) || SHARED_TOOLS.includes(screen)) {
+    return 'termbase';
+  }
+  for (const [step, tabs] of Object.entries(FIXED_TABS)) if (tabs.includes(screen)) return step as StepId;
+  return 'project';
 }
 
-export function visibleTabs(area: AreaId, aligned: boolean): ScreenId[] {
-  const tabs = AREAS.find((a) => a.id === area)?.tabs ?? [];
-  return tabs.filter((t) => !HIDDEN_TABS.includes(t) && (aligned || !ALIGNED_ONLY.includes(t)));
+/** Every tab of a step on a side, hidden ones included. */
+export function allStepTabs(step: StepId, side: Side): readonly ScreenId[] {
+  if (step === 'termbase') return [...(side === 'target' ? TARGET_TOOLS : SOURCE_TOOLS), ...SHARED_TOOLS];
+  return FIXED_TABS[step];
+}
+
+/** The tabs a step shows on a side: hidden and (for a corpus that is not aligned) aligned-only screens left out. */
+export function stepTabs(step: StepId, side: Side, aligned: boolean): ScreenId[] {
+  return allStepTabs(step, side).filter((t) => !HIDDEN_TABS.includes(t) && (aligned || !ALIGNED_ONLY.includes(t)));
+}
+
+/** The same tool on another side if that side has it, otherwise that side's first tool. */
+export function toolOnSide(screen: ScreenId, side: Side): ScreenId {
+  const tools = side === 'target' ? TARGET_TOOLS : SOURCE_TOOLS;
+  if (tools.includes(screen)) return screen;
+  return side === 'target' ? 'sources' : 'frequency';
 }
 
 /**
  * Indices of the tabs to show (ascending) given each tab's width, the room available and the width of the
- * "More" button. Everything is shown if it fits; otherwise room is kept for More and the active tab is
- * always shown, replacing the last one that fit (and more, if it is wider).
+ * "More" button. Everything is shown if it fits; otherwise room is kept for More and for the pinned tabs (never
+ * folded), the others fill the rest in order, and the active tab is always shown, replacing the last one that fit
+ * (and more, if it is wider).
  */
-export function fitTabs(widths: number[], available: number, active: number, moreWidth: number): number[] {
+export function fitTabs(
+  widths: number[],
+  available: number,
+  active: number,
+  moreWidth: number,
+  pinned: number[],
+): number[] {
   const all = widths.map((_, i) => i);
   if (widths.reduce((a, b) => a + b, 0) <= available) return all;
-  let room = available - moreWidth;
-  const shown: number[] = [];
+  const isPinned = (i: number) => pinned.includes(i);
+  let room = available - moreWidth - pinned.reduce((sum, i) => sum + (widths[i] ?? 0), 0);
+  const fitted: number[] = [];
   for (const i of all) {
+    if (isPinned(i)) continue;
     if (widths[i] > room) break;
     room -= widths[i];
-    shown.push(i);
+    fitted.push(i);
   }
-  if (active >= 0 && !shown.includes(active)) {
-    if (shown.length) shown.pop();
-    shown.push(active);
+  if (active >= 0 && !isPinned(active) && !fitted.includes(active)) {
+    if (fitted.length) fitted.pop();
+    fitted.push(active);
     // The swapped-in tab may be wider than the one it replaced: drop others until it fits with More.
-    const total = () => shown.reduce((sum, i) => sum + widths[i], 0) + moreWidth;
+    const total = () =>
+      [...fitted, ...pinned].reduce((sum, i) => sum + (widths[i] ?? 0), 0) + moreWidth;
     while (total() > available) {
-      const drop = shown.filter((i) => i !== active).pop();
+      const drop = fitted.filter((i) => i !== active).pop();
       if (drop === undefined) break;
-      shown.splice(shown.indexOf(drop), 1);
+      fitted.splice(fitted.indexOf(drop), 1);
     }
   }
-  return shown;
+  return [...new Set([...fitted, ...pinned.filter((i) => i >= 0 && i < widths.length)])].sort((a, b) => a - b);
 }

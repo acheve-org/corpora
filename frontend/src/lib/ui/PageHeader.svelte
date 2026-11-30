@@ -1,13 +1,13 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { route, hrefFor } from '../router.svelte';
-  import { BACK_LINKS, SCOPE_SCREENS, areaOf } from '../nav';
+  import { route, hrefFor, sideOfRoute } from '../router.svelte';
+  import { BACK_LINKS, SCOPE_SCREENS, stepOf } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import ContextHeader from './ContextHeader.svelte';
   import ScopeControl from './ScopeControl.svelte';
   import TabStrip from './TabStrip.svelte';
 
-  const areaId = $derived(areaOf(route.screen));
+  const stepId = $derived(stepOf(route.screen, sideOfRoute(route.params)));
   const back = $derived(BACK_LINKS[route.screen]);
   const showScope = $derived(SCOPE_SCREENS.includes(route.screen) && corpusStore.currentId !== null);
 </script>
@@ -16,7 +16,7 @@
   <ContextHeader>{#if showScope}<ScopeControl />{/if}</ContextHeader>
   <h1 class="sr-only">{t('nav.' + route.screen)}</h1>
   {#if back}<div class="backrow"><a href={hrefFor(back)}>← {t('src.backToDocuments')}</a></div>{/if}
-  <TabStrip area={areaId} />
+  <TabStrip step={stepId} />
 </header>
 
 <style>

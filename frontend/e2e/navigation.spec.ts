@@ -5,18 +5,19 @@ const rail = (page: import('@playwright/test').Page) => page.getByRole('navigati
 const strip = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Section screens' });
 const title = (page: import('@playwright/test').Page) => page.getByRole('heading', { level: 1 });
 
-test('areas remember their last screen', async ({ page }) => {
+test('steps remember their last screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await startProject(page, 'Nav');
-  await rail(page).getByRole('link', { name: 'Explore', exact: true }).click();
   await openScreen(page, 'Keyness');
   await expect(title(page)).toHaveText('Keyness');
 
-  await rail(page).getByRole('link', { name: 'Terms', exact: true }).click();
-  await expect(title(page)).toHaveText('Termbase');
+  await openScreen(page, 'Check text');
+  await expect(title(page)).toHaveText('Check text');
 
-  await rail(page).getByRole('link', { name: 'Explore', exact: true }).click();
+  await rail(page).getByRole('link', { name: 'Termbase', exact: true }).click();
   await expect(title(page)).toHaveText('Keyness');
+  await rail(page).getByRole('link', { name: 'Validate', exact: true }).click();
+  await expect(title(page)).toHaveText('Check text');
 });
 
 test('the gear opens Projects and Open switches project', async ({ page }) => {

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
-  import { areaHref, go, route, screenHref, type ScreenId } from '../router.svelte';
-  import { AREAS, ALIGNED_ONLY, areaOf, visibleTabs, type AreaId } from '../nav';
+  import { go, hrefFor, lastSide, route, sideOfRoute, stepHref, type ScreenId } from '../router.svelte';
+  import { ALIGNED_ONLY, STEPS, stepOf, stepTabs, type StepId } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import { loadSession } from '../session.svelte';
   import { ensureLanguageName, loadLanguageNames } from '../context.svelte';
@@ -12,14 +12,14 @@
   import NavIcon from './NavIcon.svelte';
   import RailMenu from './RailMenu.svelte';
 
-  const active = $derived(areaOf(route.screen));
+  const active = $derived(stepOf(route.screen, sideOfRoute(route.params)));
 
-  /** The area's last screen, unless the corpus has since hidden it: then its first visible tab. */
-  function railHref(area: AreaId): string {
-    const href = areaHref(area);
+  /** The step's last screen, unless the corpus has since hidden it: then its first visible tab. */
+  function railHref(step: StepId): string {
+    const href = stepHref(step);
     const last = href.slice(2).split('?')[0] as ScreenId;
-    const tabs = visibleTabs(area, corpusStore.aligned);
-    return tabs.includes(last) ? href : screenHref(tabs[0]);
+    const tabs = stepTabs(step, lastSide(), corpusStore.aligned);
+    return tabs.includes(last) ? href : hrefFor(tabs[0]);
   }
 
   onMount(() => {
@@ -48,16 +48,19 @@
     <span class="sr">{t('app.name')}</span>
   </div>
   <nav aria-label={t('nav.label')}>
-    {#each AREAS as a (a.id)}
+    {#each STEPS as s (s.id)}
       <a
-        href={railHref(a.id)}
-        class:bottom={a.bottom}
-        class:active={active === a.id}
-        title={t(a.label)}
-        aria-current={active === a.id ? 'page' : undefined}
+        href={railHref(s.id)}
+        class:bottom={s.bottom}
+        class:active={active === s.id}
+        title={t(s.label)}
+        aria-current={active === s.id ? 'page' : undefined}
       >
-        <NavIcon name={a.id} />
-        <span class="label">{t(a.label)}</span>
+        <span class="icon">
+          {#if s.n}<span class="n" aria-hidden="true" data-step-n={s.n}>{s.n}</span>{/if}
+          <NavIcon name={s.id} />
+        </span>
+        <span class="label">{t(s.label)}</span>
       </a>
     {/each}
   </nav>
@@ -111,6 +114,30 @@
   }
   a:focus-visible {
     outline-color: var(--rail-accent);
+  }
+  /* The step number sits in a small circle at the icon's top left, so the label keeps the rail's full width. */
+  .icon {
+    position: relative;
+    display: flex;
+  }
+  .n {
+    position: absolute;
+    top: -4px;
+    left: -11px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px; /* literal: fits the 12px circle */
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  a.active .n {
+    border-color: var(--rail-accent);
   }
   .sr {
     position: absolute;

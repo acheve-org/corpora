@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { t, locale } from '../i18n';
-  import { route, screenHref } from '../router.svelte';
+  import { route, screenHref, sideOfRoute } from '../router.svelte';
   import { corpusStore } from '../corpus.svelte';
-  import { fitTabs, visibleTabs, type AreaId } from '../nav';
+  import { fitTabs, stepTabs, type StepId } from '../nav';
   import { dismiss } from './dismiss';
 
-  let { area }: { area: AreaId } = $props();
+  let { step }: { step: StepId } = $props();
 
-  const tabs = $derived(visibleTabs(area, corpusStore.aligned));
+  const tabs = $derived(stepTabs(step, sideOfRoute(route.params), corpusStore.aligned));
   const active = $derived(tabs.indexOf(route.screen));
 
   let strip: HTMLElement | undefined = $state(); // the tab row: no padding, so clientWidth is the usable width
@@ -21,7 +21,7 @@
   let open = $state(false);
 
   const shown = $derived(
-    widths.length === tabs.length ? fitTabs(widths, available, active, moreWidth) : tabs.map((_, i) => i),
+    widths.length === tabs.length ? fitTabs(widths, available, active, moreWidth, []) : tabs.map((_, i) => i),
   );
   const folded = $derived(tabs.map((_, i) => i).filter((i) => !shown.includes(i)));
 
@@ -41,7 +41,7 @@
     return () => ro.disconnect();
   });
 
-  // Tab names change with the language and the tab list with the corpus: measure again once the DOM has caught up.
+  // Tab names change with the language and the tab list with the corpus and the side: measure again once the DOM has caught up.
   $effect(() => {
     void locale.code;
     void tabs.length;
