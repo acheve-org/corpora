@@ -20,8 +20,4 @@
     gap: var(--s-1);
     font-size: var(--fs-small);
   }
-  input {
-    height: auto;
-    padding: 0;
-  }
 </style>
