@@ -139,20 +139,32 @@ def _header(concept_id: int, members: list[sqlite3.Row]) -> dict:
             "src_gender": first["src_gender"]}
 
 
-def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
-    """The project's concepts: `settled` and `total` count them all; `items` are those `filter` keeps ("open": the
-    unsettled ones), by source hits, most first, then by source term (any case)."""
+def _concepts(conn: sqlite3.Connection, project: sqlite3.Row) -> list[dict]:
+    """The project's concepts, in order: what names each (see `_header`), its distinct candidates and whether it is
+    settled (a row approved). No search."""
     rows = conn.execute("""SELECT concept_id, src_term, tgt_term, status, pos, src_gender FROM terms
                            WHERE project_id=? AND deleted_at IS NULL AND concept_id IS NOT NULL
                            ORDER BY id""", (project["id"],)).fetchall()
     concepts: dict[int, list[sqlite3.Row]] = defaultdict(list)
     for r in rows:
         concepts[r["concept_id"]].append(r)
-    items = []
-    for concept_id, members in concepts.items():
-        items.append({**_header(concept_id, members),
-                      "candidates": len({r["tgt_term"].lower() for r in members if r["tgt_term"]}),
-                      "settled": any(r["status"] == "approved" for r in members)})
+    return [{**_header(concept_id, members),
+             "candidates": len({r["tgt_term"].lower() for r in members if r["tgt_term"]}),
+             "settled": any(r["status"] == "approved" for r in members)}
+            for concept_id, members in concepts.items()]
+
+
+def progress(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
+    """How many of the project's concepts are settled, of all: the worklist's totals, without searching the Source
+    corpus."""
+    items = _concepts(conn, project)
+    return {"settled": sum(i["settled"] for i in items), "total": len(items)}
+
+
+def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
+    """The project's concepts: `settled` and `total` count them all; `items` are those `filter` keeps ("open": the
+    unsettled ones), by source hits, most first, then by source term (any case)."""
+    items = _concepts(conn, project)
     settled = sum(i["settled"] for i in items)
     shown = [i for i in items if filter == "all" or not i["settled"]]
     for item in shown:

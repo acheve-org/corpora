@@ -3,7 +3,7 @@ import { corpusStore, sideCorpusId } from './corpus.svelte';
 import type { StepId } from './nav';
 import { projectOf, reloadProjects } from './projects.svelte';
 import { TERM_SAVED } from './term.svelte';
-import { loadWorklist } from './translations.svelte';
+import { loadProgress } from './translations.svelte';
 import type { SavedValidation, Worklist } from './types';
 
 /**
@@ -43,7 +43,7 @@ export async function reloadProgress(): Promise<void> {
   }
   try {
     const [list, reports] = await Promise.all([
-      loadWorklist(project, 'open'),
+      loadProgress(project),
       source === null ? [] : get<SavedValidation[]>(`/api/corpora/${source}/reports`, { kind: 'validation' }),
     ]);
     if (n !== seq) return;

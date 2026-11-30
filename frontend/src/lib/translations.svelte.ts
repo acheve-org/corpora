@@ -25,6 +25,10 @@ const base = (project: number) => `/api/projects/${project}/translations`;
 
 export const loadWorklist = (project: number, filter: WorkFilter) => get<Worklist>(base(project), { filter });
 
+/** The worklist's totals alone (settled of all entries), without the worklist's search of the Source texts. */
+export const loadProgress = (project: number) =>
+  get<Pick<Worklist, 'settled' | 'total'>>(`${base(project)}/progress`);
+
 export const loadEntry = (project: number, concept: number) => get<TranslationEntry>(`${base(project)}/${concept}`);
 
 export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>

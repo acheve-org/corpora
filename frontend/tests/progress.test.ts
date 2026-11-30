@@ -77,9 +77,9 @@ describe('stepDone', () => {
 });
 
 describe('reloadProgress', () => {
-  it('reads the worklist totals and the newest saved validation', async () => {
+  it('reads the progress counts (no worklist search) and the newest saved validation', async () => {
     const f = api({
-      '/api/projects/7/translations': { settled: 41, total: 57, items: [] },
+      '/api/projects/7/translations/progress': { settled: 41, total: 57 },
       '/api/corpora/1/reports': [
         { id: 9, title: 'b', created: '2026-11-29 10:00:00', summary: { missing: 2 } },
         { id: 8, title: 'a', created: '2026-11-20 10:00:00', summary: { missing: 5 } },
@@ -89,12 +89,12 @@ describe('reloadProgress', () => {
     expect(progressStore).toMatchObject({ settled: 41, total: 57, loaded: true });
     expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 2 } });
     expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/corpora/1/reports?kind=validation');
-    expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/projects/7/translations?filter=open');
+    expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/projects/7/translations/progress');
   });
 
   it('on the Target side, still reads the reports of the Source side', async () => {
     corpusStore.currentId = 2;
-    const f = api({ '/api/projects/7/translations': { settled: 0, total: 0, items: [] } });
+    const f = api({ '/api/projects/7/translations/progress': { settled: 0, total: 0 } });
     await reloadProgress();
     expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/corpora/1/reports?kind=validation');
     expect(progressStore.lastValidation).toBeNull();
@@ -105,7 +105,7 @@ describe('reloadProgress', () => {
     progressStore.settled = 3;
     progressStore.total = 4;
     progressStore.loaded = true;
-    api({}, ['/api/projects/7/translations']);
+    api({}, ['/api/projects/7/translations/progress']);
     await expect(reloadProgress()).resolves.toBeUndefined();
     expect(progressStore).toMatchObject({ settled: 3, total: 4, loaded: true });
   });
@@ -128,36 +128,36 @@ describe('watchProgress', () => {
   it('loads, then reloads on a term save and on a project change', async () => {
     projectStore.list.push(project({ id: 8, source_corpus_id: 3, target_corpus_id: 4 }));
     corpusStore.list = [...corpusStore.list, corpus(3, 8, 'source'), corpus(4, 8, 'target')];
-    const f = api({ '/api/projects/7/translations': { settled: 1, total: 2, items: [] } });
+    const f = api({ '/api/projects/7/translations/progress': { settled: 1, total: 2 } });
     const stop = watchProgress();
     await settle();
-    expect(urls(f).filter((u) => u.startsWith('/api/projects/7/translations'))).toHaveLength(1);
+    expect(urls(f).filter((u) => u === '/api/projects/7/translations/progress')).toHaveLength(1);
     expect(progressStore.total).toBe(2);
 
     window.dispatchEvent(new CustomEvent(TERM_SAVED));
     await settle();
-    expect(urls(f).filter((u) => u.startsWith('/api/projects/7/translations'))).toHaveLength(2);
+    expect(urls(f).filter((u) => u === '/api/projects/7/translations/progress')).toHaveLength(2);
 
     // The other side of the same project: no reload.
     corpusStore.currentId = 2;
     flushSync();
     await settle();
-    expect(urls(f).filter((u) => u.startsWith('/api/projects/7/translations'))).toHaveLength(2);
+    expect(urls(f).filter((u) => u === '/api/projects/7/translations/progress')).toHaveLength(2);
 
     // Another project: its marks, never the previous one's.
     corpusStore.currentId = 3;
     flushSync();
     expect(progressStore.loaded).toBe(false);
     await settle();
-    expect(urls(f)).toContain('/api/projects/8/translations?filter=open');
+    expect(urls(f)).toContain('/api/projects/8/translations/progress');
     stop();
     window.dispatchEvent(new CustomEvent(TERM_SAVED));
     await settle();
-    expect(urls(f).filter((u) => u.startsWith('/api/projects/8/translations'))).toHaveLength(1);
+    expect(urls(f).filter((u) => u === '/api/projects/8/translations/progress')).toHaveLength(1);
   });
 
   it('reloads the projects when the project documents change (an import or a removal)', async () => {
-    const f = api({ '/api/projects/7/translations': { settled: 0, total: 0, items: [] } });
+    const f = api({ '/api/projects/7/translations/progress': { settled: 0, total: 0 } });
     const stop = watchProgress();
     await settle();
     expect(urls(f)).not.toContain('/api/projects');
@@ -180,9 +180,9 @@ describe('noteWorklist', () => {
     const gate = new Promise<void>((r) => (release = r));
     vi.stubGlobal('fetch', vi.fn(async (u: string) => {
       const path = String(u).split('?')[0];
-      if (path === '/api/projects/7/translations') {
+      if (path === '/api/projects/7/translations/progress') {
         await gate;
-        return { ok: true, status: 200, statusText: 'OK', json: async () => ({ settled: 1, total: 9, items: [] }) };
+        return { ok: true, status: 200, statusText: 'OK', json: async () => ({ settled: 1, total: 9 }) };
       }
       return { ok: true, status: 200, statusText: 'OK', json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }] };
     }));

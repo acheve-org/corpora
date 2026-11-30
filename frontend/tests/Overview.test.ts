@@ -32,7 +32,7 @@ beforeEach(() => {
     const path = String(u).split('?')[0];
     const body =
       path === '/api/projects' ? projects
-      : path === '/api/projects/7/translations' ? worklist
+      : path === '/api/projects/7/translations/progress' ? worklist
       : path === '/api/corpora/1/reports' ? reports
       : [];
     return { ok: true, status: 200, statusText: 'OK', json: async () => structuredClone(body) };

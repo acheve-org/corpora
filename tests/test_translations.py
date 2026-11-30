@@ -91,6 +91,30 @@ def test_worklist_rejects_unknown_filter(client):
     assert client.get(f"/api/projects/{p['id']}/translations", params={"filter": "settled"}).status_code == 422
 
 
+def test_progress_counts_like_the_worklist_without_searching(client, monkeypatch):
+    from corpora import translations
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    term(client, p["id"], "hamaca")
+    term(client, p["id"], "reunión", tgt_term="sosta", status="approved")
+    full = worklist(client, p["id"])
+
+    def no_search(*_args, **_kwargs):
+        raise AssertionError("progress searched the Source corpus")
+    monkeypatch.setattr(translations, "source_hits", no_search)
+    monkeypatch.setattr(translations, "_source_search", no_search)
+    r = client.get(f"/api/projects/{p['id']}/translations/progress")
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"settled": full["settled"], "total": full["total"]} == {"settled": 1, "total": 2}
+
+
+def test_progress_of_a_trashed_project_is_404(client):
+    p = make_project(client)
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert client.get(f"/api/projects/{p['id']}/translations/progress").status_code == 404
+
+
 def test_source_hits_of_a_multi_word_term_are_phrase_matches_on_lemmas(client):
     p = make_project(client)
     text = "Alquilamos una casa rural. Las casas rurales son caras. Una casa grande y rural."

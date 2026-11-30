@@ -349,6 +349,13 @@ def translations_worklist(project_id: int, filter: Literal["open", "all"] = "ope
         return translations.worklist(conn, _project(conn, project_id), filter)
 
 
+@app.get("/api/projects/{project_id}/translations/progress")
+def translations_progress(project_id: int):
+    """How many of the project's concepts are settled, of all (the worklist's totals, without its search)."""
+    with db.session() as conn:
+        return translations.progress(conn, _project(conn, project_id))
+
+
 class CompareIn(BaseModel):
     candidates: list[Annotated[str, StringConstraints(max_length=200, pattern=r"\S")]] = Field(min_length=1,
                                                                                                 max_length=10)

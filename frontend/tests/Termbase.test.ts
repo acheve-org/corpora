@@ -61,7 +61,7 @@ beforeEach(() => {
     if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 2 } : { detail: '1 selected entries have no translation' });
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
     if (/^\/api\/terms\/\d+$/.test(p) && method === 'DELETE') return { ok: true, status: 204, statusText: '', json: async () => null };
-    if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 2, items: [] });
+    if (p === '/api/projects/7/translations/progress') return res(200, { settled: 1, total: 2 });
     if (p === '/api/corpora/1/reports') return res(200, []);
     if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 1 }]);
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
@@ -255,7 +255,7 @@ describe('Termbase', () => {
   });
 
   describe('step-3 progress', () => {
-    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations').length;
+    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations/progress').length;
     afterEach(() => {
       progressStore.settled = 0;
       progressStore.total = 0;

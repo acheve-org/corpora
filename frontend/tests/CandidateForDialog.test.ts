@@ -40,6 +40,7 @@ beforeEach(() => {
     const u = new URL(url, 'http://x');
     calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (u.pathname === '/api/projects/7/translations') return res(200, worklist);
+    if (u.pathname === '/api/projects/7/translations/progress') return res(200, { settled: worklist.settled, total: worklist.total });
     if (/^\/api\/projects\/7\/translations\/\d+\/candidates$/.test(u.pathname) && method === 'POST') return res(addReply.status, addReply.body);
     if (u.pathname === '/api/corpora/1/reports') return res(200, []);
     return res(404, { detail: 'nope' });
@@ -111,7 +112,7 @@ describe('CandidateForDialog', () => {
       action: { label: 'Open on the bench', href: '#/translations?concept=2' },
     });
     // The counts changed: progress reloads.
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/projects/7/translations' && c.params.get('filter') === 'open')).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/projects/7/translations/progress')).toBe(true));
   });
 
   it.each([
