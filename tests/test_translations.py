@@ -350,7 +350,8 @@ def test_more_candidates_add_rows_and_limit_is_10(client):
 
     r = add_candidate(client, p["id"], concept, "amaca 10")
 
-    assert r.status_code == 409 and r.json()["detail"] == "At most 10 candidates per entry"
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"message": "At most 10 candidates per entry", "code": "too_many_candidates"}
     rows = rows_of(client, p["id"])
     assert len(rows) == 10 and {x["src_term"] for x in rows} == {"hamaca"}
     assert {x["concept_id"] for x in rows} == {concept}
@@ -364,7 +365,8 @@ def test_duplicate_candidate_is_409(client):
 
     r = add_candidate(client, p["id"], concept, "Amaca")
 
-    assert r.status_code == 409 and r.json()["detail"] == "That candidate is already there"
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"message": "That candidate is already there", "code": "candidate_exists"}
     assert len(rows_of(client, p["id"])) == 1
 
 
@@ -546,7 +548,9 @@ def test_adding_a_candidate_taken_in_another_concept_is_409(client):
 
     r = add_candidate(client, p["id"], concept, "amaca")
 
-    assert r.status_code == 409 and r.json()["detail"] == "This term and translation are already in the termbase"
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"message": "This term and translation are already in the termbase",
+                                  "code": "term_exists"}
     assert [x["tgt_term"] for x in rows_of(client, p["id"]) if x["concept_id"] == concept] == [""]
 
 

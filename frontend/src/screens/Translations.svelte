@@ -9,6 +9,7 @@
   import { go, replace, route } from '../lib/router.svelte';
   import {
     addCandidate,
+    candidateError,
     candidateLines,
     compare,
     loadEntry,
@@ -215,7 +216,7 @@
       recount();
       await runCompare();
     } catch (err) {
-      addError = errMsg(err);
+      addError = candidateError(err);
     } finally {
       adding = false;
     }

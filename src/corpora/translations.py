@@ -17,11 +17,13 @@ _MAX_EVIDENCE = 2000            # characters of stored evidence read back; more 
 
 
 class TranslationError(ValueError):
-    """A request the bench cannot honour (status is the HTTP code to answer with)."""
+    """A request the bench cannot honour (status is the HTTP code to answer with; code, when set, names the refusal
+    so the interface can say it in its own language)."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 
 def _side(conn: sqlite3.Connection, project: sqlite3.Row, role: Literal["source", "target"]) -> int | None:
@@ -238,9 +240,9 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
         raise TranslationError("Type a candidate")
     have = {r["tgt_term"].lower() for r in members if r["tgt_term"]}
     if tgt.lower() in have:
-        raise TranslationError("That candidate is already there", 409)
+        raise TranslationError("That candidate is already there", 409, "candidate_exists")
     if len(have) >= MAX_CANDIDATES:
-        raise TranslationError(f"At most {MAX_CANDIDATES} candidates per entry", 409)
+        raise TranslationError(f"At most {MAX_CANDIDATES} candidates per entry", 409, "too_many_candidates")
     termbase.drop_trashed_twin(conn, project["id"], main["src_lang"], main["tgt_lang"], main["src_term"], tgt)
     empty = next((r for r in members if not r["tgt_term"] and r["src_term"].lower() == main["src_term"].lower()), None)
     try:
@@ -254,7 +256,8 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
                    VALUES (?,?,?,?,?,'candidate','manual',?)""",
                 (project["id"], main["src_lang"], main["tgt_lang"], main["src_term"], tgt, concept_id)).lastrowid
     except sqlite3.IntegrityError as exc:       # the same term and translation in another concept
-        raise TranslationError("This term and translation are already in the termbase", 409) from exc
+        raise TranslationError("This term and translation are already in the termbase", 409,
+                               "term_exists") from exc
     return next(c for c in candidates(conn, project, concept_id) if c["id"] == term_id)
 
 

@@ -370,12 +370,13 @@ def translations_compare(project_id: int, body: CompareIn):
 
 @contextmanager
 def _bench() -> Iterator[sqlite3.Connection]:
-    """A session for the Translations bench, its refusals answered with their status."""
+    """A session for the Translations bench, its refusals answered with their status (and, when they have one, their
+    code: `{"message", "code"}`)."""
     try:
         with db.session() as conn:
             yield conn
     except translations.TranslationError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
+        raise HTTPException(exc.status, {"message": str(exc), "code": exc.code} if exc.code else str(exc)) from exc
 
 
 @app.get("/api/projects/{project_id}/translations/{concept_id}")
