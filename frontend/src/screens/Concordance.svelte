@@ -318,9 +318,10 @@
     const inHits = !!anchor && (!!tableEl?.contains(anchor) || !!detailEl?.contains(anchor));
     const inTarget = inHits && !!anchor?.closest('[data-side="target"]');
     const usable = inHits && text.length > 0 && text.length <= 120;
-    // The Target side: the selected text (or the hit) becomes a candidate translation of an entry.
+    // The Target side: the selected text (or the hit) becomes a candidate translation of an entry. The aligned
+    // column holds the other (source) language there, so a selection in it is never taken: the hit is.
     if (termAction() === 'candidate') {
-      openCandidateFor(usable ? text : l.node);
+      openCandidateFor(usable && !inTarget ? text : l.node);
       return;
     }
     openTerm({

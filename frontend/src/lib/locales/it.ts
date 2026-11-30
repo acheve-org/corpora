@@ -1262,7 +1262,6 @@ export const it: Messages = {
   'val.label.passage1': "passaggio incollato, {n} parola",
   'val.label.pasted': "testo incollato",
   'term.translateNow': "Traduci ora",
-  'tb.translateNow': "Traduci ora",
   'cf.action': "Aggiungi come candidato per…",
   'cf.actionHint': "Aggiungi questa parola come traduzione candidata di una voce della base terminologica",
   'cf.title': "Aggiungi «{word}» come candidato per…",

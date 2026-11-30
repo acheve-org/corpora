@@ -90,6 +90,9 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
 
   async select(id) {
     const from = corpusStore.currentId;
+    // A link offered for the previous project (*Translate now*, *Open on the bench*) would open its entry ids here.
+    const projectOfId = (x: number | null) => corpusStore.list.find((c) => c.id === x)?.project_id ?? null;
+    if (projectOfId(from) !== projectOfId(id)) messages.clearAction();
     corpusStore.currentId = id;
     remember(id);
     corpusStore.scope = emptyScope();

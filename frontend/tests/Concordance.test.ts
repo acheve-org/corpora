@@ -501,6 +501,27 @@ describe('Concordance', () => {
     expect(within(dlg).getByLabelText('Translation')).toHaveValue('La casa grande');
   });
 
+  it('on the Target side, Mod+E never takes text from the aligned (source-language) column: it uses the hit', async () => {
+    corpusStore.currentId = 2;
+    corpusStore.aligned = true;
+    bi.body = { total: 1, lines: [line(1, { source: 'La casa grande', target: 'Il grande palazzo' })] };
+    render(Concordance);
+    await fireEvent.click(screen.getByRole('switch', { name: 'Source + target' }));
+    await search('casa');
+    await fireEvent.click(bodyRows()[0]);
+    selectText(bodyRows()[0].querySelector('.tgt')!);
+    await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
+    await tick();
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(line(1).node);
+    candidateFor.open = false;
+    // The strip's button follows the same rule.
+    const strip = screen.getByRole('region', { name: 'Selected hit' });
+    selectText(strip.querySelector('[data-side="target"]')!);
+    await fireEvent.click(within(strip).getByRole('button', { name: /^Add as candidate for…/ }));
+    expect(candidateFor.word).toBe(line(1).node);
+  });
+
   it('Mod+E uses text selected in the detail strip as the source term', async () => {
     render(TermDialog);
     render(Concordance);

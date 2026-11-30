@@ -18,6 +18,7 @@
     syncBasket,
     visible,
   } from '../lib/candidates.svelte';
+  import { CANDIDATE_ADDED } from '../lib/candidateFor.svelte';
   import { CORPUS_CHANGED, corpusStore, termAction } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import { hrefFor, sideParams } from '../lib/router.svelte';
@@ -56,7 +57,10 @@
     { key: 'freq', label: t('ex.col.freq'), num: true },
     { key: 'origin', label: t('cand.col.origin'), width: '7rem' },
     { key: 'example', label: t('cand.col.example'), width: 'minmax(14rem, 3fr)' },
-    { key: 'translation', label: t('cand.col.translation'), sortable: false, width: 'minmax(10rem, 1.5fr)' },
+    // On the Target side Accept adds the word itself as a translation: no translation to type.
+    ...(termAction() === 'candidate'
+      ? []
+      : [{ key: 'translation', label: t('cand.col.translation'), sortable: false, width: 'minmax(10rem, 1.5fr)' }]),
     { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '15rem' },
   ]);
 
@@ -86,6 +90,14 @@
       flags = {};
       void refresh();
     };
+    // On the Target side an accepted word leaves the basket once the picker has added it (as a saved term does on Source).
+    const onAdded = (e: Event) => {
+      const word = (e as CustomEvent<{ word: string }>).detail?.word;
+      if (!word) return;
+      removeCandidates([word]);
+      void refresh();
+    };
+    window.addEventListener(CANDIDATE_ADDED, onAdded);
     window.addEventListener(TERM_SAVED, again);
     window.addEventListener(STOPLIST_CHANGED, again);
     window.addEventListener(CORPUS_CHANGED, onCorpus);
@@ -116,6 +128,7 @@
     ];
     return () => {
       offs.forEach((f) => f());
+      window.removeEventListener(CANDIDATE_ADDED, onAdded);
       window.removeEventListener(TERM_SAVED, again);
       window.removeEventListener(STOPLIST_CHANGED, again);
       window.removeEventListener(CORPUS_CHANGED, onCorpus);

@@ -1262,7 +1262,6 @@ export const es: Messages = {
   'val.label.passage1': "fragmento pegado, {n} palabra",
   'val.label.pasted': "texto pegado",
   'term.translateNow': "Traducir ahora",
-  'tb.translateNow': "Traducir ahora",
   'cf.action': "Añadir como candidata para…",
   'cf.actionHint': "Añadir esta palabra como traducción candidata de una entrada de la base terminológica",
   'cf.title': "Añadir «{word}» como candidata para…",

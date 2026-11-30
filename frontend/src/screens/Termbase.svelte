@@ -547,7 +547,7 @@
             <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'source')}>{t('tb.addSynonym')}</Button>
             <Button variant="danger" disabled={busyId === r.id} onclick={() => askDelete(r)}>{t('tb.delete')}</Button>
             {#if r.concept_id != null && !settled(r)}
-              <LinkButton href={hrefFor('translations', { concept: String(r.concept_id) })}>{t('tb.translateNow')}</LinkButton>
+              <LinkButton href={hrefFor('translations', { concept: String(r.concept_id) })}>{t('term.translateNow')}</LinkButton>
             {/if}
           {/snippet}
           <dl>

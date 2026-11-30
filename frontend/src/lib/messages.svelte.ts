@@ -34,6 +34,8 @@ export const messages = $state<{
   clear: () => void;
   /** Clears the status line only while it shows the "Working…" of a request now dropped. */
   clearWorking: () => void;
+  /** Clears the status line only while its message carries an action (its link may belong to another project). */
+  clearAction: () => void;
 }>({
   current: null,
   say(text, kind = 'info', action) {
@@ -50,6 +52,9 @@ export const messages = $state<{
   clear() {
     cancelFade();
     messages.current = null;
+  },
+  clearAction() {
+    if (messages.current?.action) messages.clear();
   },
   clearWorking() {
     if (messages.current?.kind === 'info' && messages.current.text === t('corpus.working')) messages.current = null;

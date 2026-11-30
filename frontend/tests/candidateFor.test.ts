@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { candidateFor, lastBenchConcept, openCandidateFor, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
 import { corpusStore, termAction } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
@@ -57,5 +57,24 @@ describe('openCandidateFor', () => {
   it('remembers the entry last opened on the bench', () => {
     setLastBenchConcept(12);
     expect(lastBenchConcept).toBe(12);
+  });
+});
+
+describe('a message action on another project', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is cleared when the working project changes, kept when only the side changes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: '', json: async () => ({ documents: 0 }) })));
+    corpusStore.list = [corpus(1, 'source'), corpus(2, 'target'), corpus(4, 'source', 8)];
+    const action = { label: 'Open on the bench', href: '#/translations?concept=3' };
+    messages.say('“x” added as a candidate for “y”', 'ok', action);
+    await corpusStore.select(2);
+    expect(messages.current?.action).toEqual(action);
+    await corpusStore.select(4);
+    expect(messages.current).toBeNull();
+    // A message without an action is left alone.
+    messages.say('Saved', 'ok');
+    await corpusStore.select(1);
+    expect(messages.current?.text).toBe('Saved');
   });
 });

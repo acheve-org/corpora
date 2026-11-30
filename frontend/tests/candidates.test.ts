@@ -4,7 +4,7 @@ import Candidates from '../src/screens/Candidates.svelte';
 import {
   accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, syncBasket, visible,
 } from '../src/lib/candidates.svelte';
-import { candidateFor } from '../src/lib/candidateFor.svelte';
+import { addToChosen, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
@@ -140,5 +140,27 @@ describe('the Candidates screen', () => {
     await fireEvent.click(acc);
     await waitFor(() => expect(candidateFor).toMatchObject({ open: true, word: 'plazo' }));
     candidateFor.open = false;
+  });
+
+  it('on the Target side has no Translation column, and a word added through the picker leaves the basket', async () => {
+    corpusStore.currentId = 2;
+    syncBasket();
+    sendToCandidates([entry, { ...entry, item: 'cuerda' }]);
+    render(Candidates);
+    expect(await screen.findAllByRole('button', { name: 'Accept' })).toHaveLength(2);
+    expect(screen.queryByRole('columnheader', { name: 'Translation' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Translation' })).toBeNull();
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Accept' })[0]);
+    expect(candidateFor.open).toBe(true);
+    candidateFor.chosen = 3;
+    expect(await addToChosen('hamaca')).toBe(true);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1));
+    expect(basket.items.map((c) => c.item)).toEqual(['cuerda']);
+  });
+
+  it('on the Source side keeps the Translation column', async () => {
+    sendToCandidates([entry]);
+    render(Candidates);
+    expect(await screen.findByRole('textbox', { name: 'Translation' })).toBeInTheDocument();
   });
 });

@@ -1263,7 +1263,6 @@ export const en: Messages = {
   'val.label.passage1': "pasted passage, {n} word",
   'val.label.pasted': "pasted text",
   'term.translateNow': "Translate now",
-  'tb.translateNow': "Translate now",
   'cf.action': "Add as candidate for…",
   'cf.actionHint': "Add this word as a candidate translation of a termbase entry",
   'cf.title': "Add “{word}” as a candidate for…",
