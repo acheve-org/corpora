@@ -459,6 +459,7 @@ export const es: Messages = {
   'term.notes': 'Notas',
   'term.example': 'Frase de ejemplo',
   'term.exampleSource': 'Fuente del ejemplo',
+  'term.tgtExample': 'Ejemplo (destino)',
   'term.findExamples': 'Buscar ejemplos en este corpus',
   'term.useExample': 'Haz clic para usarla como ejemplo',
   'term.noExamples': 'No se ha encontrado ninguna frase para «{q}».',

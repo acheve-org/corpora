@@ -16,6 +16,8 @@ export interface TermDraft {
   notes: string;
   context: string;
   context_source: string;
+  /** An example sentence with the translation, in the target language. */
+  tgt_context: string;
   src_gender: string;
   src_number: string;
   src_note: string;
@@ -51,6 +53,8 @@ export interface OpenTermArgs {
   target?: string;
   example?: string;
   exampleSource?: string;
+  /** The target example sentence. */
+  tgtExample?: string;
   /** Add a row to this concept (a source synonym or another translation); needs `srcLang`, `tgtLang`, `projectId`. */
   conceptId?: number;
   projectId?: number;
@@ -73,7 +77,7 @@ export const NUMBERS = ['singular', 'plural', 'dual', 'mass', 'other'];
 
 const blank = (): TermDraft => ({
   src_term: '', tgt_term: '', status: 'candidate', pos: '', domain: '', definition: '', notes: '',
-  context: '', context_source: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
+  context: '', context_source: '', tgt_context: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
   tgt_note: '',
 });
 
@@ -89,6 +93,8 @@ export const termStore = $state<{
   langs: Languages;
   /** Id of the entry being edited; null when adding. */
   editingId: number | null;
+  /** The edited entry's target example as opened: unchanged, it is not sent (a new translation clears it). */
+  openedTgtContext: string;
   /** Distinct domains of the loaded termbase, offered as suggestions. */
   domains: string[];
   examples: Example[];
@@ -100,6 +106,7 @@ export const termStore = $state<{
   ctx: null,
   langs: {},
   editingId: null,
+  openedTgtContext: '',
   domains: [],
   examples: [],
   examplesFor: '',
@@ -128,6 +135,7 @@ export function openTerm(args: OpenTermArgs): void {
     notes: args.notes ?? '',
     context: args.example ?? '',
     context_source: args.example ? (args.exampleSource ?? '') : '',
+    tgt_context: args.tgtExample ?? '',
     src_gender: args.srcGender ?? '',
     src_number: args.srcNumber ?? '',
     src_note: args.srcNote ?? '',
@@ -136,6 +144,7 @@ export function openTerm(args: OpenTermArgs): void {
     tgt_note: args.tgtNote ?? '',
   };
   termStore.editingId = args.id ?? null;
+  termStore.openedTgtContext = args.tgtExample ?? '';
   termStore.ctx = editing || synonym
     ? {
         project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
@@ -186,7 +195,13 @@ export async function saveTerm(): Promise<boolean> {
   if (!ctx || termStore.saving) return false;
   const d = termStore.draft;
   const id = termStore.editingId;
-  const body = { ...d, context_source: d.context.trim() ? d.context_source : '' };
+  const { tgt_context, ...rest } = d;
+  // Editing, an unchanged target example is left out: the server clears it when the translation changes.
+  const body = {
+    ...rest,
+    context_source: d.context.trim() ? d.context_source : '',
+    ...(id === null || tgt_context !== termStore.openedTgtContext ? { tgt_context } : {}),
+  };
   termStore.saving = true;
   try {
     // A new entry (not an edit, not a row joining a concept) offers to translate it at once.

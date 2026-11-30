@@ -180,6 +180,15 @@ def test_tbx3_structure():
     assert entries[1].findall(f"{NS3}langSec")[0].get(XML) == "es" and len(entries[1].findall(f"{NS3}langSec")) == 1
 
 
+def test_tbx_takes_the_first_non_empty_target_example_of_a_shared_translation():
+    rows = [{**ROWS[0], "src_term": "contrato", "tgt_term": "contratto", "concept_id": 5, "tgt_context": ""},
+            {**ROWS[0], "src_term": "acuerdo", "tgt_term": "Contratto", "concept_id": 5,
+             "tgt_context": "Il contratto è firmato."}]
+    root = ET.fromstring(termexport.to_tbx(rows, 3))
+    [sec] = root.findall(f".//{NS3}langSec[@{XML}='it']/{NS3}termSec")
+    assert sec.find(f"{NS3}descrip[@type='context']").text == "Il contratto è firmato."
+
+
 def test_tbx2_structure():
     root = ET.fromstring(termexport.to_tbx(ROWS, 2))
     assert root.tag == "martif" and root.get("type") == "TBX" and root.get(XML) == "es"

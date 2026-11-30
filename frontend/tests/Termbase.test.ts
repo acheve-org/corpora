@@ -357,6 +357,39 @@ describe('Termbase', () => {
     await waitFor(() => expect(listCalls().length).toBe(2));
   });
 
+  it('Edit shows the target example and saves a change to it with PATCH', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    const field = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field.value).toBe('Il termine è scaduto.');
+    await fireEvent.input(field, { target: { value: 'Un altro termine.' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_context: 'Un altro termine.' });
+  });
+
+  it('Edit of the translation alone does not send the old target example (the server clears it)', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    await fireEvent.input(within(dlg).getByLabelText('Translation'), { target: { value: 'nuevo' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    const body = calls.find((x) => x.method === 'PATCH')!.body!;
+    expect(body).toMatchObject({ tgt_term: 'nuevo' });
+    expect(body).not.toHaveProperty('tgt_context');
+  });
+
   it('Edit offers "Find examples" in the current corpus when it has the source language (old dialog)', async () => {
     terms.body = [term(1)];
     type Fetch = (url: string, init?: RequestInit) => Promise<unknown>;
@@ -555,6 +588,26 @@ describe('Term dialog data', () => {
       src_gender: 'masculine', tgt_number: 'plural', tgt_note: 'Più formale.',
     });
     expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('src_lang');
+  });
+
+  it('adding a term offers an empty target example and posts it', async () => {
+    calls.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push({ method, path: new URL(url, 'http://x').pathname, params: new URL(url, 'http://x').searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      return res(201, { id: 9, concept_id: 5 });
+    }));
+    render(TermDialog);
+    const { openTerm } = await import('../src/lib/term.svelte');
+    openTerm({ source: 'domicilio', target: 'abitazione', conceptId: 5, projectId: 7, srcLang: 'es', tgtLang: 'it' });
+    await screen.findByRole('dialog');
+    const field = screen.getByLabelText('Target example') as HTMLTextAreaElement;
+    expect(field.value).toBe('');
+    await fireEvent.input(field, { target: { value: 'Una abitazione nuova.' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/terms')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ tgt_context: 'Una abitazione nuova.' });
   });
 });
 

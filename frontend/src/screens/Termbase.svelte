@@ -172,6 +172,7 @@
       notes: r.notes,
       example: r.context,
       exampleSource: r.context_source,
+      tgtExample: r.tgt_context,
       srcLang: r.src_lang,
       tgtLang: r.tgt_lang,
       origin: r.origin,

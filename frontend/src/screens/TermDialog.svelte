@@ -145,6 +145,9 @@
       {/if}
     </div>
     {/if}
+    <Field label={t('term.tgtExample')}>
+      <textarea bind:value={termStore.draft.tgt_context} rows="3"></textarea>
+    </Field>
   </form>
   {#snippet footer()}
     <Button onclick={() => (termStore.open = false)}>{t('common.cancel')}</Button>
