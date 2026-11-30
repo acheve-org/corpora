@@ -1,7 +1,8 @@
 import { get, patch, post } from './api';
-import { canAddTerms, corpusStore, scopeParams } from './corpus.svelte';
+import { corpusStore, scopeParams, termAction } from './corpus.svelte';
 import { t } from './i18n';
-import { messages } from './messages.svelte';
+import { messages, type MessageAction } from './messages.svelte';
+import { hrefFor } from './routes';
 import { projectOf } from './projects.svelte';
 import type { Example, Languages } from './types';
 
@@ -111,7 +112,7 @@ export function openTerm(args: OpenTermArgs): void {
   const synonym = args.conceptId !== undefined;
   const p = projectOf(corpusStore.current);
   // A new term from a word needs the project's source side; editing and synonyms come from the Termbase.
-  if (!editing && !synonym && (!p || !canAddTerms())) {
+  if (!editing && !synonym && (!p || termAction() !== 'term')) {
     if (!p) messages.say(t('corpus.selectFirst'), 'err');
     return;
   }
@@ -188,17 +189,22 @@ export async function saveTerm(): Promise<boolean> {
   const body = { ...d, context_source: d.context.trim() ? d.context_source : '' };
   termStore.saving = true;
   try {
+    // A new entry (not an edit, not a row joining a concept) offers to translate it at once.
+    let action: MessageAction | undefined;
     if (id !== null) {
       await patch(`/api/terms/${id}`, body);
     } else {
-      await post('/api/terms', {
+      const saved = await post<{ id: number; concept_id: number | null }>('/api/terms', {
         ...body,
         project_id: ctx.project_id,
         origin: ctx.origin,
         ...(ctx.concept_id !== undefined ? { concept_id: ctx.concept_id } : {}),
       });
+      if (ctx.concept_id === undefined && saved?.concept_id != null) {
+        action = { label: t('term.translateNow'), href: hrefFor('translations', { concept: String(saved.concept_id) }) };
+      }
     }
-    messages.say(t(id !== null ? 'term.updated' : 'term.saved'), 'ok');
+    messages.say(t(id !== null ? 'term.updated' : 'term.saved'), 'ok', action);
     termStore.open = false;
     window.dispatchEvent(new CustomEvent(TERM_SAVED));
     return true;

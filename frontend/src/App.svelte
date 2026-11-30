@@ -8,6 +8,7 @@
   import { registerShortcut } from './lib/shortcuts.svelte';
   import { redirectOnce } from './lib/setup.svelte';
   import AppShell from './lib/ui/AppShell.svelte';
+  import CandidateForDialog from './lib/ui/CandidateForDialog.svelte';
   import SetupGate from './lib/ui/SetupGate.svelte';
   import ShortcutHelp from './lib/ui/ShortcutHelp.svelte';
   import type { Component } from 'svelte';
@@ -151,3 +152,4 @@
 </AppShell>
 <ShortcutHelp bind:open={helpOpen} />
 <TermDialog />
+<CandidateForDialog />

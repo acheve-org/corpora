@@ -1,6 +1,7 @@
 <script lang="ts">
   import { type Candidate, dropTerms, isDropped, restoreTerms, sendToCandidates } from '../candidates.svelte';
-  import { canAddTerms } from '../corpus.svelte';
+  import { openCandidateFor } from '../candidateFor.svelte';
+  import { termAction } from '../corpus.svelte';
   import { t } from '../i18n';
   import { openTerm } from '../term.svelte';
 
@@ -25,10 +26,12 @@
 </script>
 
 <span class="actions">
-  {#if canAddTerms()}
+  {#if termAction() === 'term'}
     <button type="button" title={t('cc.addTermHint')} onclick={stop(() => openTerm({ source: item, pos, origin }))}
       >{t('cc.addTerm')}</button
     >
+  {:else if termAction() === 'candidate'}
+    <button type="button" title={t('cf.actionHint')} onclick={stop(() => openCandidateFor(item))}>{t('cf.action')}</button>
   {/if}
   <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate()]))}
     >{t('cand.send')}</button

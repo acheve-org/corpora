@@ -7,7 +7,9 @@ import { messages } from '../src/lib/messages.svelte';
 import { go } from '../src/lib/router.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import { progressStore } from '../src/lib/progress.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
 import type { Term } from '../src/lib/types';
+import { project } from './fixtures';
 
 const term = (id: number, over: Partial<Term> = {}): Term => ({
   id, project_id: null, project: null, src_lang: 'es', tgt_lang: 'it', src_term: `term${id}`,
@@ -553,5 +555,58 @@ describe('Term dialog data', () => {
       src_gender: 'masculine', tgt_number: 'plural', tgt_note: 'Più formale.',
     });
     expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('src_lang');
+  });
+});
+
+describe('Translate now', () => {
+  afterEach(() => {
+    projectStore.list = [];
+  });
+
+  it('saving a new term says Translate now, linking to the bench on its concept; an edit has no action', async () => {
+    projectStore.list = [project({ id: 7 })];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const p = new URL(url, 'http://x').pathname;
+      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      if (p === '/api/terms' && method === 'POST') return res(201, { id: 9, concept_id: 42 });
+      if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
+      return res(200, []);
+    }));
+    render(TermDialog);
+    const { openTerm } = await import('../src/lib/term.svelte');
+    openTerm({ source: 'plazo', origin: 'frequency' });
+    await screen.findByRole('dialog');
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(messages.current?.kind).toBe('ok'));
+    expect(messages.current).toMatchObject({
+      text: 'Term added to the termbase.',
+      action: { label: 'Translate now', href: '#/translations?concept=42' },
+    });
+
+    messages.clear();
+    openTerm({ id: 9, source: 'plazo', target: 'termine', srcLang: 'es', tgtLang: 'it', projectId: 7 });
+    await screen.findByRole('dialog');
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(messages.current?.kind).toBe('ok'));
+    expect(messages.current?.action).toBeUndefined();
+  });
+
+  it('the detail panel offers Translate now for an unsettled entry, not for a settled one', async () => {
+    terms = {
+      status: 200,
+      body: [
+        term(1, { src_term: 'vivienda', status: 'candidate', concept_id: 5, project_id: 7 }),
+        term(2, { src_term: 'vivienda', tgt_term: 'casa', status: 'approved', concept_id: 5, project_id: 7 }),
+        term(3, { src_term: 'plazo', status: 'candidate', concept_id: 6, project_id: 7 }),
+      ],
+    };
+    await ready();
+    await fireEvent.click(bodyRows()[2]);
+    const link = within(screen.getByRole('region', { name: 'Entry' })).getByRole('link', { name: 'Translate now' });
+    expect(link).toHaveAttribute('href', '#/translations?concept=6');
+    // The candidate row of an entry whose other translation is approved: settled.
+    await fireEvent.click(bodyRows()[0]);
+    expect(within(screen.getByRole('region', { name: 'Entry' })).queryByRole('link', { name: 'Translate now' })).toBeNull();
   });
 });

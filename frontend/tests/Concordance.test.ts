@@ -10,6 +10,7 @@ import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { setPlatform } from '../src/lib/shortcuts.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { ConcLine } from '../src/lib/types';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
@@ -75,6 +76,7 @@ beforeEach(() => {
   corpusStore.clearScope();
   messages.clear();
   termStore.open = false;
+  candidateFor.open = false;
   go('concordance');
   setPlatform('other');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -403,18 +405,24 @@ describe('Concordance', () => {
     expect(termStore.ctx).toMatchObject({ project_id: 7, src_lang: 'es', tgt_lang: 'fr' });
   });
 
-  it('on the Target side offers no + Term and Mod+E does nothing', async () => {
+  it('on the Target side offers Add as candidate for… instead of + Term, and Mod+E opens the picker', async () => {
     corpusStore.currentId = 2;
     render(TermDialog);
     render(Concordance);
     expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
     await search('casa');
+    // The query button: the searched word.
+    await fireEvent.click(screen.getByRole('button', { name: 'Add as candidate for…' }));
+    expect(candidateFor).toMatchObject({ open: true, word: 'casa' });
+    candidateFor.open = false;
     await fireEvent.click(bodyRows()[0]);
     expect(screen.getByRole('region', { name: 'Selected hit' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add term/ })).toBeNull();
     await fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
     await tick();
     expect(termStore.open).toBe(false);
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(line(1).node);
   });
 
   it('Mod+K focuses the query input', async () => {

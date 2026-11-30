@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { setLastBenchConcept } from '../lib/candidateFor.svelte';
   import { languageName } from '../lib/context.svelte';
   import { corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
@@ -130,6 +131,7 @@
     const pid = projectId;
     if (pid === null) return;
     conceptId = id;
+    setLastBenchConcept(id); // the default entry of *Add as candidate for…*
     if (openPanel) panelOpen = true;
     replace('translations', { filter: filter === 'all' ? 'all' : '', concept: String(id) });
     const n = ++entrySeq;

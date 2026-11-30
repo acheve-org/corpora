@@ -23,6 +23,9 @@
   >
     {#if activity.busy}<span class="spin" aria-hidden="true"></span>{/if}
     {text}
+    {#if messages.current?.action}
+      <a class="action" href={messages.current.action.href}>{messages.current.action.label}</a>
+    {/if}
   </div>
   {#if messages.current?.kind === 'err'}
     <button type="button" class="dismiss" aria-label={t('status.dismiss')} onclick={dismiss}>×</button>
@@ -83,6 +86,11 @@
   }
   .ok {
     color: var(--status-approved);
+  }
+  .action {
+    margin-left: var(--s-2);
+    color: var(--accent);
+    font-weight: 600;
   }
   .dismiss {
     flex: none;

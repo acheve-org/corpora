@@ -161,7 +161,12 @@ export function scopeParams(): Record<string, string> {
   return { tags: s.tags, text_type: s.type, date_from: s.from, date_to: s.to };
 }
 
-/** Terms are created from words on the source side only (the target side gets "use as translation" later). */
-export function canAddTerms(): boolean {
-  return sideOf(corpusStore.current) === 'source';
+/**
+ * What a word can become from the working side: a new termbase entry on the Source side (`'term'`), a candidate
+ * translation of an existing entry on the Target side (`'candidate'`), nothing without a project (`null`).
+ * A Target word never becomes a source term.
+ */
+export function termAction(): 'term' | 'candidate' | null {
+  const side = sideOf(corpusStore.current);
+  return side === 'source' ? 'term' : side === 'target' ? 'candidate' : null;
 }

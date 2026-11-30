@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Collocations from '../src/screens/Collocations.svelte';
 import Equivalents from '../src/screens/Equivalents.svelte';
@@ -6,6 +6,7 @@ import Frequency from '../src/screens/Frequency.svelte';
 import Keyness from '../src/screens/Keyness.svelte';
 import Ngrams from '../src/screens/Ngrams.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
@@ -195,13 +196,20 @@ describe('Frequency', () => {
     expect(termStore.ctx?.origin).toBe('frequency');
   });
 
-  it('on the Target side offers no + Term, but keeps Drop', async () => {
+  it('on the Target side offers Add as candidate for… instead of + Term, and keeps Drop', async () => {
     corpusStore.currentId = 2;
     render(Frequency);
     await click('Show');
     await waitFor(() => expect(bodyRows()).toHaveLength(3));
     expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Drop' })).toHaveLength(3);
+    const add = screen.getAllByRole('button', { name: 'Add as candidate for…' });
+    expect(add).toHaveLength(3);
+    await fireEvent.click(add[0]);
+    expect(candidateFor.open).toBe(true);
+    expect(candidateFor.word).toBe(within(bodyRows()[0]).getAllByRole('gridcell')[0].textContent?.trim());
+    expect(termStore.open).toBe(false);
+    candidateFor.open = false;
   });
 
   it('keeps previous rows and the form on an error, and reports it', async () => {

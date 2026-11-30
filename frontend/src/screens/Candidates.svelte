@@ -18,7 +18,7 @@
     syncBasket,
     visible,
   } from '../lib/candidates.svelte';
-  import { canAddTerms, CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
+  import { CORPUS_CHANGED, corpusStore, termAction } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import { hrefFor, sideParams } from '../lib/router.svelte';
   import { registerShortcut, withKeys } from '../lib/shortcuts.svelte';
@@ -97,7 +97,7 @@
           return t('shortcuts.accept');
         },
         scope: 'table',
-        when: () => selected !== null && canAddTerms() && !document.querySelector('dialog[open]'),
+        when: () => selected !== null && termAction() !== null && !document.querySelector('dialog[open]'),
         run: () => selected && void doAccept(selected),
       }),
       registerShortcut({
@@ -139,9 +139,11 @@
     />
   {:else if col.key === '_actions'}
     <span class="actions">
-      {#if canAddTerms()}
-        <button type="button" title={withKeys(t('cand.acceptHint'), 'cand-accept')} onclick={(e) => { e.stopPropagation(); void doAccept(row); }}
-          >{t('cand.accept')}</button
+      {#if termAction()}
+        <button
+          type="button"
+          title={withKeys(t(termAction() === 'candidate' ? 'cand.acceptTargetHint' : 'cand.acceptHint'), 'cand-accept')}
+          onclick={(e) => { e.stopPropagation(); void doAccept(row); }}>{t('cand.accept')}</button
         >
       {/if}
       {#if isDropped(row)}

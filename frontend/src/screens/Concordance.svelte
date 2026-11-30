@@ -26,7 +26,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { get } from '../lib/api';
-  import { canAddTerms, CORPUS_CHANGED, corpusStore, scopeParams } from '../lib/corpus.svelte';
+  import { candidateFor, openCandidateFor } from '../lib/candidateFor.svelte';
+  import { CORPUS_CHANGED, corpusStore, scopeParams, termAction } from '../lib/corpus.svelte';
   import { csvUrl } from '../lib/csv';
   import { viewport } from '../lib/viewport.svelte';
   import { sourceRanges, targetIsGuess, targetRanges, termRanges } from '../lib/highlight';
@@ -295,6 +296,13 @@
     messages.clearWorking();
   }
 
+  // On the Target side a word becomes a candidate translation of an entry instead of a new term.
+  const onTarget = $derived(termAction() === 'candidate');
+  const queryActionLabel = $derived(onTarget ? t('cf.action') : t('cc.addTerm'));
+  const queryActionHint = $derived(onTarget ? t('cf.actionHint') : t('cc.addTermHint'));
+  const hitActionLabel = $derived(onTarget ? t('cf.action') : t('cc.addTermSel'));
+  const hitActionHint = $derived(onTarget ? t('cf.actionHint') : t('shortcuts.addTerm'));
+
   /** The text used as the term's example: the aligned segment, else the KWIC line. */
   function segmentOf(l: ConcLine): string {
     return l.source || [l.left, l.node, l.right].filter(Boolean).join(' ');
@@ -310,6 +318,11 @@
     const inHits = !!anchor && (!!tableEl?.contains(anchor) || !!detailEl?.contains(anchor));
     const inTarget = inHits && !!anchor?.closest('[data-side="target"]');
     const usable = inHits && text.length > 0 && text.length <= 120;
+    // The Target side: the selected text (or the hit) becomes a candidate translation of an entry.
+    if (termAction() === 'candidate') {
+      openCandidateFor(usable ? text : l.node);
+      return;
+    }
     openTerm({
       source: usable && !inTarget ? text : l.node,
       target: usable && inTarget ? text : '',
@@ -325,7 +338,8 @@
       messages.say(t('cc.typeQuery'), 'err');
       return;
     }
-    openTerm({ source: s, origin: 'concordance' });
+    if (termAction() === 'candidate') openCandidateFor(s);
+    else openTerm({ source: s, origin: 'concordance' });
   }
 
   async function onactivate(): Promise<void> {
@@ -347,9 +361,9 @@
       id: 'cc-add-term',
       keys: 'Mod+E',
       get label() {
-          return t('shortcuts.addTerm');
-        },
-      when: () => selected !== null && canAddTerms() && !termStore.open,
+        return termAction() === 'candidate' ? t('cf.actionHint') : t('shortcuts.addTerm');
+      },
+      when: () => selected !== null && termAction() !== null && !termStore.open && !candidateFor.open,
       run: addTermFromHit,
     });
     return () => {
@@ -448,7 +462,7 @@
               {#each activeToggles as label (label)}<span class="chip">{label}</span>{/each}
               <span class="chev" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
             </Button>
-            {#if canAddTerms()}<Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>{/if}
+            {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
           {#if optionsOpen}
@@ -469,7 +483,7 @@
           {@render toggles()}
           <div class="actions">
             <Button type="submit" variant="primary" pending={!result && !loading && !failed}>{t('cc.search')}</Button>
-            {#if canAddTerms()}<Button title={t('cc.addTermHint')} onclick={addTermFromQuery}>{t('cc.addTerm')}</Button>{/if}
+            {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
         {/if}
@@ -517,7 +531,7 @@
         />
         <span class="keys">
           <kbd>↑</kbd><kbd>↓</kbd>
-          {#if canAddTerms()}<Kbd keys="Mod+E" /> {t('cc.addTermSel')}{/if}
+          {#if termAction()}<Kbd keys="Mod+E" /> {hitActionLabel}{/if}
         </span>
       </div>
     {/if}
@@ -556,8 +570,8 @@
         <DetailStrip title={t('cc.detail')}>
           {#snippet actions()}
             <Button onclick={() => (viewerOpen = true)}>{t('doc.open')}</Button>
-            {#if canAddTerms()}
-              <Button title={withKeys(t('shortcuts.addTerm'), 'cc-add-term')} onclick={addTermFromHit}>{t('cc.addTermSel')} <Kbd keys="Mod+E" /></Button>
+            {#if termAction()}
+              <Button title={withKeys(hitActionHint, 'cc-add-term')} onclick={addTermFromHit}>{hitActionLabel} <Kbd keys="Mod+E" /></Button>
             {/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           {/snippet}

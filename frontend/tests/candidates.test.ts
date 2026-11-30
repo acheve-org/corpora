@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Candidates from '../src/screens/Candidates.svelte';
 import {
   accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, syncBasket, visible,
 } from '../src/lib/candidates.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
@@ -90,11 +91,15 @@ describe('the Candidates table', () => {
     expect(inTermbase(row('plazo'))).toBe('candidate');
   });
 
-  it('accept does nothing on the Target side', async () => {
+  it('accept on the Target side opens Add as candidate for… with the word, and creates no term', async () => {
     corpusStore.currentId = 2;
     sendToCandidates([entry('termine')]);
     expect(await accept({ ...basket.items[0], translation: 'plazo' })).toBe(false);
+    expect(candidateFor).toMatchObject({ open: true, word: 'termine' });
+    candidateFor.open = false;
     expect(await accept(basket.items[0])).toBe(false);
+    expect(candidateFor.open).toBe(true);
+    candidateFor.open = false;
     expect(calls.some((c) => c.path === '/api/terms')).toBe(false);
     expect(termStore.open).toBe(false);
   });
@@ -124,12 +129,16 @@ describe('the Candidates screen', () => {
     expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
   });
 
-  it('on the Target side hides Accept but keeps Drop', async () => {
+  it('on the Target side Accept adds the word as a candidate for an entry (one at a time), and Drop stays', async () => {
     corpusStore.currentId = 2;
     syncBasket();
     sendToCandidates([entry]);
     render(Candidates);
     expect(await screen.findByRole('button', { name: 'Drop' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    const acc = screen.getByRole('button', { name: 'Accept' });
+    expect(acc.title).toContain('candidate translation of a termbase entry (one at a time)');
+    await fireEvent.click(acc);
+    await waitFor(() => expect(candidateFor).toMatchObject({ open: true, word: 'plazo' }));
+    candidateFor.open = false;
   });
 });

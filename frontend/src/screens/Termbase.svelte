@@ -207,6 +207,9 @@
   /** The other rows of the selected entry's concept (its synonyms), from the entries loaded. */
   const relatives = (r: Term) =>
     r.concept_id == null ? [] : terms.filter((x) => x.concept_id === r.concept_id && x.id !== r.id);
+  /** Settled: one of the concept's translations (among the rows loaded) is approved. */
+  const settled = (r: Term) =>
+    r.status === 'approved' || relatives(r).some((x) => x.status === 'approved');
   const termData = (g?: string, n?: string) =>
     [g ? t(`term.gender.${g}`) : '', n ? t(`term.number.${n}`) : ''].filter(Boolean).join(', ');
 
@@ -543,6 +546,9 @@
             <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'translation')}>{t('tb.addTranslation')}</Button>
             <Button disabled={busyId === r.id || r.concept_id == null} onclick={() => addToConcept(r, 'source')}>{t('tb.addSynonym')}</Button>
             <Button variant="danger" disabled={busyId === r.id} onclick={() => askDelete(r)}>{t('tb.delete')}</Button>
+            {#if r.concept_id != null && !settled(r)}
+              <LinkButton href={hrefFor('translations', { concept: String(r.concept_id) })}>{t('tb.translateNow')}</LinkButton>
+            {/if}
           {/snippet}
           <dl>
             <dt>{t('tb.col.source')}</dt>
