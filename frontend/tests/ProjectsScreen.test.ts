@@ -186,7 +186,8 @@ describe('Projects screen new project dialog', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  it('posts the name and the pair, then works on the new project source side', async () => {
+  it('posts the name and the pair, then opens step 2 on the new project source side', async () => {
+    go('projects');
     await show();
     const dlg = await openNewProject();
     expect(within(dlg).queryByRole('alert')).toBeNull();
@@ -197,7 +198,8 @@ describe('Projects screen new project dialog', () => {
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/projects')?.body)
       .toEqual({ name: 'Zed', notes: '', src_lang: 'en', tgt_lang: 'it' });
     expect(messages.current).toEqual({ text: 'Project created.', kind: 'ok' });
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Zed/ })).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(route.screen).toBe('sources'));
+    expect(route.params).toEqual({ side: 'source' });
     expect(screen.queryByRole('dialog', { name: 'New project' })).toBeNull();
   });
 

@@ -24,7 +24,7 @@ The rail on the left follows the job in four steps, numbered and ticked when don
 at any time, and steps 3 and 4 loop (validating sends you back to the termbase). See
 [interface.md](interface.md#the-steps).
 
-1. **Project.** Create the project on *Settings* > *Projects*: *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides and switches to its **Source** side. On first run, every screen shows a two-step checklist (*Install at least two languages (n of 2)*, then *Start a project*) with a button for the current step, until both are done.
+1. **Project.** Create the project on *Settings* > *Projects*: *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides, switches to its **Source** side and opens step 2 (*Sources*) to add the texts to translate. On first run, every screen shows a two-step checklist (*Install at least two languages (n of 2)*, then *Start a project*) with a button for the current step, until both are done.
    - **Source** (`es` in an `es → it` project): only the texts to translate.
    - **Target** (`it`): target-language reference documents, where you look for how each concept is said.
 

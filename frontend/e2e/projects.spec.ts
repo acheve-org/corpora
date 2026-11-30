@@ -6,7 +6,7 @@ const list = (page: import('@playwright/test').Page) => page.getByRole('navigati
 const item = (page: import('@playwright/test').Page, name: string) =>
   list(page).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) });
 
-test('a project made with the New project dialog shows its name and pair in the header, on the Source side', async ({ page }) => {
+test('a project made with the New project dialog opens on step 2 and shows its name and pair in the header', async ({ page }) => {
   await page.goto('/#/projects');
   const name = unique('Client');
   await list(page).getByRole('button', { name: 'New project' }).click();
@@ -20,7 +20,12 @@ test('a project made with the New project dialog shows its name and pair in the 
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(dialog).toBeHidden();
 
-  // The new project is chosen and marked in the list, with its pair.
+  // It opens on step 2: the texts to translate, on its Source side.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
+
+  // Back on Projects, the new project is chosen and marked in the list, with its pair.
+  await openScreen(page, 'Projects');
   await expect(item(page, name)).toHaveAttribute('aria-pressed', 'true');
   await expect(item(page, name)).toContainText('es → it');
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
