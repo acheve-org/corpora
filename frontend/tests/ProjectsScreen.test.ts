@@ -74,7 +74,7 @@ beforeEach(async () => {
 afterEach(() => {
   __setViewportForTests({ stacked: false });
   setLang('en');
-  go('sources');
+  go('sources', { side: 'source' }); // explicit: go() keeps the side of a sided screen it stays on
   vi.unstubAllGlobals();
   corpusStore.list = [];
   corpusStore.currentId = null;

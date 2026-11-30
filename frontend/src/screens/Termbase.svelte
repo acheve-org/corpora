@@ -11,7 +11,7 @@
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
   import { projectOf } from '../lib/projects.svelte';
-  import { go, route } from '../lib/router.svelte';
+  import { go, hrefFor, route } from '../lib/router.svelte';
   import { openTerm, TERM_POS, TERM_SAVED, termStore } from '../lib/term.svelte';
   import type { Term } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
@@ -506,7 +506,8 @@
         <EmptyCard icon="book" title={t('tb.empty')} hint={t('tb.emptyHint')}>
           {#snippet actions()}
             <Button variant="primary" onclick={() => (importOpen = true)}>{t('empty.tb.import')}</Button>
-            <LinkButton href="#/concordance">{t('empty.tb.concordance')}</LinkButton>
+            <!-- Terms come from the Source side. -->
+            <LinkButton href={hrefFor('concordance', { side: 'source' })}>{t('empty.tb.concordance')}</LinkButton>
           {/snippet}
         </EmptyCard>
       {:else}

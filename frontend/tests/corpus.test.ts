@@ -200,6 +200,29 @@ describe('the working corpus follows the route', () => {
     expect(corpusStore.currentId).toBe(3);
   });
 
+  it('a reload on a deep link goes straight to the side in the URL, not to the remembered side first', async () => {
+    localStorage.setItem('corpora.corpus', '3'); // the Source side was the working side
+    location.hash = '#/concordance?side=target';
+    const { corpusStore, CORPUS_CHANGED } = await load([src7, tgt7]);
+    const changed = vi.fn();
+    window.addEventListener(CORPUS_CHANGED, changed);
+    await corpusStore.reload();
+    window.removeEventListener(CORPUS_CHANGED, changed);
+    expect(corpusStore.currentId).toBe(4);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed.mock.calls[0][0].detail).toEqual({ id: 4, from: null });
+  });
+
+  it('a reload ignores the side of a screen that has none, or an invalid one', async () => {
+    localStorage.setItem('corpora.corpus', '3');
+    for (const hash of ['#/termbase?side=target', '#/concordance?side=sideways']) {
+      location.hash = hash;
+      const { corpusStore } = await load([src7, tgt7]);
+      await corpusStore.reload();
+      expect(corpusStore.currentId).toBe(3);
+    }
+  });
+
   it('going back in history brings the working corpus back to the side in the URL', async () => {
     const { corpusStore, followRoute } = await load([src7, tgt7]);
     const { route } = await import('../src/lib/router.svelte');

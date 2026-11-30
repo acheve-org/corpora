@@ -74,7 +74,10 @@ export const corpusStore: CorpusStore = $state<CorpusStore>({
       const saved = remembered();
       const savedSide = corpusStore.list.some((c) => c.id === saved && c.role);
       const fallback = savedSide ? saved : (corpusStore.list.find((c) => c.role === 'source')?.id ?? null);
-      const target = keep ? corpusStore.currentId : fallback;
+      // A deep link with a side (`#/concordance?side=target`) goes straight to that side of the project.
+      const chosen = keep ? corpusStore.currentId : fallback;
+      const urlSide = routeSide();
+      const target = (urlSide && sideOfProject(chosen, urlSide)) ?? chosen;
       if (target !== corpusStore.currentId) await corpusStore.select(target);
       else await loadAligned();
     } catch (err) {
@@ -120,11 +123,23 @@ async function loadAligned(): Promise<void> {
   if (corpusStore.currentId === id) corpusStore.aligned = p.documents > 0;
 }
 
-/** The working project's corpus for a side (null without a working project, or while the list does not have it). */
-export function sideCorpusId(side: Side): number | null {
-  const project = corpusStore.current?.project_id;
+/** The corpus for a side of the project corpus `id` belongs to (null when it has no project, or the list lacks it). */
+function sideOfProject(id: number | null, side: Side): number | null {
+  const project = corpusStore.list.find((c) => c.id === id)?.project_id;
   if (project === null || project === undefined) return null;
   return corpusStore.list.find((c) => c.project_id === project && c.role === side)?.id ?? null;
+}
+
+/** The working project's corpus for a side (null without a working project, or while the list does not have it). */
+export function sideCorpusId(side: Side): number | null {
+  return sideOfProject(corpusStore.currentId, side);
+}
+
+/** The side in the address when it is a side-scoped screen with a valid `side` param; otherwise null. */
+function routeSide(): Side | null {
+  const { screen, params } = parse(window.location.hash);
+  const side = params.side;
+  return SIDED_SCREENS.includes(screen) && (side === 'source' || side === 'target') ? side : null;
 }
 
 /**
@@ -133,9 +148,8 @@ export function sideCorpusId(side: Side): number | null {
  * project leave it as it is. Reads the address itself (not the router's state), so the router can depend on this store.
  */
 export function followRoute(): void {
-  const { screen, params } = parse(window.location.hash);
-  const side = params.side;
-  if (!SIDED_SCREENS.includes(screen) || (side !== 'source' && side !== 'target')) return;
+  const side = routeSide();
+  if (!side) return;
   if (sideOf(corpusStore.current) === side) return;
   const id = sideCorpusId(side);
   if (id !== null && id !== corpusStore.currentId) void corpusStore.select(id);

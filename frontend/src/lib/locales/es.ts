@@ -30,6 +30,7 @@ export const es: Messages = {
   'reader.findLoading': 'Cargando todo el documento…',
   'src.backToDocuments': 'Documentos',
   'nav.sources': 'Fuentes',
+  'nav.documents': 'Documentos', // step 3's tab for the Target side's documents
   'nav.languages': 'Idiomas',
   'lang.introShort': 'Modelos, datos de OCR y corpus base de los idiomas con los que trabajas.',
   'lang.empty': 'Aún no hay idiomas configurados.',

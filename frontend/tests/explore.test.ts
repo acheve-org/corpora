@@ -152,8 +152,18 @@ describe('Frequency', () => {
     render(Frequency);
     await click('Show');
     await fireEvent.click(await screen.findByRole('link', { name: 'casa' }));
-    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma&side=source');
     expect(route.screen).toBe('concordance');
+  });
+
+  it('a word keeps the side of the results it is in', async () => {
+    go('frequency', { side: 'target' });
+    render(Frequency);
+    await click('Show');
+    const word = await screen.findByRole('link', { name: 'casa' });
+    expect(word).toHaveAttribute('href', '#/concordance?q=casa&unit=lemma&side=target');
+    await fireEvent.click(word);
+    expect(window.location.hash).toBe('#/concordance?q=casa&unit=lemma&side=target');
   });
 
   it('sorts numeric columns numerically', async () => {
@@ -325,7 +335,7 @@ describe('Collocations', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^Co-occ/ }));
     expect(firstCol()).toEqual(['grande', 'vieja']); // 3 < 10
     await fireEvent.click(screen.getByRole('link', { name: 'vieja' }));
-    expect(window.location.hash).toBe('#/concordance?q=vieja&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=vieja&unit=lemma&side=source');
   });
 });
 
@@ -352,7 +362,7 @@ describe('Ngrams', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^Freq/ }));
     expect(firstCol()).toEqual(['de la casa', 'en el']); // 5 < 12
     await fireEvent.click(screen.getByRole('link', { name: 'de la casa' }));
-    expect(window.location.hash).toBe('#/concordance?q=de%20la%20casa&unit=form');
+    expect(window.location.hash).toBe('#/concordance?q=de%20la%20casa&unit=form&side=source');
   });
 });
 
@@ -385,7 +395,7 @@ describe('Keyness', () => {
     await fireEvent.click(screen.getByRole('columnheader', { name: /^LL/ }));
     expect(firstCol()).toEqual(['contrato', 'cláusula']); // 40.5 < 90.1
     await fireEvent.click(screen.getByRole('link', { name: 'contrato' }));
-    expect(window.location.hash).toBe('#/concordance?q=contrato&unit=lemma');
+    expect(window.location.hash).toBe('#/concordance?q=contrato&unit=lemma&side=source');
   });
 
   it('a restored route runs once, after the reference choices are known', async () => {

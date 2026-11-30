@@ -32,6 +32,12 @@
   let available = $state(0);
   let open = $state(false);
 
+  // How the room is shared out on step 3. Worked example, a 310px row at 360px with the switch at 180, the divider at
+  // 17, More at 58, Termbase 91 + Translations 107 (pinned) and Concordance (active) at 114:
+  // - inline, the tabs would get 310 - 17 - 180 = 113, less than pinned + More + active = 370, so the switch stacks;
+  // - stacked, they get 310 - 17 = 293: fitTabs keeps the pinned tabs and the active one, folds the rest under More,
+  //   and the line (370 > 293) shrinks its tabs with an ellipsis rather than scroll sideways.
+  // At 1280px (row 1200) the inline room is 1003: no stacking, and the tools fill it before More.
   const sum = (ix: number[]) => ix.reduce((total, i) => total + (widths[i] ?? 0), 0);
   // The switch and the divider are not tabs: their room comes off the row's width before the tabs are fitted.
   const inlineRoom = $derived(available - (pinned.length ? dividerWidth : 0) - (hasSwitch ? switchWidth : 0));
@@ -50,6 +56,9 @@
   const folded = $derived(tabs.map((_, i) => i).filter((i) => !shown.includes(i)));
   const shownTools = $derived(shown.filter((i) => !pinned.includes(i)));
   const shownShared = $derived(shown.filter((i) => pinned.includes(i)));
+
+  /** A tab's name: in step 3 the documents screen is the Target side's *Documents* (step 2 keeps *Sources*). */
+  const label = (screen: string): string => t(step3 && screen === 'sources' ? 'nav.documents' : 'nav.' + screen);
 
   /** An element's width with its side margins (the switch and the divider). */
   function outer(el: HTMLElement | undefined): number {
@@ -107,8 +116,8 @@
     class="tab"
     class:active={route.screen === tabs[i]}
     href={tabHref(tabs[i], side)}
-    title={t('nav.' + tabs[i])}
-    aria-current={route.screen === tabs[i] ? 'page' : undefined}>{t('nav.' + tabs[i])}</a
+    title={label(tabs[i])}
+    aria-current={route.screen === tabs[i] ? 'page' : undefined}>{label(tabs[i])}</a
   >
 {/snippet}
 
@@ -116,7 +125,7 @@
   <div class="wrap">
     <div class="measure" aria-hidden="true" bind:this={measure}>
       {#each tabs as tab (tab)}
-        <span class="tab" data-tab>{t('nav.' + tab)}</span>
+        <span class="tab" data-tab>{label(tab)}</span>
       {/each}
       <span class="tab more" bind:this={moreProbe}>{t('nav.more')}</span>
       <span class="divider" bind:this={dividerProbe}></span>
@@ -144,7 +153,7 @@
                     onclick={() => {
                       open = false;
                       refocus = true;
-                    }}>{t('nav.' + tabs[i])}</a
+                    }}>{label(tabs[i])}</a
                   >
                 {/each}
               </div>

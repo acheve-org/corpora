@@ -20,6 +20,7 @@
   } from '../lib/candidates.svelte';
   import { canAddTerms, CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
+  import { hrefFor, sideParams } from '../lib/router.svelte';
   import { registerShortcut, withKeys } from '../lib/shortcuts.svelte';
   import { TERM_SAVED } from '../lib/term.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
@@ -186,7 +187,7 @@
     {:else}
       <EmptyCard icon="list" title={t('cand.empty')} hint={t('cand.emptyHint')}>
         {#snippet actions()}
-          <LinkButton href="#/frequency" variant="primary">{t('empty.cand.open')}</LinkButton>
+          <LinkButton href={hrefFor('frequency', sideParams())} variant="primary">{t('empty.cand.open')}</LinkButton>
         {/snippet}
       </EmptyCard>
     {/if}

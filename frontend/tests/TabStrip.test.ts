@@ -249,7 +249,7 @@ describe('TabStrip', () => {
       go('concordance', { side: 'target', q: 'casa' });
       render(TabStrip, { step: 'termbase' });
       await tick();
-      expect(tabNames()[0]).toBe('Sources');
+      expect(tabNames()[0]).toBe('Documents');
       expect(screen.getByRole('link', { name: 'Concordance' })).toHaveAttribute('href', '#/concordance?side=target&q=casa');
       expect(screen.getByRole('link', { name: 'Frequency list' })).toHaveAttribute('href', '#/frequency?side=target');
       expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/termbase');
@@ -260,10 +260,24 @@ describe('TabStrip', () => {
       go('translations');
       render(TabStrip, { step: 'termbase' });
       await tick();
-      expect(tabNames()[0]).toBe('Sources');
+      expect(tabNames()[0]).toBe('Documents');
       expect(screen.getByRole('link', { name: 'Translations' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'Source · es' })).not.toHaveAttribute('aria-current');
       expect(screen.getByRole('link', { name: 'Target · it' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('names the Target documents tab Documents, in every language', async () => {
+      go('sources', { side: 'target' });
+      render(TabStrip, { step: 'termbase' });
+      await tick();
+      expect(screen.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '#/sources?side=target');
+      setLang('es');
+      await tick();
+      expect(screen.getByRole('link', { name: 'Documentos' })).toBeInTheDocument();
+      setLang('it');
+      await tick();
+      expect(screen.getByRole('link', { name: 'Documenti' })).toBeInTheDocument();
     });
 
     it('never folds Termbase and Translations under More', async () => {

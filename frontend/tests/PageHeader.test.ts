@@ -135,7 +135,7 @@ describe('PageHeader', () => {
     go('sources-read', { doc: '7', side: 'target' });
     render(PageHeader);
     await tick();
-    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=target');
+    expect(screen.getByRole('link', { name: '← Documents' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
   it('shows a back link and no tabs on the document reader', async () => {
