@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { route, go } from '../src/lib/router.svelte';
+import { setLang } from '../src/lib/i18n';
 
 afterEach(() => {
+  setLang('en');
   corpusStore.aligned = false;
   corpusStore.loaded = false;
   go('sources');
@@ -32,6 +34,20 @@ describe('Rail', () => {
       expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
     expect(screen.getByRole('button', { name: 'Menu' }).textContent?.trim()).toBe('Menu');
+  });
+
+  it('uses short step labels that fit the rail in Spanish and Italian', async () => {
+    render(Rail);
+    setLang('es');
+    await tick();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
+      'Proyecto', 'Textos', 'Términos', 'Validar', 'Ajustes',
+    ]);
+    setLang('it');
+    await tick();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
+      'Progetto', 'Testi', 'Termini', 'Convalida', 'Opzioni',
+    ]);
   });
 
   it('does not keep reloading language names for a code the API lacks', async () => {

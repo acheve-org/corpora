@@ -139,12 +139,15 @@ export const stepHref = (step: StepId): string => hrefFor(lastScreen[step].scree
 export const lastSide = (): Side => memory.side;
 
 /**
- * The step-3 link for a side: the same tool on that side when a side tool is open (its query is not carried over:
+ * The step-3 link for a side: the same tool on that side when a step-3 side tool is open (its query is not carried over:
  * the other side is another language), otherwise that side's last tool. It always carries `side`.
  */
 export function sideHref(side: Side): string {
   const here = route.screen;
-  if (SOURCE_TOOLS.includes(here) || TARGET_TOOLS.includes(here)) return hrefFor(toolOnSide(here, side), { side });
+  const onTool =
+    (SOURCE_TOOLS.includes(here) || TARGET_TOOLS.includes(here)) &&
+    stepOf(here, sideOfRoute(route.params)) === 'termbase';
+  if (onTool) return hrefFor(toolOnSide(here, side), { side });
   const last = lastTool[side];
   return hrefFor(last.screen, { ...last.params, side });
 }

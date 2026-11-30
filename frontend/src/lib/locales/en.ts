@@ -132,6 +132,8 @@ export const en: Messages = {
   'nav.group.settings': 'Settings',
   'nav.step.project': 'Project',
   'nav.step.texts': 'Texts',
+  'nav.step.termbase': 'Termbase',
+  'nav.step.settings': 'Settings',
   'nav.overview': 'Overview',
   'nav.menu': 'Menu',
   'ctx.working': 'Working in',

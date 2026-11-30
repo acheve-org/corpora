@@ -179,6 +179,16 @@ describe('sideHref and lastSide', () => {
     expect(sideHref('target')).toBe('#/sources?side=target');
   });
 
+  it('opens that side\'s last tool from the step-2 documents', async () => {
+    const { go, sideHref } = await load();
+    location.hash = '#/concordance?side=target';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    go('sources', { side: 'source' });
+    expect(sideHref('target')).toBe('#/concordance?side=target');
+    go('sources');
+    expect(sideHref('target')).toBe('#/concordance?side=target');
+  });
+
   it('does not carry the query to the other side', async () => {
     const { go, sideHref } = await load();
     go('concordance', { q: 'casa', side: 'source' });

@@ -13,13 +13,13 @@ export interface Step {
   bottom?: boolean;
 }
 
-/** The rail: the four steps of the translation job, then Settings. */
+/** The rail: the four steps of the translation job, then Settings (short labels: they must fit the 56px rail). */
 export const STEPS: readonly Step[] = [
   { id: 'project', label: 'nav.step.project', n: 1 },
   { id: 'texts', label: 'nav.step.texts', n: 2 },
-  { id: 'termbase', label: 'nav.termbase', n: 3 },
+  { id: 'termbase', label: 'nav.step.termbase', n: 3 },
   { id: 'validate', label: 'nav.validate', n: 4 },
-  { id: 'settings', label: 'nav.group.settings', bottom: true },
+  { id: 'settings', label: 'nav.step.settings', bottom: true },
 ];
 
 const EXPLORE: readonly ScreenId[] = [
