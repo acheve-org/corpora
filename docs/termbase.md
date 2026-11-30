@@ -15,7 +15,7 @@ An entry is a (source term, translation) pair.
 | Field | Values |
 |---|---|
 | Status | `candidate` (to review; translation may be empty), `approved` (preferred), `admitted` (acceptable alternative), `superseded` (obsolete), `forbidden` (must not be used; exported as deprecated) |
-| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*, or by a glossary import) |
+| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*, by a glossary import, or edited in the term dialog; a new translation clears it) |
 | Languages | The project's pair (source term in `src_lang`, translation in `tgt_lang`), set by the server, never chosen per entry |
 
 - Every status except `candidate` needs a translation.

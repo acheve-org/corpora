@@ -93,8 +93,8 @@ export const termStore = $state<{
   langs: Languages;
   /** Id of the entry being edited; null when adding. */
   editingId: number | null;
-  /** The edited entry's target example as opened: unchanged, it is not sent (a new translation clears it). */
-  openedTgtContext: string;
+  /** The edited entry's translation and target example as opened (see `setTranslation`). */
+  opened: { tgt_term: string; tgt_context: string };
   /** Distinct domains of the loaded termbase, offered as suggestions. */
   domains: string[];
   examples: Example[];
@@ -106,7 +106,7 @@ export const termStore = $state<{
   ctx: null,
   langs: {},
   editingId: null,
-  openedTgtContext: '',
+  opened: { tgt_term: '', tgt_context: '' },
   domains: [],
   examples: [],
   examplesFor: '',
@@ -144,7 +144,7 @@ export function openTerm(args: OpenTermArgs): void {
     tgt_note: args.tgtNote ?? '',
   };
   termStore.editingId = args.id ?? null;
-  termStore.openedTgtContext = args.tgtExample ?? '';
+  termStore.opened = { tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
   termStore.ctx = editing || synonym
     ? {
         project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
@@ -186,6 +186,25 @@ export function useExample(x: Example): void {
   termStore.draft.context_source = x.doc;
 }
 
+const sameWord = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Sets the draft's translation. Editing, the target example belongs to the word opened (the server clears it when
+ * the translation changes): another word empties the field, the same word again (any case) brings the example back
+ * when the field is still empty. So what the dialog shows is what is saved.
+ */
+export function setTranslation(value: string): void {
+  const d = termStore.draft;
+  const o = termStore.opened;
+  if (termStore.editingId !== null && o.tgt_context) {
+    const was = sameWord(d.tgt_term, o.tgt_term);
+    const now = sameWord(value, o.tgt_term);
+    if (was && !now && d.tgt_context === o.tgt_context) d.tgt_context = '';
+    else if (!was && now && !d.tgt_context) d.tgt_context = o.tgt_context;
+  }
+  d.tgt_term = value;
+}
+
 /** Fired on `window` after a term was added or updated, so open lists can reload. */
 export const TERM_SAVED = 'term-saved';
 
@@ -195,13 +214,7 @@ export async function saveTerm(): Promise<boolean> {
   if (!ctx || termStore.saving) return false;
   const d = termStore.draft;
   const id = termStore.editingId;
-  const { tgt_context, ...rest } = d;
-  // Editing, an unchanged target example is left out: the server clears it when the translation changes.
-  const body = {
-    ...rest,
-    context_source: d.context.trim() ? d.context_source : '',
-    ...(id === null || tgt_context !== termStore.openedTgtContext ? { tgt_context } : {}),
-  };
+  const body = { ...d, context_source: d.context.trim() ? d.context_source : '' };
   termStore.saving = true;
   try {
     // A new entry (not an edit, not a row joining a concept) offers to translate it at once.

@@ -374,7 +374,7 @@ describe('Termbase', () => {
     expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_context: 'Un altro termine.' });
   });
 
-  it('Edit of the translation alone does not send the old target example (the server clears it)', async () => {
+  it('Edit: a new translation clears the target example shown, the same word brings it back', async () => {
     terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
     render(Termbase);
     render(TermDialog);
@@ -382,12 +382,30 @@ describe('Termbase', () => {
     await fireEvent.click(bodyRows()[0]);
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     const dlg = screen.getByRole('dialog');
-    await fireEvent.input(within(dlg).getByLabelText('Translation'), { target: { value: 'nuevo' } });
+    const translation = within(dlg).getByLabelText('Translation');
+    const example = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
+    await fireEvent.input(translation, { target: { value: 'nuevo' } });
+    expect(example.value).toBe('');
+    await fireEvent.input(translation, { target: { value: 'TR1' } }); // the opened word, any case
+    expect(example.value).toBe('Il termine è scaduto.');
+    await fireEvent.input(translation, { target: { value: 'nuevo' } });
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    const body = calls.find((x) => x.method === 'PATCH')!.body!;
-    expect(body).toMatchObject({ tgt_term: 'nuevo' });
-    expect(body).not.toHaveProperty('tgt_context');
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'nuevo', tgt_context: '' });
+  });
+
+  it('Edit: emptying the target example sends it empty', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    await fireEvent.input(within(dlg).getByLabelText('Target example'), { target: { value: '' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'tr1', tgt_context: '' });
   });
 
   it('Edit offers "Find examples" in the current corpus when it has the source language (old dialog)', async () => {
