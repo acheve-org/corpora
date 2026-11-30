@@ -222,6 +222,7 @@
       terms = terms.map((x) => (x.id === r.id ? updated : x));
       if (selected?.id === r.id) selected = updated;
       messages.say(t('tb.updated'), 'ok');
+      void reloadProgress(); // an approval settles (or unsettles) its entry
     } catch (err) {
       messages.say(errMsg(err), 'err');
     } finally {
@@ -244,6 +245,7 @@
       const updated = { ...r, [field]: value };
       terms = terms.map((x) => (x.id === r.id ? updated : x));
       if (selected?.id === r.id) selected = updated;
+      if (field === 'status') void reloadProgress();
     } catch (err) {
       el.value = r[field];
       messages.say(errMsg(err), 'err');
@@ -270,6 +272,7 @@
       messages.say(t('tb.bulkDone', { n: res.updated }), 'ok');
       bulkStatus = '';
       bulkDomain = '';
+      if (changes.status) void reloadProgress();
       await load();
     } catch (err) {
       bulkStatus = '';
@@ -288,6 +291,7 @@
       checked.clear();
       selected = null;
       messages.say(t('tb.bulkDeleted', { n: res.deleted }), 'ok');
+      void reloadProgress();
       await load();
     } catch (err) {
       messages.say(errMsg(err), 'err');
@@ -583,7 +587,10 @@
   {/if}
 </div>
 
-<TermImport bind:open={importOpen} project={projectOf(corpusStore.current)} onimported={load} />
+<TermImport bind:open={importOpen} project={projectOf(corpusStore.current)} onimported={() => {
+    void reloadProgress();
+    load();
+  }} />
 
 <Dialog bind:open={confirmOpen} title={t('tb.confirmTitle')}>
   <p class="confirm">{t('tb.confirmBody', { term: toDelete?.src_term ?? '' })}</p>

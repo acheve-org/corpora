@@ -6,6 +6,7 @@ import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { go } from '../src/lib/router.svelte';
 import { termStore } from '../src/lib/term.svelte';
+import { progressStore } from '../src/lib/progress.svelte';
 import type { Term } from '../src/lib/types';
 
 const term = (id: number, over: Partial<Term> = {}): Term => ({
@@ -58,6 +59,8 @@ beforeEach(() => {
     if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 2 } : { detail: '1 selected entries have no translation' });
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
     if (/^\/api\/terms\/\d+$/.test(p) && method === 'DELETE') return { ok: true, status: 204, statusText: '', json: async () => null };
+    if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 2, items: [] });
+    if (p === '/api/corpora/1/reports') return res(200, []);
     if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 1 }]);
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
     return res(404, { detail: 'nope' });
@@ -247,6 +250,48 @@ describe('Termbase', () => {
     await fireEvent.change(sel, { target: { value: 'admitted' } });
     await waitFor(() => expect(messages.current?.text).toBe('An approved term needs a translation'));
     expect(sel.value).toBe('candidate');
+  });
+
+  describe('step-3 progress', () => {
+    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations').length;
+    afterEach(() => {
+      progressStore.settled = 0;
+      progressStore.total = 0;
+      progressStore.loaded = false;
+    });
+
+    it('Approve reloads the progress once the change is stored', async () => {
+      await ready();
+      await fireEvent.click(bodyRows()[0]);
+      await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      await waitFor(() => expect(progressCalls()).toBe(1));
+      await waitFor(() => expect(progressStore).toMatchObject({ settled: 1, total: 2, loaded: true }));
+    });
+
+    it('an inline status change reloads it; a translation edit or a refused change does not', async () => {
+      await ready();
+      const input = screen.getByLabelText('Translation of term1') as HTMLInputElement;
+      await fireEvent.input(input, { target: { value: 'nuevo' } });
+      await fireEvent.change(input);
+      await waitFor(() => expect(busyDone()).toBe(true));
+      expect(progressCalls()).toBe(0);
+      const sel = screen.getByLabelText('Status of term1') as HTMLSelectElement;
+      await fireEvent.change(sel, { target: { value: 'approved' } });
+      await waitFor(() => expect(progressCalls()).toBe(1));
+      await waitFor(() => expect(busyDone()).toBe(true));
+      patchStatus = 400;
+      await fireEvent.change(sel, { target: { value: 'forbidden' } });
+      await waitFor(() => expect(messages.current?.text).toBe('An approved term needs a translation'));
+      expect(progressCalls()).toBe(1);
+    });
+
+    it('a bulk status change reloads it', async () => {
+      await ready();
+      await fireEvent.click(screen.getByLabelText('Select all rows shown'));
+      const bar = screen.getByRole('group', { name: 'Bulk actions' });
+      await fireEvent.change(within(bar).getByLabelText('Set status…'), { target: { value: 'approved' } });
+      await waitFor(() => expect(progressCalls()).toBe(1));
+    });
   });
 
   it('applies a status to the ticked rows and deletes them after confirmation', async () => {

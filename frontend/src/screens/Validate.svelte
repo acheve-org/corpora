@@ -23,6 +23,7 @@
   import {
     flagKey,
     highlightsOf,
+    savedAt,
     sourceLabel,
     summaryChips,
     summaryLine,
@@ -150,7 +151,6 @@
   }
 
   // ------------------------------------------------------------------ report
-  const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
   const flagLabel = (f: ValidationFlag) => t(flagKey(f));
 
   const rows = $derived(report ? visibleRows(report.rows, filter) : []);
@@ -231,7 +231,7 @@
 {/snippet}
 
 {#snippet savedMeta(r: SavedValidation)}
-  {when(r.created)} · {sourceLabel(r)} → {translationLabel(r)} · {summaryLine(r.summary)}
+  {savedAt(r.created)} · {sourceLabel(r)} → {translationLabel(r)} · {summaryLine(r.summary)}
 {/snippet}
 
 <div class="val">

@@ -154,6 +154,15 @@ describe('ContextHeader', () => {
       expect(screen.queryByText(/settled/)).toBeNull();
     });
 
+    it('not with an empty termbase (no "0 of 0 settled")', () => {
+      progressStore.settled = 0;
+      progressStore.total = 0;
+      go('termbase');
+      render(ContextHeader);
+      expect(screen.queryByTestId('step-progress')).toBeNull();
+      expect(screen.queryByText(/settled/)).toBeNull();
+    });
+
     it('in the interface language, and not before the totals are known', async () => {
       go('termbase');
       setLang('es');

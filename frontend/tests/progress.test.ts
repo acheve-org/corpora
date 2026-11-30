@@ -175,6 +175,25 @@ describe('watchProgress', () => {
 });
 
 describe('noteWorklist', () => {
+  it('during a reload, keeps the bench totals and still takes the saved validation', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+      const path = String(u).split('?')[0];
+      if (path === '/api/projects/7/translations') {
+        await gate;
+        return { ok: true, status: 200, statusText: 'OK', json: async () => ({ settled: 1, total: 9, items: [] }) };
+      }
+      return { ok: true, status: 200, statusText: 'OK', json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }] };
+    }));
+    const loading = reloadProgress();
+    noteWorklist(7, { settled: 5, total: 9 });
+    release();
+    await loading;
+    expect(progressStore).toMatchObject({ settled: 5, total: 9, loaded: true });
+    expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 1 } });
+  });
+
   it('takes the bench totals for the working project only', () => {
     noteWorklist(8, { settled: 9, total: 9 });
     expect(progressStore.loaded).toBe(false);

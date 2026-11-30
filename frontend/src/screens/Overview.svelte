@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { corpusStore } from '../lib/corpus.svelte';
-  import { fmt, fmtDateTime, t } from '../lib/i18n';
+  import { fmt, t } from '../lib/i18n';
   import { STEPS, type StepId } from '../lib/nav';
   import { progressStore, reloadProgress, stepDone } from '../lib/progress.svelte';
   import { projectOf, reloadProjects } from '../lib/projects.svelte';
   import { hrefFor, stepHref } from '../lib/router.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import LinkButton from '../lib/ui/LinkButton.svelte';
-  import { summaryLine } from '../lib/validate.svelte';
+  import { savedAt, summaryLine } from '../lib/validate.svelte';
 
   const uid = $props.id();
 
@@ -42,15 +42,13 @@
       texts: `${count(p.source_docs, 'ov.texts.docs')} · ${count(p.source_tokens, 'ov.texts.words')}`,
       termbase: [
         progressStore.loaded
-          ? progressStore.total === 1
-            ? t('ov.tb.entries1', { settled: fmt(progressStore.settled) })
-            : t('ov.tb.entries', { n: fmt(progressStore.total), settled: fmt(progressStore.settled) })
+          ? `${count(progressStore.total, 'ov.tb.entries')}, ${count(progressStore.settled, 'ov.tb.settled')}`
           : null,
         count(p.target_docs, 'ov.tb.targetDocs'),
       ]
         .filter(Boolean)
         .join(' · '),
-      validate: last ? `${fmtDateTime(last.saved)} · ${summaryLine(last.summary)}` : t('ov.val.none'),
+      validate: last ? `${savedAt(last.saved)} · ${summaryLine(last.summary)}` : t('ov.val.none'),
     };
     const action: Record<string, [string, string]> = {
       project: ['ov.edit', hrefFor('projects')],

@@ -41,6 +41,9 @@ export const flagKey = (f: ValidationFlag): string =>
     'not settled': 'val.flag.unsettled',
   })[f];
 
+/** When a report was saved, as the saved reports list it (the stored timestamp, to the minute). */
+export const savedAt = (iso: string): string => iso.slice(0, 16).replace('T', ' ');
+
 /** The summary chips of a validation: every flag, `not settled` only when there is one. */
 export const summaryChips = (summary: Partial<Record<ValidationFlag, number>>): { flag: ValidationFlag; n: number }[] =>
   SUMMARY_FLAGS.filter((f) => f !== 'not settled' || (summary[f] ?? 0) > 0).map((f) => ({ flag: f, n: summary[f] ?? 0 }));

@@ -28,10 +28,13 @@ function clear(): void {
 }
 
 let seq = 0;
+// Bumped when the bench hands over newer totals: a reload in flight then keeps those, and sets only the rest.
+let totalsSeq = 0;
 
 /** Reloads the working project's progress (stale responses dropped). A failed load says nothing and keeps the marks. */
 export async function reloadProgress(): Promise<void> {
   const n = ++seq;
+  const totalsAt = totalsSeq;
   const project = projectId();
   const source = sideCorpusId('source');
   if (project === null) {
@@ -46,8 +49,10 @@ export async function reloadProgress(): Promise<void> {
     if (n !== seq) return;
     // The server lists the newest first.
     const last = reports[0];
-    progressStore.settled = list.settled;
-    progressStore.total = list.total;
+    if (totalsAt === totalsSeq) {
+      progressStore.settled = list.settled;
+      progressStore.total = list.total;
+    }
     progressStore.lastValidation = last ? { saved: last.created, summary: last.summary } : null;
     progressStore.loaded = true;
   } catch {
@@ -58,7 +63,7 @@ export async function reloadProgress(): Promise<void> {
 /** The Translations bench loaded its worklist: its totals are the latest (no request needed). */
 export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>): void {
   if (project !== projectId()) return;
-  seq++; // a reload in flight predates these totals
+  totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)
   progressStore.settled = list.settled;
   progressStore.total = list.total;
   progressStore.loaded = true;

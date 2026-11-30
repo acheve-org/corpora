@@ -8,6 +8,7 @@ import { progressStore, reloadProgress } from '../src/lib/progress.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { go } from '../src/lib/router.svelte';
 import type { Corpus } from '../src/lib/types';
+import { savedAt } from '../src/lib/validate.svelte';
 import { project } from './fixtures';
 
 const corpus = (id: number, role: Corpus['role'], lang: string): Corpus => ({
@@ -15,10 +16,12 @@ const corpus = (id: number, role: Corpus['role'], lang: string): Corpus => ({
 });
 
 let reports: unknown[];
+let worklist: { settled: number; total: number; items: never[] };
 
 beforeEach(() => {
   setLang('en');
   reports = [];
+  worklist = { settled: 41, total: 57, items: [] };
   const projects = [
     project({
       id: 7, name: 'Big wall guide', source_corpus_id: 1, target_corpus_id: 2,
@@ -29,7 +32,7 @@ beforeEach(() => {
     const path = String(u).split('?')[0];
     const body =
       path === '/api/projects' ? projects
-      : path === '/api/projects/7/translations' ? { settled: 41, total: 57, items: [] }
+      : path === '/api/projects/7/translations' ? worklist
       : path === '/api/corpora/1/reports' ? reports
       : [];
     return { ok: true, status: 200, statusText: 'OK', json: async () => structuredClone(body) };
@@ -87,9 +90,32 @@ describe('Overview', () => {
     await reloadProgress();
     render(Overview);
     const r = row('Validate');
-    expect(r).toHaveTextContent('2 missing · 1 forbidden used · 0 mixed · 5 as expected');
+    expect(r).toHaveTextContent('2026-11-29 10:00 · 2 missing · 1 forbidden used · 0 mixed · 5 as expected');
     expect(r).not.toHaveTextContent('not settled');
     expect(r).not.toHaveTextContent('No saved validation yet');
+  });
+
+  it('the date of the latest validation reads as on Validate', async () => {
+    reports = [{ id: 9, title: 'x', created: '2026-11-29T10:05:33', summary: {} }];
+    await reloadProgress();
+    render(Overview);
+    expect(row('Validate')).toHaveTextContent('2026-11-29 10:05 · ');
+    expect(savedAt('2026-11-29T10:05:33')).toBe('2026-11-29 10:05');
+  });
+
+  it.each([
+    ['en', { settled: 1, total: 1 }, '1 entry, 1 settled'],
+    ['es', { settled: 1, total: 57 }, '57 entradas, 1 resuelta'],
+    ['es', { settled: 41, total: 57 }, '57 entradas, 41 resueltas'],
+    ['it', { settled: 1, total: 57 }, '57 voci, 1 risolta'],
+    ['it', { settled: 0, total: 1 }, '1 voce, 0 risolte'],
+  ] as const)('the termbase counts agree with their numbers (%s, %o)', async (lang, totals, text) => {
+    setLang(lang);
+    worklist = { ...totals, items: [] };
+    await reloadProgress();
+    render(Overview);
+    await tick();
+    expect(screen.getAllByRole('listitem')[2]).toHaveTextContent(`${text} · `);
   });
 
   it('ticks the steps that are done', async () => {
