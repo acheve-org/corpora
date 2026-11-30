@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StatusBar from '../src/lib/ui/StatusBar.svelte';
 import { JOBS_DONE, jobLogs, jobs, startJobTracking, stopAllJobs, trackJobs, watchJobs } from '../src/lib/jobs.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
-import type { Job } from '../src/lib/types';
+import { projectStore } from '../src/lib/projects.svelte';
+import type { Job, Project } from '../src/lib/types';
 
 const job = (id: number, status: string, progress = 0): Job => ({
   id, corpus_id: 1, kind: 'import', label: `file${id}.txt`, status, progress, error: '', code: '', result: {},
@@ -150,16 +151,38 @@ describe('watchJobs', () => {
     expect(messages.current).toBeNull();
   });
 
-  it('StatusBar shows a progress strip while jobs run', async () => {
+  it('StatusBar shows a progress strip while jobs run, naming a single job', async () => {
     responses = [[job(1, 'running', 0.25)], [job(1, 'done', 1)]];
     render(StatusBar);
-    expect(screen.queryByText(/job running/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/file1\.txt/)).not.toBeInTheDocument();
     watchJobs(4, () => {});
     await vi.advanceTimersByTimeAsync(0);
-    expect(screen.getByText('1 background job running')).toBeInTheDocument();
+    expect(screen.getByText(/Importing: file1\.txt/)).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('value', '25');
     await vi.advanceTimersByTimeAsync(1000);
-    expect(screen.queryByText(/job running/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/file1\.txt/)).not.toBeInTheDocument();
+  });
+
+  it('StatusBar lists several running jobs, with where each runs, behind the count', async () => {
+    corpusStore.list = [
+      { id: 1, name: 'Demo · source', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 },
+    ];
+    projectStore.list = [{ id: 7, name: 'Demo' } as Project];
+    responses = [[job(1, 'running', 0.5), job(2, 'queued')], [job(1, 'done', 1), job(2, 'done', 1)]];
+    render(StatusBar);
+    watchJobs(4, () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    const count = screen.getByRole('button', { name: /2 background jobs running/ });
+    expect(screen.queryByText(/file1\.txt/)).not.toBeInTheDocument();
+    await fireEvent.click(count);
+    expect(count).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Importing: file1.txt')).toBeInTheDocument();
+    expect(screen.getByText('Demo · Source · 50%')).toBeInTheDocument();
+    expect(screen.getByText('Demo · Source · queued')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(screen.queryByText(/file1\.txt/)).not.toBeInTheDocument();
+    corpusStore.list = [];
+    projectStore.list = [];
   });
 });
 

@@ -1,13 +1,15 @@
 import { untrack } from 'svelte';
 import { get } from './api';
 import { corpusStore } from './corpus.svelte';
+import { t } from './i18n';
 import { messages } from './messages.svelte';
+import { projectOf } from './projects.svelte';
 import type { Job } from './types';
 
 const POLL_MS = 1000;
 
 /** Background jobs across every active watcher, for the progress strip in StatusBar. */
-export const jobs = $state<{ running: number; progress: number }>({ running: 0, progress: 0 });
+export const jobs = $state<{ running: number; progress: number; list: Job[] }>({ running: 0, progress: 0, list: [] });
 
 // Active jobs per live watcher; `jobs` is recomputed from it (plain map: not read reactively).
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, `jobs` is the state
@@ -17,10 +19,25 @@ let nextWatcher = 0;
 function publish(): void {
   const all = [...active.values()].flat();
   jobs.running = all.length;
+  jobs.list = all;
   jobs.progress = all.length ? all.reduce((s, j) => s + (j.progress || 0), 0) / all.length : 0;
 }
 
 export const isActive = (j: Job) => j.status === 'queued' || j.status === 'running';
+
+const KINDS = new Set(['import', 'analysis', 'validation', 'reannotate']);
+/** What a job does and on what, e.g. "Importing: report.pdf". */
+export function jobWhat(j: Job): string {
+  const kind = KINDS.has(j.kind) ? t(`jobs.kind.${j.kind}`) : j.kind;
+  return j.label ? `${kind}: ${j.label}` : kind;
+}
+/** Where a job runs: its project and side ("Demo · Source"), or the name of a base corpus. */
+export function jobWhere(j: Job): string {
+  const c = corpusStore.list.find((x) => x.id === j.corpus_id) ?? null;
+  if (!c) return '';
+  const p = projectOf(c);
+  return p && c.role ? `${p.name} · ${t(`side.${c.role}`)}` : c.name;
+}
 
 export interface WatchOptions {
   /** A job was just submitted: finding none active on the first poll still means it finished. */
