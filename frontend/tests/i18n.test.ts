@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
-import { catalogues, fmt, LANGS, setLang, t } from '../src/lib/i18n';
+import { catalogues, fmt, fmtDateTime, LANGS, setLang, t } from '../src/lib/i18n';
 import { en } from '../src/lib/locales/en';
 import { es } from '../src/lib/locales/es';
 import { it as itCatalogue } from '../src/lib/locales/it';
@@ -113,6 +113,34 @@ describe('language switch', () => {
 
   it('catalogues are exposed for the three languages', () => {
     expect(Object.keys(catalogues).sort()).toEqual(['en', 'es', 'it']);
+  });
+});
+
+describe('fmtDateTime', () => {
+  const tz = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'America/New_York';
+    setLang('en');
+  });
+  afterEach(() => {
+    process.env.TZ = tz;
+    setLang('en');
+  });
+
+  it('reads a stored timestamp without an offset as UTC and shows it in local time', () => {
+    expect(fmtDateTime('2026-11-29 10:05:33')).toBe('11/29/2026, 05:05 AM');
+    expect(fmtDateTime('2026-11-29T10:05:33')).toBe('11/29/2026, 05:05 AM');
+  });
+
+  it('honours an explicit Z or offset', () => {
+    expect(fmtDateTime('2026-11-29T10:05:33Z')).toBe('11/29/2026, 05:05 AM');
+    expect(fmtDateTime('2026-11-29T10:05:33.250+02:00')).toBe('11/29/2026, 03:05 AM');
+  });
+
+  it('follows the interface language, and leaves anything else as it is', () => {
+    setLang('es');
+    expect(fmtDateTime('2026-11-29 10:05:33')).toBe('29/11/2026, 05:05');
+    expect(fmtDateTime('yesterday')).toBe('yesterday');
   });
 });
 

@@ -2,10 +2,13 @@ import { beginRequest } from './activity.svelte';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** The refusal's machine code when the server gives one (`{detail: {message, code}}`), else ''. */
+  code: string;
+  constructor(message: string, status: number, code = '') {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -41,15 +44,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (res.status === 401) toLogin();
     if (!res.ok) {
       let detail = res.statusText;
+      let code = '';
       try {
         const j = await res.json();
-        if (j && j.detail !== undefined) {
-          detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail);
+        const d = j?.detail;
+        if (d && typeof d === 'object' && !Array.isArray(d) && typeof d.message === 'string') {
+          detail = d.message;
+          code = typeof d.code === 'string' ? d.code : '';
+        } else if (d !== undefined) {
+          detail = typeof d === 'string' ? d : JSON.stringify(d);
         }
       } catch {
         // body was not JSON: keep statusText
       }
-      throw new ApiError(detail, res.status);
+      throw new ApiError(detail, res.status, code);
     }
     if (res.status === 204) return null as T;
     return (await res.json()) as T;

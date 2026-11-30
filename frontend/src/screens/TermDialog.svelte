@@ -7,7 +7,16 @@
   import { registerShortcut } from '../lib/shortcuts.svelte';
   import { corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
-  import { findExamples, GENDERS, NUMBERS, saveTerm, TERM_POS, termStore, useExample } from '../lib/term.svelte';
+  import {
+    findExamples,
+    GENDERS,
+    NUMBERS,
+    saveTerm,
+    setTranslation,
+    TERM_POS,
+    termStore,
+    useExample,
+  } from '../lib/term.svelte';
   import Button from '../lib/ui/Button.svelte';
   import Dialog from '../lib/ui/Dialog.svelte';
   import Field from '../lib/ui/Field.svelte';
@@ -74,7 +83,11 @@
       <input bind:value={termStore.draft.src_term} required />
     </Field>
     <Field label={t('term.target')}>
-      <input bind:value={termStore.draft.tgt_term} placeholder={t('term.targetPlaceholder')} />
+      <input
+        value={termStore.draft.tgt_term}
+        oninput={(e) => setTranslation(e.currentTarget.value)}
+        placeholder={t('term.targetPlaceholder')}
+      />
     </Field>
     <div class="row">
       <Field label={t('term.status')}>
@@ -145,6 +158,9 @@
       {/if}
     </div>
     {/if}
+    <Field label={t('term.tgtExample')}>
+      <textarea bind:value={termStore.draft.tgt_context} rows="3"></textarea>
+    </Field>
   </form>
   {#snippet footer()}
     <Button onclick={() => (termStore.open = false)}>{t('common.cancel')}</Button>

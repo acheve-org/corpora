@@ -16,6 +16,8 @@ export interface TermDraft {
   notes: string;
   context: string;
   context_source: string;
+  /** An example sentence with the translation, in the target language. */
+  tgt_context: string;
   src_gender: string;
   src_number: string;
   src_note: string;
@@ -51,6 +53,8 @@ export interface OpenTermArgs {
   target?: string;
   example?: string;
   exampleSource?: string;
+  /** The target example sentence. */
+  tgtExample?: string;
   /** Add a row to this concept (a source synonym or another translation); needs `srcLang`, `tgtLang`, `projectId`. */
   conceptId?: number;
   projectId?: number;
@@ -73,7 +77,7 @@ export const NUMBERS = ['singular', 'plural', 'dual', 'mass', 'other'];
 
 const blank = (): TermDraft => ({
   src_term: '', tgt_term: '', status: 'candidate', pos: '', domain: '', definition: '', notes: '',
-  context: '', context_source: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
+  context: '', context_source: '', tgt_context: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
   tgt_note: '',
 });
 
@@ -89,6 +93,8 @@ export const termStore = $state<{
   langs: Languages;
   /** Id of the entry being edited; null when adding. */
   editingId: number | null;
+  /** The edited entry's translation and target example as opened (see `setTranslation`). */
+  opened: { tgt_term: string; tgt_context: string };
   /** Distinct domains of the loaded termbase, offered as suggestions. */
   domains: string[];
   examples: Example[];
@@ -100,6 +106,7 @@ export const termStore = $state<{
   ctx: null,
   langs: {},
   editingId: null,
+  opened: { tgt_term: '', tgt_context: '' },
   domains: [],
   examples: [],
   examplesFor: '',
@@ -128,6 +135,7 @@ export function openTerm(args: OpenTermArgs): void {
     notes: args.notes ?? '',
     context: args.example ?? '',
     context_source: args.example ? (args.exampleSource ?? '') : '',
+    tgt_context: args.tgtExample ?? '',
     src_gender: args.srcGender ?? '',
     src_number: args.srcNumber ?? '',
     src_note: args.srcNote ?? '',
@@ -136,6 +144,7 @@ export function openTerm(args: OpenTermArgs): void {
     tgt_note: args.tgtNote ?? '',
   };
   termStore.editingId = args.id ?? null;
+  termStore.opened = { tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
   termStore.ctx = editing || synonym
     ? {
         project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
@@ -175,6 +184,25 @@ export async function findExamples(quiet = false): Promise<void> {
 export function useExample(x: Example): void {
   termStore.draft.context = x.sentence;
   termStore.draft.context_source = x.doc;
+}
+
+const sameWord = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Sets the draft's translation. Editing, the target example belongs to the word opened (the server clears it when
+ * the translation changes): another word empties the field, the same word again (any case) brings the example back
+ * when the field is still empty. So what the dialog shows is what is saved.
+ */
+export function setTranslation(value: string): void {
+  const d = termStore.draft;
+  const o = termStore.opened;
+  if (termStore.editingId !== null && o.tgt_context) {
+    const was = sameWord(d.tgt_term, o.tgt_term);
+    const now = sameWord(value, o.tgt_term);
+    if (was && !now && d.tgt_context === o.tgt_context) d.tgt_context = '';
+    else if (!was && now && !d.tgt_context) d.tgt_context = o.tgt_context;
+  }
+  d.tgt_term = value;
 }
 
 /** Fired on `window` after a term was added or updated, so open lists can reload. */

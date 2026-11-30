@@ -63,11 +63,22 @@ const PROJECT_IDS = ['concept', 'doc'];
 const withoutIds = (params: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(params).filter(([k]) => !PROJECT_IDS.includes(k)));
 
-/** On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids. */
+// The project of the last corpus selected with one; undefined until one is on this page load.
+let lastProject: number | null | undefined;
+
+/**
+ * On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids.
+ * The previous project is the one last seen here, not looked up from the corpus left (a deleted project's corpora are
+ * gone from the list by then); no project in between (the last one deleted) does not reset it. The first project of a
+ * page load drops nothing: a deep link's ids are its own.
+ */
 function forgetProjectIds(e: Event): void {
-  const { id, from } = (e as CustomEvent<{ id: number | null; from: number | null }>).detail ?? {};
-  const projectOf = (x: number | null | undefined) => corpusStore.list.find((c) => c.id === x)?.project_id ?? null;
-  if (projectOf(from) === projectOf(id)) return;
+  const { id } = (e as CustomEvent<{ id: number | null; from: number | null }>).detail ?? {};
+  const project = corpusStore.list.find((c) => c.id === id)?.project_id ?? null;
+  if (project === null) return;
+  const previous = lastProject;
+  lastProject = project;
+  if (previous === undefined || previous === project) return;
   for (const key of Object.keys(lastParams) as ScreenId[]) lastParams[key] = withoutIds(lastParams[key] ?? {});
   for (const v of [...Object.values(lastScreen), ...Object.values(lastTool)]) v.params = withoutIds(v.params);
 }

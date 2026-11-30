@@ -23,7 +23,9 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(dialog).toBeHidden();
 
-  // It opens on the Source side.
+  // It opens on step 2, the Source side's texts.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
   await expect(context(page)).toContainText(name);
   await expect(context(page)).toContainText('es → it');
   await openScreen(page, 'Concordance');

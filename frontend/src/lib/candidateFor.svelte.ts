@@ -4,7 +4,7 @@ import { messages } from './messages.svelte';
 import { reloadProgress } from './progress.svelte';
 import { projectOf } from './projects.svelte';
 import { hrefFor } from './routes';
-import { addCandidate } from './translations.svelte';
+import { addCandidate, candidateError } from './translations.svelte';
 
 /**
  * *Add as candidate for…*: on the Target side a word becomes a candidate translation of an existing termbase entry
@@ -52,7 +52,7 @@ export async function addToChosen(entry: string): Promise<boolean> {
   try {
     await addCandidate(project.id, concept, word);
   } catch (err) {
-    messages.say(err instanceof Error ? err.message : String(err), 'err');
+    messages.say(candidateError(err), 'err');
     return false;
   }
   candidateFor.open = false;

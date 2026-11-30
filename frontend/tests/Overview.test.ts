@@ -8,8 +8,11 @@ import { progressStore, reloadProgress } from '../src/lib/progress.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { go } from '../src/lib/router.svelte';
 import type { Corpus } from '../src/lib/types';
-import { savedAt } from '../src/lib/validate.svelte';
 import { project } from './fixtures';
+
+/** A UTC instant as the interface shows it: local time, in English. */
+const local = (ms: number) =>
+  new Date(ms).toLocaleString('en', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const corpus = (id: number, role: Corpus['role'], lang: string): Corpus => ({
   id, name: `c${id}`, lang, project_id: 7, is_reference: 0, role, docs: 1, tokens: 1,
@@ -32,7 +35,7 @@ beforeEach(() => {
     const path = String(u).split('?')[0];
     const body =
       path === '/api/projects' ? projects
-      : path === '/api/projects/7/translations' ? worklist
+      : path === '/api/projects/7/translations/progress' ? worklist
       : path === '/api/corpora/1/reports' ? reports
       : [];
     return { ok: true, status: 200, statusText: 'OK', json: async () => structuredClone(body) };
@@ -90,17 +93,16 @@ describe('Overview', () => {
     await reloadProgress();
     render(Overview);
     const r = row('Validate');
-    expect(r).toHaveTextContent('2026-11-29 10:00 · 2 missing · 1 forbidden used · 0 mixed · 5 as expected');
+    expect(r).toHaveTextContent(`${local(Date.UTC(2026, 10, 29, 10, 0))} · 2 missing · 1 forbidden used · 0 mixed · 5 as expected`);
     expect(r).not.toHaveTextContent('not settled');
     expect(r).not.toHaveTextContent('No saved validation yet');
   });
 
-  it('the date of the latest validation reads as on Validate', async () => {
-    reports = [{ id: 9, title: 'x', created: '2026-11-29T10:05:33', summary: {} }];
+  it('the date of the latest validation is the stored UTC time in local time, as on Validate', async () => {
+    reports = [{ id: 9, title: 'x', created: '2026-11-29 10:05:33', summary: {} }];
     await reloadProgress();
     render(Overview);
-    expect(row('Validate')).toHaveTextContent('2026-11-29 10:05 · ');
-    expect(savedAt('2026-11-29T10:05:33')).toBe('2026-11-29 10:05');
+    expect(row('Validate')).toHaveTextContent(`${local(Date.UTC(2026, 10, 29, 10, 5))} · `);
   });
 
   it.each([

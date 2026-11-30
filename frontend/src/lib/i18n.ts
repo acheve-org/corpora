@@ -26,12 +26,20 @@ export function fmt(n: number, opts?: Intl.NumberFormatOptions): string {
 }
 
 /**
- * A stored UTC timestamp (SQLite `CURRENT_TIMESTAMP`, "YYYY-MM-DD HH:MM:SS") as a local date and time in the
- * conventions of the interface language. Anything that is not such a timestamp is returned unchanged.
+ * A stored timestamp (SQLite `CURRENT_TIMESTAMP`, "YYYY-MM-DD HH:MM:SS", UTC) as a local date and time in the
+ * conventions of the interface language. Without a `Z` or an offset it is read as UTC; with one, that one counts.
+ * Anything that is not such a timestamp is returned unchanged.
  */
 export function fmtDateTime(utc: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(utc);
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?/.exec(utc.trim());
   if (!m) return utc;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)));
+  const [, y, mo, day, h, mi, s, zone] = m;
+  let ms = Date.UTC(+y, +mo - 1, +day, +h, +mi, +(s ?? 0));
+  if (zone && zone !== 'Z') {
+    const sign = zone[0] === '-' ? -1 : 1;
+    const digits = zone.slice(1).replace(':', '');
+    ms -= sign * (+digits.slice(0, 2) * 60 + +digits.slice(2)) * 60_000;
+  }
+  const d = new Date(ms);
   return d.toLocaleString(locale.code, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }

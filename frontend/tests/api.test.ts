@@ -35,6 +35,14 @@ describe('api client', () => {
     expect(err.status).toBe(400);
   });
 
+  it('reads a coded detail: its message, and its code', async () => {
+    mockFetch(409, { detail: { message: 'That candidate is already there', code: 'candidate_exists' } });
+    const err = (await post('/api/x', {}).catch((e) => e)) as ApiError;
+    expect(err.message).toBe('That candidate is already there');
+    expect(err.code).toBe('candidate_exists');
+    expect(err.status).toBe(409);
+  });
+
   it('stringifies a list detail (422)', async () => {
     mockFetch(422, { detail: [{ msg: 'bad' }] });
     const err = (await post('/api/x', {}).catch((e) => e)) as ApiError;

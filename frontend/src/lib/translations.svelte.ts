@@ -1,4 +1,5 @@
-import { del, get, post } from './api';
+import { ApiError, del, get, post } from './api';
+import { t } from './i18n';
 import type {
   CompareRow,
   ConcordanceResult,
@@ -25,10 +26,28 @@ const base = (project: number) => `/api/projects/${project}/translations`;
 
 export const loadWorklist = (project: number, filter: WorkFilter) => get<Worklist>(base(project), { filter });
 
+/** The worklist's totals alone (settled of all entries), without the worklist's search of the Source texts. */
+export const loadProgress = (project: number) =>
+  get<Pick<Worklist, 'settled' | 'total'>>(`${base(project)}/progress`);
+
 export const loadEntry = (project: number, concept: number) => get<TranslationEntry>(`${base(project)}/${concept}`);
 
 export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>
   candidates.length ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows : [];
+
+/** The server's coded refusals of a candidate, said in the interface language. */
+const REFUSALS: Record<string, string> = {
+  candidate_exists: 'tr.refused.exists',
+  too_many_candidates: 'tr.refused.tooMany',
+  term_exists: 'tr.refused.inTermbase',
+};
+
+/** What to say when adding a candidate failed: a known refusal in the interface language, else the server's text. */
+export function candidateError(err: unknown): string {
+  const key = err instanceof ApiError ? REFUSALS[err.code] : undefined;
+  if (key) return t(key, { n: MAX_CANDIDATES });
+  return err instanceof Error ? err.message : String(err);
+}
 
 export const addCandidate = (project: number, concept: number, candidate: string) =>
   post<TranslationCandidate>(`${base(project)}/${concept}/candidates`, { candidate });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidateForDialog from '../src/lib/ui/CandidateForDialog.svelte';
 import { candidateFor, openCandidateFor, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
+import { setLang } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import type { Worklist, WorklistItem } from '../src/lib/types';
@@ -40,6 +41,7 @@ beforeEach(() => {
     const u = new URL(url, 'http://x');
     calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (u.pathname === '/api/projects/7/translations') return res(200, worklist);
+    if (u.pathname === '/api/projects/7/translations/progress') return res(200, { settled: worklist.settled, total: worklist.total });
     if (/^\/api\/projects\/7\/translations\/\d+\/candidates$/.test(u.pathname) && method === 'POST') return res(addReply.status, addReply.body);
     if (u.pathname === '/api/corpora/1/reports') return res(200, []);
     return res(404, { detail: 'nope' });
@@ -111,13 +113,13 @@ describe('CandidateForDialog', () => {
       action: { label: 'Open on the bench', href: '#/translations?concept=2' },
     });
     // The counts changed: progress reloads.
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/projects/7/translations' && c.params.get('filter') === 'open')).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/projects/7/translations/progress')).toBe(true));
   });
 
   it.each([
     ['the 10-candidate limit', 'At most 10 candidates per entry'],
     ['a duplicate', 'That candidate is already there'],
-  ])('on %s, says the server message as an error and stays open', async (_case, detail) => {
+  ])('on %s without a known code, says the server message as an error and stays open', async (_case, detail) => {
     addReply = { status: 409, body: { detail } };
     await openFor();
     await fireEvent.click(entry('hamaca'));
@@ -126,7 +128,36 @@ describe('CandidateForDialog', () => {
     expect(candidateFor.open).toBe(true);
     expect(candidateFor.chosen).toBe(1);
     expect(dialog()).toBeInTheDocument();
-    expect(calls.some((c) => c.params.get('filter') === 'open')).toBe(false);
+    expect(calls.some((c) => c.path === '/api/projects/7/translations/progress')).toBe(false);
+  });
+
+  describe('a refusal with a known code reads in the interface language', () => {
+    afterEach(() => setLang('en'));
+
+    it.each([
+      ['candidate_exists', 'That candidate is already there', 'Esa candidata ya está'],
+      ['too_many_candidates', 'At most 10 candidates per entry', 'Como máximo 10 candidatas por entrada'],
+      ['term_exists', 'This term and translation are already in the termbase', 'Este término y esta traducción ya están en la base terminológica'],
+    ])('%s', async (code, message, es) => {
+      addReply = { status: 409, body: { detail: { message, code } } };
+      await openFor();
+      await fireEvent.click(entry('hamaca'));
+      const add = within(dialog()).getByRole('button', { name: 'Add' });
+      setLang('es');
+      await fireEvent.click(add);
+      await waitFor(() => expect(messages.current).toEqual({ text: es, kind: 'err' }));
+      expect(candidateFor.open).toBe(true);
+    });
+
+    it('an unknown code keeps the server message', async () => {
+      addReply = { status: 409, body: { detail: { message: 'Something new', code: 'brand_new' } } };
+      await openFor();
+      await fireEvent.click(entry('hamaca'));
+      const add = within(dialog()).getByRole('button', { name: 'Add' });
+      setLang('es');
+      await fireEvent.click(add);
+      await waitFor(() => expect(messages.current).toEqual({ text: 'Something new', kind: 'err' }));
+    });
   });
 
   it('with an empty termbase, shows an empty state linking to the Source Frequency list', async () => {

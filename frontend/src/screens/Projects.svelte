@@ -128,8 +128,8 @@
       await reloadProjects();
       await corpusStore.reload();
       await corpusStore.select(made.source_corpus_id);
-      picked = made.id;
-      focusItem(made.id);
+      // Step 2: the texts to translate come next.
+      go('sources', { side: 'source' });
     });
   };
 

@@ -199,6 +199,66 @@ describe('a project change', () => {
   });
 });
 
+describe('a first load', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('keeps the ids of a deep link when the first corpus is selected (no previous corpus)', async () => {
+    location.hash = '#/translations?concept=5';
+    const { stepHref, screenHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    corpusStore.list = [{ id: 1, name: 'c1', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 }];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    expect(stepHref('termbase')).toBe('#/translations?concept=5');
+    expect(screenHref('translations')).toBe('#/translations?concept=5');
+    corpusStore.list = [];
+  });
+});
+
+describe('after the working project is deleted', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  const side = (id: number, project: number, role: 'source' | 'target') => ({
+    id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role: role as 'source' | 'target', docs: 1, tokens: 1,
+  });
+
+  it('falling back to another project (the deleted corpus no longer listed) drops the ids', async () => {
+    const { go, stepHref, screenHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    corpusStore.list = [side(1, 7, 'source'), side(2, 7, 'target'), side(3, 8, 'source')];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    go('sources-read', { side: 'source', doc: '12' });
+    go('translations', { concept: '5' });
+    go('validate');
+    // Project 7 is deleted: the list is reloaded without it, then project 8 is selected.
+    corpusStore.list = [side(3, 8, 'source')];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 1 } }));
+    expect(stepHref('termbase')).toBe('#/translations');
+    expect(screenHref('sources-read')).toBe('#/sources/read?side=source');
+    corpusStore.list = [];
+  });
+
+  it('no project, then a new one, drops the ids', async () => {
+    const { go, stepHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    corpusStore.list = [side(1, 7, 'source')];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    go('translations', { concept: '5' });
+    go('validate');
+    // The last project is deleted: nothing is selected.
+    corpusStore.list = [];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: null, from: 1 } }));
+    // A new project is created and selected.
+    corpusStore.list = [side(9, 11, 'source')];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 9, from: null } }));
+    expect(stepHref('termbase')).toBe('#/translations');
+    corpusStore.list = [];
+  });
+});
+
 describe('sideHref and lastSide', () => {
   beforeEach(() => {
     location.hash = '';

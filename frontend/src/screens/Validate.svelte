@@ -5,7 +5,7 @@
 <script lang="ts">
   import { ApiError, del, get, qs } from '../lib/api';
   import { corpusStore } from '../lib/corpus.svelte';
-  import { t } from '../lib/i18n';
+  import { fmtDateTime, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
   import { projectOf } from '../lib/projects.svelte';
   import { hrefFor } from '../lib/router.svelte';
@@ -23,7 +23,6 @@
   import {
     flagKey,
     highlightsOf,
-    savedAt,
     sourceLabel,
     summaryChips,
     summaryLine,
@@ -231,7 +230,7 @@
 {/snippet}
 
 {#snippet savedMeta(r: SavedValidation)}
-  {savedAt(r.created)} · {sourceLabel(r)} → {translationLabel(r)} · {summaryLine(r.summary)}
+  {fmtDateTime(r.created)} · {sourceLabel(r)} → {translationLabel(r)} · {summaryLine(r.summary)}
 {/snippet}
 
 <div class="val">

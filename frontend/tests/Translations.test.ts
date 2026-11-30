@@ -12,7 +12,7 @@ interface Call { method: string; path: string; params: URLSearchParams; body?: R
 let calls: Call[];
 let worklist: Worklist;
 let candidates: Record<number, TranslationCandidate[]>;
-let addStatus: { status: number; detail?: string };
+let addStatus: { status: number; detail?: unknown };
 let compareGate: Promise<void> | null;
 let next: number | null;
 
@@ -178,6 +178,16 @@ describe('Translations', () => {
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(await screen.findByRole('alert')).toHaveTextContent('At most 10 candidates per entry');
     expect(compareCalls()).toHaveLength(2);
+  });
+
+  it('a refusal with a known code reads in the interface language', async () => {
+    setLang('es');
+    await ready();
+    addStatus = { status: 409, detail: { message: 'That candidate is already there', code: 'candidate_exists' } };
+    const input = screen.getByLabelText('Añadir una candidata');
+    await fireEvent.input(input, { target: { value: 'amache' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esa candidata ya está');
   });
 
   it('removes a candidate and compares again', async () => {

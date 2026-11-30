@@ -11,7 +11,7 @@
   import { CORPUS_CHANGED, corpusStore, scopeParams } from '../lib/corpus.svelte';
   import { toInt } from '../lib/explore.svelte';
   import { findRanges, termRanges } from '../lib/highlight';
-  import { t, fmt } from '../lib/i18n';
+  import { t, fmt, fmtDateTime } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
   import type { CheckTextResult, JobGap, JobKeyTerm, JobKnownTerm, JobPhrase, SavedReport } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
@@ -172,7 +172,6 @@
       fail(err);
     }
   }
-  const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
   const glossaryUrl = (fmt: string, ids: number[]) =>
     `/api/terms/export?${qs({ format: fmt, ids: ids.join(',') })}`;
 
@@ -311,7 +310,7 @@
 {/snippet}
 
 {#snippet savedMeta(r: SavedReport)}
-  {when(r.created)} · {t('job.savedMeta', { words: fmt(r.words ?? 0), pct: r.coverage_tokens_pct ?? 0, gaps: r.gaps ?? 0 })}
+  {fmtDateTime(r.created)} · {t('job.savedMeta', { words: fmt(r.words ?? 0), pct: r.coverage_tokens_pct ?? 0, gaps: r.gaps ?? 0 })}
   {#if r.has_text} · {t('job.textKept')}{/if}
 {/snippet}
 

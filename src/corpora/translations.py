@@ -17,11 +17,13 @@ _MAX_EVIDENCE = 2000            # characters of stored evidence read back; more 
 
 
 class TranslationError(ValueError):
-    """A request the bench cannot honour (status is the HTTP code to answer with)."""
+    """A request the bench cannot honour (status is the HTTP code to answer with; code, when set, names the refusal
+    so the interface can say it in its own language)."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 
 def _side(conn: sqlite3.Connection, project: sqlite3.Row, role: Literal["source", "target"]) -> int | None:
@@ -139,20 +141,32 @@ def _header(concept_id: int, members: list[sqlite3.Row]) -> dict:
             "src_gender": first["src_gender"]}
 
 
-def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
-    """The project's concepts: `settled` and `total` count them all; `items` are those `filter` keeps ("open": the
-    unsettled ones), by source hits, most first, then by source term (any case)."""
+def _concepts(conn: sqlite3.Connection, project: sqlite3.Row) -> list[dict]:
+    """The project's concepts, in order: what names each (see `_header`), its distinct candidates and whether it is
+    settled (a row approved). No search."""
     rows = conn.execute("""SELECT concept_id, src_term, tgt_term, status, pos, src_gender FROM terms
                            WHERE project_id=? AND deleted_at IS NULL AND concept_id IS NOT NULL
                            ORDER BY id""", (project["id"],)).fetchall()
     concepts: dict[int, list[sqlite3.Row]] = defaultdict(list)
     for r in rows:
         concepts[r["concept_id"]].append(r)
-    items = []
-    for concept_id, members in concepts.items():
-        items.append({**_header(concept_id, members),
-                      "candidates": len({r["tgt_term"].lower() for r in members if r["tgt_term"]}),
-                      "settled": any(r["status"] == "approved" for r in members)})
+    return [{**_header(concept_id, members),
+             "candidates": len({r["tgt_term"].lower() for r in members if r["tgt_term"]}),
+             "settled": any(r["status"] == "approved" for r in members)}
+            for concept_id, members in concepts.items()]
+
+
+def progress(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
+    """How many of the project's concepts are settled, of all: the worklist's totals, without searching the Source
+    corpus."""
+    items = _concepts(conn, project)
+    return {"settled": sum(i["settled"] for i in items), "total": len(items)}
+
+
+def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
+    """The project's concepts: `settled` and `total` count them all; `items` are those `filter` keeps ("open": the
+    unsettled ones), by source hits, most first, then by source term (any case)."""
+    items = _concepts(conn, project)
     settled = sum(i["settled"] for i in items)
     shown = [i for i in items if filter == "all" or not i["settled"]]
     for item in shown:
@@ -226,9 +240,9 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
         raise TranslationError("Type a candidate")
     have = {r["tgt_term"].lower() for r in members if r["tgt_term"]}
     if tgt.lower() in have:
-        raise TranslationError("That candidate is already there", 409)
+        raise TranslationError("That candidate is already there", 409, "candidate_exists")
     if len(have) >= MAX_CANDIDATES:
-        raise TranslationError(f"At most {MAX_CANDIDATES} candidates per entry", 409)
+        raise TranslationError(f"At most {MAX_CANDIDATES} candidates per entry", 409, "too_many_candidates")
     termbase.drop_trashed_twin(conn, project["id"], main["src_lang"], main["tgt_lang"], main["src_term"], tgt)
     empty = next((r for r in members if not r["tgt_term"] and r["src_term"].lower() == main["src_term"].lower()), None)
     try:
@@ -242,7 +256,8 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
                    VALUES (?,?,?,?,?,'candidate','manual',?)""",
                 (project["id"], main["src_lang"], main["tgt_lang"], main["src_term"], tgt, concept_id)).lastrowid
     except sqlite3.IntegrityError as exc:       # the same term and translation in another concept
-        raise TranslationError("This term and translation are already in the termbase", 409) from exc
+        raise TranslationError("This term and translation are already in the termbase", 409,
+                               "term_exists") from exc
     return next(c for c in candidates(conn, project, concept_id) if c["id"] == term_id)
 
 

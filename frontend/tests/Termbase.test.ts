@@ -61,7 +61,7 @@ beforeEach(() => {
     if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 2 } : { detail: '1 selected entries have no translation' });
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
     if (/^\/api\/terms\/\d+$/.test(p) && method === 'DELETE') return { ok: true, status: 204, statusText: '', json: async () => null };
-    if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 2, items: [] });
+    if (p === '/api/projects/7/translations/progress') return res(200, { settled: 1, total: 2 });
     if (p === '/api/corpora/1/reports') return res(200, []);
     if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 1 }]);
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
@@ -255,7 +255,7 @@ describe('Termbase', () => {
   });
 
   describe('step-3 progress', () => {
-    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations').length;
+    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations/progress').length;
     afterEach(() => {
       progressStore.settled = 0;
       progressStore.total = 0;
@@ -355,6 +355,57 @@ describe('Termbase', () => {
     expect(c.body).toMatchObject({ src_term: 'term1', tgt_term: 'nuevo', domain: 'law', definition: 'a def' });
     expect(calls.some((x) => x.method === 'POST')).toBe(false);
     await waitFor(() => expect(listCalls().length).toBe(2));
+  });
+
+  it('Edit shows the target example and saves a change to it with PATCH', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    const field = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field.value).toBe('Il termine è scaduto.');
+    await fireEvent.input(field, { target: { value: 'Un altro termine.' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_context: 'Un altro termine.' });
+  });
+
+  it('Edit: a new translation clears the target example shown, the same word brings it back', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    const translation = within(dlg).getByLabelText('Translation');
+    const example = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
+    await fireEvent.input(translation, { target: { value: 'nuevo' } });
+    expect(example.value).toBe('');
+    await fireEvent.input(translation, { target: { value: 'TR1' } }); // the opened word, any case
+    expect(example.value).toBe('Il termine è scaduto.');
+    await fireEvent.input(translation, { target: { value: 'nuevo' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'nuevo', tgt_context: '' });
+  });
+
+  it('Edit: emptying the target example sends it empty', async () => {
+    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
+    render(Termbase);
+    render(TermDialog);
+    await waitFor(() => expect(bodyRows().length).toBe(1));
+    await fireEvent.click(bodyRows()[0]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dlg = screen.getByRole('dialog');
+    await fireEvent.input(within(dlg).getByLabelText('Target example'), { target: { value: '' } });
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'tr1', tgt_context: '' });
   });
 
   it('Edit offers "Find examples" in the current corpus when it has the source language (old dialog)', async () => {
@@ -555,6 +606,26 @@ describe('Term dialog data', () => {
       src_gender: 'masculine', tgt_number: 'plural', tgt_note: 'Più formale.',
     });
     expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('src_lang');
+  });
+
+  it('adding a term offers an empty target example and posts it', async () => {
+    calls.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push({ method, path: new URL(url, 'http://x').pathname, params: new URL(url, 'http://x').searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      return res(201, { id: 9, concept_id: 5 });
+    }));
+    render(TermDialog);
+    const { openTerm } = await import('../src/lib/term.svelte');
+    openTerm({ source: 'domicilio', target: 'abitazione', conceptId: 5, projectId: 7, srcLang: 'es', tgtLang: 'it' });
+    await screen.findByRole('dialog');
+    const field = screen.getByLabelText('Target example') as HTMLTextAreaElement;
+    expect(field.value).toBe('');
+    await fireEvent.input(field, { target: { value: 'Una abitazione nuova.' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/terms')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ tgt_context: 'Una abitazione nuova.' });
   });
 });
 
