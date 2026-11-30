@@ -4,6 +4,7 @@
   import { corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
+  import { noteWorklist } from '../lib/progress.svelte';
   import { go, replace, route } from '../lib/router.svelte';
   import {
     addCandidate,
@@ -114,6 +115,7 @@
       const list = await loadWorklist(pid, filter);
       if (pid !== projectId) return;
       worklist = list;
+      noteWorklist(pid, list);
       if (pick) {
         const id = conceptId ?? list.items[0]?.concept_id ?? null;
         if (id !== null) void choose(id, false);

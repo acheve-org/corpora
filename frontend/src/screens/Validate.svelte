@@ -21,10 +21,11 @@
   import Select from '../lib/ui/Select.svelte';
   import Toggle from '../lib/ui/Toggle.svelte';
   import {
-    SUMMARY_FLAGS,
     flagKey,
     highlightsOf,
     sourceLabel,
+    summaryChips,
+    summaryLine,
     translationLabel,
     validation,
     visibleRows,
@@ -151,11 +152,6 @@
   // ------------------------------------------------------------------ report
   const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
   const flagLabel = (f: ValidationFlag) => t(flagKey(f));
-  /** The summary chips: every flag, `not settled` only when there is one. */
-  const chips = (summary: Record<ValidationFlag, number>) =>
-    SUMMARY_FLAGS.filter((f) => f !== 'not settled' || (summary[f] ?? 0) > 0).map((f) => ({ flag: f, n: summary[f] ?? 0 }));
-  const summaryLine = (summary: Record<ValidationFlag, number>) =>
-    chips(summary).map((c) => `${c.n} ${flagLabel(c.flag)}`).join(' · ');
 
   const rows = $derived(report ? visibleRows(report.rows, filter) : []);
   // A chosen row the filter hides is no longer chosen (its panel goes with it).
@@ -316,7 +312,7 @@
         <div class="reportbar">
           <b class="what">{sourceLabel(report)} → {translationLabel(report)}</b>
           <ul class="chips" aria-label={t('val.summary')}>
-            {#each chips(report.summary) as c (c.flag)}
+            {#each summaryChips(report.summary) as c (c.flag)}
               <li class="chip" data-flag={c.flag}>{c.n} {flagLabel(c.flag)}</li>
             {/each}
           </ul>

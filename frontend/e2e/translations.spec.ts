@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { openScreen, startProject } from './helpers';
+import { openScreen, railStep, startProject } from './helpers';
 
 // Words chosen to lemmatise predictably with the small (sm) spaCy models the e2e run uses: "portaledge" and
 // "tenda pensile" keep their written forms as lemmas in context (it_core_news_sm turns "amaca" into "amaco" in
@@ -29,7 +29,10 @@ test('settle a term: compare candidates in the target documents, approve one, fo
   expect(term.ok(), await term.text()).toBeTruthy();
 
   await openScreen(page, 'Translations');
-  await expect(page.getByText('0 of 1 settled')).toBeVisible();
+  // The bench and the context header (step 3's progress) both say how far the termbase is; so does the rail.
+  const header = page.getByRole('group', { name: 'Working in' });
+  await expect(header.getByText('0 of 1 settled')).toBeVisible();
+  await expect(railStep(page, 'Termbase')).toHaveAccessibleName('Termbase 0 of 1 settled');
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
 
   const add = page.getByRole('textbox', { name: 'Add a candidate' });
@@ -57,8 +60,16 @@ test('settle a term: compare candidates in the target documents, approve one, fo
   await page.getByRole('combobox', { name: 'Status of tenda pensile' }).selectOption('forbidden');
   await page.getByRole('button', { name: 'Save and next' }).click();
 
-  await expect(page.getByText('1 of 1 settled')).toBeVisible();
+  await expect(header.getByText('1 of 1 settled')).toBeVisible();
+  await expect(railStep(page, 'Termbase')).toHaveAccessibleName('Termbase done');
   await expect(page.getByText('Every entry is settled.')).toBeVisible();
+
+  // The overview shows the same counts, step by step.
+  await openScreen(page, 'Overview');
+  const steps = page.getByRole('list', { name: 'The steps of the job' });
+  await expect(steps.getByRole('listitem', { name: 'Texts' })).toContainText('1 document to translate');
+  await expect(steps.getByRole('listitem', { name: 'Termbase' })).toContainText(`1 entry, 1 settled · ${TARGET.length} target documents`);
+  await expect(steps.getByRole('listitem', { name: 'Validate' })).toContainText('No saved validation yet');
 
   await openScreen(page, 'Termbase');
   const rows = page.getByRole('row').filter({ has: page.getByRole('textbox', { name: 'Translation of hamaca' }) });

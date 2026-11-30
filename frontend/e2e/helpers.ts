@@ -61,7 +61,7 @@ export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Secti
  */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
   if (!(await sideSwitch(page).isVisible())) {
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Termbase', exact: true }).click();
+    await railStep(page, 'Termbase').click();
     await expect(sideSwitch(page)).toBeVisible();
   }
   const link = sideSwitch(page).getByRole('link', { name: side === 'source' ? /^Source · / : /^Target · / });
@@ -83,6 +83,13 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
   if (side === 'target') await expect(sideSwitch(page).getByRole('link', { name: /^Target · / })).toHaveAttribute('aria-current', 'page');
   return name;
 }
+
+/**
+ * A step of the rail by its label: its name may go on with "done" (a finished step) or step 3's progress
+ * ("3 of 5 settled").
+ */
+export const railStep = (page: Page, step: string) =>
+  page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${step}( |$)`) });
 
 // Display names are English UI strings: call openScreen while the interface is in English.
 const STEP_OF: Record<string, string> = {
@@ -116,7 +123,7 @@ const SINGLE = new Set(['Project', 'Texts']);
 export async function openScreen(page: Page, name: string): Promise<void> {
   const step = STEP_OF[name];
   if (!step) throw new Error(`Unknown screen: ${name}`);
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: step, exact: true }).click();
+  await railStep(page, step).click();
   if (SINGLE.has(step)) {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     return;

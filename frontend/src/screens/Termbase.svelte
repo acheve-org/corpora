@@ -13,6 +13,7 @@
   import { projectOf } from '../lib/projects.svelte';
   import { go, hrefFor, route } from '../lib/router.svelte';
   import { openTerm, TERM_POS, TERM_SAVED, termStore } from '../lib/term.svelte';
+  import { reloadProgress } from '../lib/progress.svelte';
   import type { Term } from '../lib/types';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
@@ -318,6 +319,7 @@
       terms = terms.filter((x) => x.id !== r.id);
       if (selected?.id === r.id) selected = null;
       messages.say(t('tb.deleted'), 'ok');
+      void reloadProgress();
       await tick();
       tableEl?.querySelector<HTMLElement>('[role="grid"]')?.focus();
     } catch (err) {

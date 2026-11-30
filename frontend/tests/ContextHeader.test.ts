@@ -6,6 +6,8 @@ import { corpusStore } from '../src/lib/corpus.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { go } from '../src/lib/router.svelte';
+import { progressStore } from '../src/lib/progress.svelte';
+import { setLang } from '../src/lib/i18n';
 import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
@@ -121,5 +123,45 @@ describe('ContextHeader', () => {
     projectStore.list = [project({ id: 7, name: long })];
     render(ContextHeader);
     expect(screen.getByText(long)).toHaveAttribute('title', long);
+  });
+
+  describe('step-3 progress', () => {
+    beforeEach(() => {
+      progressStore.settled = 12345;
+      progressStore.total = 56789;
+      progressStore.loaded = true;
+    });
+    afterEach(() => {
+      setLang('en');
+      progressStore.settled = 0;
+      progressStore.total = 0;
+      progressStore.loaded = false;
+    });
+
+    it('shows how many entries are settled, with a bar, on step 3 only', async () => {
+      go('concordance', { side: 'target' });
+      render(ContextHeader);
+      expect(screen.getByText('12,345 of 56,789 settled')).toBeInTheDocument();
+      expect(screen.getByTestId('step-progress').querySelector('.bar')).toHaveAttribute('aria-hidden', 'true');
+      go('termbase');
+      await tick();
+      expect(screen.getByText('12,345 of 56,789 settled')).toBeInTheDocument();
+      go('validate');
+      await tick();
+      expect(screen.queryByText(/settled/)).toBeNull();
+      go('sources', { side: 'source' });
+      await tick();
+      expect(screen.queryByText(/settled/)).toBeNull();
+    });
+
+    it('in the interface language, and not before the totals are known', async () => {
+      go('termbase');
+      setLang('es');
+      render(ContextHeader);
+      expect(screen.getByText(/12\.345 .* 56\.789/)).toBeInTheDocument();
+      progressStore.loaded = false;
+      await tick();
+      expect(screen.queryByTestId('step-progress')).toBeNull();
+    });
   });
 });

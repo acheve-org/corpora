@@ -1,15 +1,21 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { route, go } from '../src/lib/router.svelte';
 import { setLang } from '../src/lib/i18n';
+import { progressStore } from '../src/lib/progress.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
+import { project } from './fixtures';
 
 afterEach(() => {
   setLang('en');
   corpusStore.aligned = false;
   corpusStore.loaded = false;
+  progressStore.settled = 0;
+  progressStore.total = 0;
+  progressStore.loaded = false;
   go('sources');
 });
 
@@ -114,6 +120,56 @@ describe('Rail', () => {
     corpusStore.aligned = false;
     render(Rail);
     expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/sources?side=target');
+  });
+
+  describe('step marks', () => {
+    afterEach(() => {
+      corpusStore.list = [];
+      corpusStore.currentId = null;
+      projectStore.list = [];
+    });
+
+    it('a done step shows the tick and a "done" for screen readers; step 3 shows how far it is', () => {
+      projectStore.list = [project({ id: 7, source_docs: 0 })];
+      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
+      corpusStore.currentId = 1;
+      progressStore.settled = 41;
+      progressStore.total = 57;
+      progressStore.loaded = true;
+      render(Rail);
+      const step1 = screen.getByRole('link', { name: /^Project/ });
+      expect(step1.querySelector('[data-step-done]')).not.toBeNull();
+      expect(step1.querySelector('[data-step-n]')?.textContent?.trim()).toBe('');
+      const sr = [...step1.querySelectorAll('.sr-only')].map((e) => e.textContent?.trim());
+      expect(sr).toEqual(['done']);
+      const step2 = screen.getByRole('link', { name: 'Texts' });
+      expect(step2.querySelector('[data-step-done]')).toBeNull();
+      expect(step2.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
+      const bar = within(screen.getByRole('link', { name: /^Termbase/ })).getByRole('progressbar');
+      expect(bar).toHaveAttribute('aria-valuenow', '41');
+      expect(bar).toHaveAttribute('aria-valuemax', '57');
+      expect(bar).toHaveAccessibleName('41 of 57 settled');
+      expect(screen.getByRole('link', { name: /^Termbase/ })).toHaveAccessibleName('Termbase 41 of 57 settled');
+      expect(step1).toHaveAccessibleName('Project done');
+    });
+
+    it('step 3 is ticked once every entry is settled, without a progress mark', () => {
+      projectStore.list = [project({ id: 7 })];
+      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
+      corpusStore.currentId = 1;
+      progressStore.settled = 57;
+      progressStore.total = 57;
+      progressStore.loaded = true;
+      render(Rail);
+      const step3 = screen.getByRole('link', { name: /^Termbase/ });
+      expect(step3.querySelector('[data-step-done]')).not.toBeNull();
+      expect(within(step3).queryByRole('progressbar')).toBeNull();
+    });
+
+    it('no progress mark before the totals are known, or with an empty termbase', () => {
+      render(Rail);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
   });
 
   describe('Equivalents redirect', () => {

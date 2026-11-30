@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openScreen, pickProject, startProject } from './helpers';
+import { openScreen, pickProject, railStep, startProject } from './helpers';
 
 const rail = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main navigation' });
 const strip = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Section screens' });
@@ -14,9 +14,9 @@ test('steps remember their last screen', async ({ page }) => {
   await openScreen(page, 'Check text');
   await expect(title(page)).toHaveText('Check text');
 
-  await rail(page).getByRole('link', { name: 'Termbase', exact: true }).click();
+  await railStep(page, 'Termbase').click();
   await expect(title(page)).toHaveText('Keyness');
-  await rail(page).getByRole('link', { name: 'Validate', exact: true }).click();
+  await railStep(page, 'Validate').click();
   await expect(title(page)).toHaveText('Check text');
 });
 

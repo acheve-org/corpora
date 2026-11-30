@@ -41,6 +41,14 @@ export const flagKey = (f: ValidationFlag): string =>
     'not settled': 'val.flag.unsettled',
   })[f];
 
+/** The summary chips of a validation: every flag, `not settled` only when there is one. */
+export const summaryChips = (summary: Partial<Record<ValidationFlag, number>>): { flag: ValidationFlag; n: number }[] =>
+  SUMMARY_FLAGS.filter((f) => f !== 'not settled' || (summary[f] ?? 0) > 0).map((f) => ({ flag: f, n: summary[f] ?? 0 }));
+
+/** The summary chips as one line (`2 missing · 1 forbidden used · …`), as saved reports are listed. */
+export const summaryLine = (summary: Partial<Record<ValidationFlag, number>>): string =>
+  summaryChips(summary).map((c) => `${c.n} ${t(flagKey(c.flag))}`).join(' · ');
+
 export type RowFilter = 'flagged' | 'all';
 
 /** The rows the table shows: under `flagged` only the three warning flags. The server's order is kept. */
