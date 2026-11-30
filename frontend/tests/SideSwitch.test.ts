@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SideSwitch from '../src/lib/ui/SideSwitch.svelte';
@@ -10,6 +10,13 @@ import { project } from './fixtures';
 const side = (id: number, lang: string, role: Corpus['role'], project_id: number | null = 7): Corpus => ({
   id, name: `c${id}`, lang, project_id, is_reference: role ? 0 : 1, role, docs: 1, tokens: 1,
 });
+
+/** Opens an address as a typed link would (the router follows hashchange). */
+async function at(hash: string): Promise<void> {
+  location.hash = hash;
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  await tick();
+}
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({
@@ -24,55 +31,52 @@ afterEach(() => {
   corpusStore.list = [];
   corpusStore.currentId = null;
   projectStore.list = [];
+  location.hash = '';
 });
 
-const button = (name: string) => screen.getByRole('button', { name });
+const link = (name: string) => screen.getByRole('link', { name });
 
 describe('SideSwitch', () => {
-  it('shows both sides with their language codes, the current one pressed', () => {
+  it('links both sides with their language codes, the side in the URL current', async () => {
+    await at('#/concordance?side=source');
     render(SideSwitch);
     expect(screen.getByRole('group', { name: 'Side' })).toBeInTheDocument();
-    expect(button('Source · es')).toHaveAttribute('aria-pressed', 'true');
-    expect(button('Target · it')).toHaveAttribute('aria-pressed', 'false');
+    expect(link('Source · es')).toHaveAttribute('aria-current', 'page');
+    expect(link('Target · it')).not.toHaveAttribute('aria-current');
+    expect(link('Target · it')).toHaveAttribute('href', '#/concordance?side=target');
+    expect(link('Source · es')).toHaveAttribute('href', '#/concordance?side=source');
   });
 
-  it('clicking Target selects the target corpus', async () => {
-    const select = vi.spyOn(corpusStore, 'select');
+  it('follows the URL, not the working corpus', async () => {
+    await at('#/frequency?side=target');
     render(SideSwitch);
-    await fireEvent.click(button('Target · it'));
-    await tick();
-    expect(select).toHaveBeenCalledWith(2);
-    expect(corpusStore.currentId).toBe(2);
-    expect(button('Target · it')).toHaveAttribute('aria-pressed', 'true');
-    expect(button('Source · es')).toHaveAttribute('aria-pressed', 'false');
-    select.mockRestore();
+    expect(link('Target · it')).toHaveAttribute('aria-current', 'page');
+    expect(link('Source · es')).not.toHaveAttribute('aria-current');
   });
 
-  it('clicking the current side does nothing', async () => {
-    const select = vi.spyOn(corpusStore, 'select');
+  it('marks neither side on a shared tool', async () => {
+    await at('#/translations');
     render(SideSwitch);
-    await fireEvent.click(button('Source · es'));
-    expect(select).not.toHaveBeenCalled();
-    select.mockRestore();
+    expect(link('Source · es')).not.toHaveAttribute('aria-current');
+    expect(link('Target · it')).not.toHaveAttribute('aria-current');
   });
 
-  it('clears the document filter when the side changes', async () => {
-    corpusStore.scope = { tags: 'law', type: '', from: '', to: '' };
+  it('falls back to Documents for a tool the other side does not have', async () => {
+    await at('#/job?side=source');
     render(SideSwitch);
-    await fireEvent.click(button('Target · it'));
-    expect(corpusStore.scope.tags).toBe('');
+    expect(link('Target · it')).toHaveAttribute('href', '#/sources?side=target');
   });
 
   it('renders nothing when the working corpus has no project', () => {
     corpusStore.currentId = 9;
     render(SideSwitch);
     expect(screen.queryByRole('group')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('renders nothing without a working corpus', () => {
     corpusStore.currentId = null;
     render(SideSwitch);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

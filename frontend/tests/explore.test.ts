@@ -546,3 +546,14 @@ describe('WordCloud', () => {
     expect(hits('keyness')[1].params.get('limit')).toBe('80');
   });
 });
+
+describe('initialParams', () => {
+  it('leaves out the side: it is the address, not an option, so it never runs an analysis by itself', async () => {
+    const { go } = await import('../src/lib/router.svelte');
+    const { initialParams } = await import('../src/lib/explore.svelte');
+    go('frequency', { side: 'target' });
+    expect(initialParams()).toEqual({});
+    go('frequency', { side: 'target', unit: 'form' });
+    expect(initialParams()).toEqual({ unit: 'form' });
+  });
+});

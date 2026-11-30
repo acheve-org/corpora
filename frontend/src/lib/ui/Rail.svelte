@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
-  import { go, hrefFor, lastSide, route, sideOfRoute, stepHref, type ScreenId } from '../router.svelte';
-  import { ALIGNED_ONLY, STEPS, stepOf, stepTabs, type StepId } from '../nav';
+  import { go, hrefFor, lastSide, route, sideOfRoute, sideParams, stepHref, type ScreenId } from '../router.svelte';
+  import { ALIGNED_ONLY, SIDED_SCREENS, STEPS, stepOf, stepTabs, type StepId } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import { loadSession } from '../session.svelte';
   import { ensureLanguageName, loadLanguageNames } from '../context.svelte';
@@ -14,12 +14,14 @@
 
   const active = $derived(stepOf(route.screen, sideOfRoute(route.params)));
 
-  /** The step's last screen, unless the corpus has since hidden it: then its first visible tab. */
+  /** The step's last screen, unless the corpus has since hidden it: then its first visible tab, on the same side. */
   function railHref(step: StepId): string {
     const href = stepHref(step);
     const last = href.slice(2).split('?')[0] as ScreenId;
-    const tabs = stepTabs(step, lastSide(), corpusStore.aligned);
-    return tabs.includes(last) ? href : hrefFor(tabs[0]);
+    const side = step === 'texts' ? 'source' : lastSide();
+    const tabs = stepTabs(step, side, corpusStore.aligned);
+    if (tabs.includes(last)) return href;
+    return hrefFor(tabs[0], SIDED_SCREENS.includes(tabs[0]) ? { side } : {});
   }
 
   onMount(() => {
@@ -38,7 +40,7 @@
   // (a deep link to #/equivalents must survive the first load).
   $effect(() => {
     if (!corpusStore.loaded) return;
-    if (ALIGNED_ONLY.includes(route.screen) && !corpusStore.aligned) go('concordance');
+    if (ALIGNED_ONLY.includes(route.screen) && !corpusStore.aligned) go('concordance', sideParams());
   });
 </script>
 

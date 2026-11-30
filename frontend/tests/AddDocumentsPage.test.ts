@@ -157,7 +157,7 @@ describe('action bar', () => {
     draft.meta.tags = 'wind';
     draft.pasteText = 'x';
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(window.location.hash).toBe('#/sources');
+    expect(window.location.hash).toBe('#/sources?side=source');
     expect(draft.meta.tags).toBe('');
     expect(draft.pasteText).toBe('');
   });
@@ -179,7 +179,7 @@ describe('Sources entry point', () => {
     go('sources');
     render(Sources);
     const link = await screen.findByRole('link', { name: '+ Add documents' });
-    expect(link).toHaveAttribute('href', '#/sources/add');
+    expect(link).toHaveAttribute('href', '#/sources/add?side=source');
   });
 });
 

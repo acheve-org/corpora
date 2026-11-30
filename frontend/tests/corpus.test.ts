@@ -138,3 +138,88 @@ describe('corpusStore', () => {
     expect(corpusStore.aligned).toBe(false);
   });
 });
+
+describe('the working corpus follows the route', () => {
+  const src7 = { ...c(3), project_id: 7, role: 'source' };
+  const tgt7 = { ...c(4), project_id: 7, role: 'target' };
+  const src8 = { ...c(5), project_id: 8, role: 'source' };
+  const tgt8 = { ...c(6), project_id: 8, role: 'target' };
+  const base = { ...c(1), is_reference: 1, role: null };
+
+  afterEach(() => {
+    location.hash = '';
+  });
+
+  it('sideCorpusId gives the working project\'s corpus for each side', async () => {
+    const { corpusStore, sideCorpusId } = await load([src7, tgt7, src8, tgt8]);
+    await corpusStore.reload();
+    expect(sideCorpusId('source')).toBe(3);
+    expect(sideCorpusId('target')).toBe(4);
+  });
+
+  it('with side=target, selects the project\'s target corpus', async () => {
+    const { corpusStore, followRoute } = await load([src7, tgt7]);
+    await corpusStore.reload();
+    location.hash = '#/concordance?side=target';
+    followRoute();
+    expect(corpusStore.currentId).toBe(4);
+  });
+
+  it('with no project selected, selects nothing and says nothing', async () => {
+    const { corpusStore, followRoute } = await load([base]);
+    const { messages } = await import('../src/lib/messages.svelte');
+    await corpusStore.reload();
+    const select = vi.spyOn(corpusStore, 'select');
+    location.hash = '#/concordance?side=target';
+    followRoute();
+    expect(select).not.toHaveBeenCalled();
+    expect(corpusStore.currentId).toBeNull();
+    expect(messages.current).toBeNull();
+  });
+
+  it('after a project change, side=target resolves to the new project\'s target', async () => {
+    const { corpusStore, followRoute } = await load([src7, tgt7, src8, tgt8]);
+    await corpusStore.reload();
+    location.hash = '#/concordance?side=target';
+    followRoute();
+    expect(corpusStore.currentId).toBe(4);
+    await corpusStore.select(5); // another project, chosen on Projects
+    followRoute();
+    expect(corpusStore.currentId).toBe(6);
+  });
+
+  it('ignores an invalid side, a missing one, and a screen that has no side', async () => {
+    const { corpusStore, followRoute } = await load([src7, tgt7]);
+    await corpusStore.reload();
+    const select = vi.spyOn(corpusStore, 'select');
+    for (const hash of ['#/concordance?side=sideways', '#/concordance', '#/termbase?side=target', '#/validate?side=target']) {
+      location.hash = hash;
+      followRoute();
+    }
+    expect(select).not.toHaveBeenCalled();
+    expect(corpusStore.currentId).toBe(3);
+  });
+
+  it('going back in history brings the working corpus back to the side in the URL', async () => {
+    const { corpusStore, followRoute } = await load([src7, tgt7]);
+    const { route } = await import('../src/lib/router.svelte');
+    await corpusStore.reload();
+    const arrived = () => new Promise((r) => window.addEventListener('hashchange', r, { once: true }));
+    let next = arrived();
+    location.hash = '#/concordance?side=target';
+    await next;
+    followRoute();
+    expect(corpusStore.currentId).toBe(4);
+    next = arrived();
+    location.hash = '#/concordance?side=source';
+    await next;
+    followRoute();
+    expect(corpusStore.currentId).toBe(3);
+    next = arrived();
+    history.back();
+    await next;
+    expect(route.params.side).toBe('target');
+    followRoute();
+    expect(corpusStore.currentId).toBe(4);
+  });
+});

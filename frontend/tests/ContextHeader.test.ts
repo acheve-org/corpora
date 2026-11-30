@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ContextHeader from '../src/lib/ui/ContextHeader.svelte';
@@ -51,14 +51,10 @@ describe('ContextHeader', () => {
     expect(group).not.toHaveTextContent('Acme · source');
   });
 
-  it('has the side switch, with the working side pressed', async () => {
+  it('has no side switch: it lives in step 3\'s tab row', () => {
     render(ContextHeader);
-    expect(screen.getByRole('button', { name: 'Source · es' })).toHaveAttribute('aria-pressed', 'true');
-    await fireEvent.click(screen.getByRole('button', { name: 'Target · it' }));
-    await tick();
-    expect(corpusStore.currentId).toBe(2);
-    expect(screen.getByText('Acme')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Target · it' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('group', { name: 'Side' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Source · / })).toBeNull();
   });
 
   it('has no corpus dropdown', () => {

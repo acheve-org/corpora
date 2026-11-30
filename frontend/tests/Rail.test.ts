@@ -93,10 +93,10 @@ describe('Rail', () => {
     go('concordance', { q: 'x' });
     go('validate');
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/concordance?q=x');
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/concordance?q=x&side=source');
     expect(screen.getByRole('link', { name: 'Validate' })).toHaveAttribute('href', '#/validate');
     expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '#/overview');
-    expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources');
+    expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/languages');
   });
 
@@ -105,7 +105,15 @@ describe('Rail', () => {
     go('validate');
     corpusStore.aligned = false;
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Termbase' }).getAttribute('href')).toMatch(/^#\/frequency/);
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/frequency?side=source');
+  });
+
+  it('the first visible tab keeps the side step 3 was last on', () => {
+    go('equivalents', { side: 'target' });
+    go('validate');
+    corpusStore.aligned = false;
+    render(Rail);
+    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
   describe('Equivalents redirect', () => {

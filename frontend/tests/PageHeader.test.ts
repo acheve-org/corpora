@@ -127,8 +127,15 @@ describe('PageHeader', () => {
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Add documents' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources');
+    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
+  });
+
+  it('the back link keeps the side the page was opened with', async () => {
+    go('sources-read', { doc: '7', side: 'target' });
+    render(PageHeader);
+    await tick();
+    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=target');
   });
 
   it('shows a back link and no tabs on the document reader', async () => {
@@ -136,7 +143,7 @@ describe('PageHeader', () => {
     render(PageHeader);
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Document' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources');
+    expect(screen.getByRole('link', { name: /Documents/ })).toHaveAttribute('href', '#/sources?side=source');
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
   });
 

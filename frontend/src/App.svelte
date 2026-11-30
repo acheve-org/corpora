@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { corpusStore } from './lib/corpus.svelte';
+  import { corpusStore, followRoute } from './lib/corpus.svelte';
   import { t } from './lib/i18n';
   import { startJobTracking } from './lib/jobs.svelte';
   import { messages } from './lib/messages.svelte';
-  import { go, route } from './lib/router.svelte';
+  import { go, route, sideParams } from './lib/router.svelte';
   import { registerShortcut } from './lib/shortcuts.svelte';
   import { redirectOnce } from './lib/setup.svelte';
   import AppShell from './lib/ui/AppShell.svelte';
@@ -73,6 +73,15 @@
     redirect();
   });
 
+  // The working corpus follows the side in the URL: on a new address, and once the corpus list has loaded (a reload
+  // first comes back to the remembered side, which the URL may not be on).
+  $effect(() => {
+    void route.screen;
+    void route.params.side;
+    void corpusStore.currentId;
+    followRoute();
+  });
+
   // Not from inside a modal (the term dialog, the shortcut help): it would navigate behind it.
   const noModal = (): boolean => !document.querySelector('dialog[open]');
 
@@ -81,7 +90,7 @@
     const sel = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
     const fill = sel && sel.length <= 120 ? sel : '';
     // Keep the current search params when already on the concordance.
-    if (route.screen !== 'concordance') go('concordance', fill ? { q: fill } : {});
+    if (route.screen !== 'concordance') go('concordance', { ...sideParams(), ...(fill ? { q: fill } : {}) });
     await tick();
     requestAnimationFrame(() => {
       const input = document.getElementById('cc-query') as HTMLInputElement | null;

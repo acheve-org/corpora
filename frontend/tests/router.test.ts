@@ -121,7 +121,7 @@ describe('stepHref', () => {
     go('keyness');
     go('languages');
     go('check');
-    expect(stepHref('termbase')).toBe('#/keyness');
+    expect(stepHref('termbase')).toBe('#/keyness?side=source');
     expect(stepHref('settings')).toBe('#/languages');
     expect(stepHref('validate')).toBe('#/check');
   });
@@ -134,14 +134,14 @@ describe('stepHref', () => {
     expect(stepHref('termbase')).toBe('#/termbase');
     go('concordance', { q: 'x' });
     go('validate');
-    expect(stepHref('termbase')).toBe('#/concordance?q=x');
+    expect(stepHref('termbase')).toBe('#/concordance?q=x&side=source');
   });
 
   it('starts as the first screen of an unvisited step', async () => {
     const { stepHref } = await load();
     expect(stepHref('project')).toBe('#/overview');
-    expect(stepHref('texts')).toBe('#/sources');
-    expect(stepHref('termbase')).toBe('#/frequency');
+    expect(stepHref('texts')).toBe('#/sources?side=source');
+    expect(stepHref('termbase')).toBe('#/frequency?side=source');
     expect(stepHref('validate')).toBe('#/validate');
     expect(stepHref('settings')).toBe('#/languages');
   });
@@ -150,7 +150,24 @@ describe('stepHref', () => {
     const { go, stepHref } = await load();
     go('sources', { side: 'target' });
     expect(stepHref('termbase')).toBe('#/sources?side=target');
-    expect(stepHref('texts')).toBe('#/sources');
+    expect(stepHref('texts')).toBe('#/sources?side=source');
+  });
+
+  it('always links step 2 on the Source side', async () => {
+    const { go, stepHref } = await load();
+    go('sources', { side: 'source', sort: 'title' });
+    go('validate');
+    expect(stepHref('texts')).toBe('#/sources?side=source&sort=title');
+  });
+
+  it('links step 3 on the side it was last on, but a shared tool without one', async () => {
+    const { go, stepHref } = await load();
+    go('concordance', { side: 'target', q: 'casa' });
+    go('validate');
+    expect(stepHref('termbase')).toBe('#/concordance?side=target&q=casa');
+    go('translations');
+    go('validate');
+    expect(stepHref('termbase')).toBe('#/translations');
   });
 });
 
@@ -207,6 +224,38 @@ describe('sideHref and lastSide', () => {
   });
 });
 
+describe('the side in the URL', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('a shared tool never sets the last side, even with an explicit side', async () => {
+    const { go, lastSide } = await load();
+    go('concordance', { side: 'source' });
+    go('termbase', { side: 'target' });
+    expect(lastSide()).toBe('source');
+  });
+
+  it('go() keeps the side when a screen re-saves its own options', async () => {
+    const { go } = await load();
+    go('concordance', { side: 'target', q: 'a' });
+    go('concordance', { q: 'b' });
+    expect(location.hash).toBe('#/concordance?q=b&side=target');
+    go('frequency', { unit: 'lemma' });
+    expect(location.hash).toBe('#/frequency?unit=lemma');
+  });
+
+  it('tabHref links a side tool on the strip\'s side, with its options only when they are from that side', async () => {
+    const { go, tabHref } = await load();
+    go('concordance', { side: 'target', q: 'casa' });
+    expect(tabHref('concordance', 'target')).toBe('#/concordance?side=target&q=casa');
+    expect(tabHref('concordance', 'source')).toBe('#/concordance?side=source');
+    expect(tabHref('ngrams', 'source')).toBe('#/ngrams?side=source');
+    go('termbase', { q: 'x' });
+    expect(tabHref('termbase', 'target')).toBe('#/termbase?q=x');
+  });
+});
+
 describe('sources-add route', () => {
   beforeEach(() => {
     location.hash = '';
@@ -234,7 +283,7 @@ describe('sources-add route', () => {
     const { go, stepHref } = await load();
     go('sources');
     go('sources-add');
-    expect(stepHref('texts')).toBe('#/sources');
+    expect(stepHref('texts')).toBe('#/sources?side=source');
   });
 });
 
@@ -263,6 +312,6 @@ describe('sources-read route', () => {
     const { go, stepHref } = await load();
     go('sources');
     go('sources-read', { doc: '7' });
-    expect(stepHref('texts')).toBe('#/sources');
+    expect(stepHref('texts')).toBe('#/sources?side=source');
   });
 });

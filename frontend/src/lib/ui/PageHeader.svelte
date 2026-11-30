@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { route, hrefFor, sideOfRoute } from '../router.svelte';
+  import { route, hrefFor, sideOfRoute, sideParams } from '../router.svelte';
   import { BACK_LINKS, SCOPE_SCREENS, stepOf } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import ContextHeader from './ContextHeader.svelte';
@@ -15,7 +15,7 @@
 <header class="head">
   <ContextHeader>{#if showScope}<ScopeControl />{/if}</ContextHeader>
   <h1 class="sr-only">{t('nav.' + route.screen)}</h1>
-  {#if back}<div class="backrow"><a href={hrefFor(back)}>← {t('src.backToDocuments')}</a></div>{/if}
+  {#if back}<div class="backrow"><a href={hrefFor(back, sideParams())}>← {t('src.backToDocuments')}</a></div>{/if}
   <TabStrip step={stepId} />
 </header>
 

@@ -195,11 +195,10 @@ describe('Translations', () => {
     expect(conc.params.get('q')).toBe('amaca');
     expect(conc.params.get('unit')).toBe('lemma');
     expect(conc.params.get('limit')).toBe('20');
-    // A button, not a link: an address cannot carry the working side, so a new tab would search the other one.
     expect(screen.queryByRole('link', { name: /All lines/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /All lines/ }));
     await waitFor(() => expect(route.screen).toBe('concordance'));
-    expect(route.params).toEqual({ q: 'amaca', unit: 'lemma' });
+    expect(route.params).toEqual({ q: 'amaca', unit: 'lemma', side: 'target' });
     expect(corpusStore.currentId).toBe(2);
   });
 

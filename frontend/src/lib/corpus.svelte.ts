@@ -1,7 +1,9 @@
 import { get } from './api';
 import { messages } from './messages.svelte';
+import { SIDED_SCREENS } from './nav';
 import { sideOf } from './projects.svelte';
-import type { Corpus, ParallelInfo } from './types';
+import { parse } from './routes';
+import type { Corpus, ParallelInfo, Side } from './types';
 
 export const CORPUS_CHANGED = 'corpus-changed';
 
@@ -116,6 +118,27 @@ async function loadAligned(): Promise<void> {
   }
   const p = await get<ParallelInfo>(`/api/corpora/${id}/parallel`);
   if (corpusStore.currentId === id) corpusStore.aligned = p.documents > 0;
+}
+
+/** The working project's corpus for a side (null without a working project, or while the list does not have it). */
+export function sideCorpusId(side: Side): number | null {
+  const project = corpusStore.current?.project_id;
+  if (project === null || project === undefined) return null;
+  return corpusStore.list.find((c) => c.project_id === project && c.role === side)?.id ?? null;
+}
+
+/**
+ * The working corpus follows the URL: on a side-scoped screen whose `side` param is set (and valid), the working
+ * project's corpus for that side becomes the working corpus. Other screens, a missing or invalid side, and no working
+ * project leave it as it is. Reads the address itself (not the router's state), so the router can depend on this store.
+ */
+export function followRoute(): void {
+  const { screen, params } = parse(window.location.hash);
+  const side = params.side;
+  if (!SIDED_SCREENS.includes(screen) || (side !== 'source' && side !== 'target')) return;
+  if (sideOf(corpusStore.current) === side) return;
+  const id = sideCorpusId(side);
+  if (id !== null && id !== corpusStore.currentId) void corpusStore.select(id);
 }
 
 /** Query params the API expects for the active document filter. */

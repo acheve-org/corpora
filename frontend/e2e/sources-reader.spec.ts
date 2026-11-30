@@ -30,7 +30,7 @@ test('reader: Read from the side panel, scroll to the end and find a word', asyn
 
   const panel = await openPanel(page, 'seed');
   await panel.getByRole('link', { name: 'Read' }).click();
-  await expect(page).toHaveURL(/#\/sources\/read\?doc=\d+$/);
+  await expect(page).toHaveURL(/#\/sources\/read\?doc=\d+&side=source$/);
   await expect(page.getByRole('heading', { level: 2, name: 'seed' })).toBeVisible();
   await expect(page.getByText(/El parque eólico de la sierra produce energía limpia/)).toBeVisible();
 
@@ -50,7 +50,7 @@ test('reader: Read from the side panel, scroll to the end and find a word', asyn
   await expect(page.getByText('No matches', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: '← Documents' }).click();
-  await expect(page).toHaveURL(/#\/sources$/);
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
 });
 
 test('reader: a long document loads more pages as it scrolls', async ({ page }) => {
@@ -126,7 +126,8 @@ test('at 390px neither Sources nor the reader scrolls sideways', async ({ page }
   await pasteText(page, TARGET_TEXT, { title: 'riferimento', row: /riferimento/, timeout: 60_000 });
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByRole('button', { name: /words · small/ })).toBeVisible();
-  expect(await noHorizontalScroll(page)).toBe(true);
+  // The tab row refits once it has observed its new width (step 3's switch does not shrink): poll until then.
+  await expect.poll(() => noHorizontalScroll(page)).toBe(true);
 
   await page.getByRole('button', { name: /words · small/ }).click();
   const pop = page.getByRole('group', { name: /words: enough/ });

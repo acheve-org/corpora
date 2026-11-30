@@ -5,7 +5,6 @@
   import { t } from '../i18n';
   import { route, screenHref } from '../router.svelte';
   import NavIcon from './NavIcon.svelte';
-  import SideSwitch from './SideSwitch.svelte';
 
   let { children }: { children?: Snippet } = $props();
 
@@ -25,7 +24,6 @@
           {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
         </div>
       </div>
-      <SideSwitch />
       <a
         class="gear"
         href={screenHref('projects')}

@@ -6,7 +6,7 @@
   } from '../lib/addDocuments.svelte';
   import { corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
-  import { go, route } from '../lib/router.svelte';
+  import { go, route, sideParams } from '../lib/router.svelte';
   import AddAligned from '../lib/ui/add/AddAligned.svelte';
   import AddFromWeb from '../lib/ui/add/AddFromWeb.svelte';
   import AddPaste from '../lib/ui/add/AddPaste.svelte';
@@ -46,7 +46,7 @@
   const select = (id: string) => go('sources-add', id === m && route.params.sub ? { m: id, sub: route.params.sub } : { m: id });
   function cancel() {
     resetDraft();
-    go('sources');
+    go('sources', sideParams());
   }
   async function submit() {
     const run =
@@ -59,7 +59,7 @@
       // The details of the documents and the language override stay for the next batch.
       resetDraft({ keepMeta: true });
       // Not if the user has left the page while it ran.
-      if (route.screen === 'sources-add') go('sources');
+      if (route.screen === 'sources-add') go('sources', sideParams());
     }
   }
 </script>

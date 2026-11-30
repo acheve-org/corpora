@@ -9,7 +9,7 @@
   import { go, replace, route } from '../lib/router.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { projectOf, projectStore, reloadProjects } from '../lib/projects.svelte';
-  import type { Languages, Project } from '../lib/types';
+  import type { Languages, Project, Side } from '../lib/types';
   import ActionMenu from '../lib/ui/ActionMenu.svelte';
   import Badge from '../lib/ui/Badge.svelte';
   import Button from '../lib/ui/Button.svelte';
@@ -170,10 +170,10 @@
 
   // Works on one side of a project: its corpus becomes the working corpus.
   const openSide = (id: number) => run(() => corpusStore.select(id));
-  const openInSources = (id: number) =>
+  const openInSources = (id: number, side: Side) =>
     run(async () => {
       if (id !== corpusStore.currentId) await corpusStore.select(id);
-      go('sources');
+      go('sources', { side });
     });
 
   function askDeleteProject(p: Project): void {
@@ -277,12 +277,12 @@
         </header>
 
         <div class="cards">
-          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.source_corpus_id)}>
+          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.source_corpus_id, 'source')}>
             <span class="ctitle">{t('side.source')} · {languageName(p.src_lang)}</span>
             <span class="cfig">{count(p.source_docs, 'proj.texts', 'proj.texts1')}</span>
             <span class="cmeta">{count(p.source_tokens, 'src.words', 'src.word1')}</span>
           </button>
-          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.target_corpus_id)}>
+          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.target_corpus_id, 'target')}>
             <span class="ctitle">{t('side.target')} · {languageName(p.tgt_lang)}</span>
             <span class="cfig">{count(p.target_docs, 'proj.refDocs', 'proj.refDocs1')}</span>
             <span class="cmeta"

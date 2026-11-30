@@ -32,7 +32,7 @@ test('Add documents: pasted text with a tag lands on Sources with the tag', asyn
   await page.getByLabel('Tags').fill('legal');
   await page.getByRole('button', { name: 'Add text' }).click();
 
-  await expect(page).toHaveURL(/#\/sources$/);
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
   const row = page.getByRole('row', { name: new RegExp(escapeRegExp(title)) });
   await expect(row).toBeVisible({ timeout: 60_000 });
   await expect(row).toContainText('legal');
@@ -43,13 +43,13 @@ test('Add documents: Cancel and the browser Back button return to Sources', asyn
   await startProject(page, 'Back');
   await page.getByRole('link', { name: '+ Add documents' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page).toHaveURL(/#\/sources$/);
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
 
   await page.getByRole('link', { name: '+ Add documents' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Add documents' })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/#\/sources$/);
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
 });
 

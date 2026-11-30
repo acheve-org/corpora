@@ -1,4 +1,4 @@
-import type { ScreenId } from './router.svelte';
+import type { ScreenId } from './routes';
 import type { Side } from './types';
 
 export type StepId = 'project' | 'texts' | 'termbase' | 'validate' | 'settings';

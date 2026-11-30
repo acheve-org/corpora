@@ -18,7 +18,7 @@
     verdictKey,
     type WorkFilter,
   } from '../lib/translations.svelte';
-  import type { CompareRow, ConcordanceLine, TranslationCandidate, TranslationEntry, Worklist } from '../lib/types';
+  import type { CompareRow, ConcordanceLine, Side, TranslationCandidate, TranslationEntry, Worklist } from '../lib/types';
   import Button from '../lib/ui/Button.svelte';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
   import ListPanel from '../lib/ui/ListPanel.svelte';
@@ -263,10 +263,11 @@
   }
 
   /** Opens a side of the project on another screen (the working side changes with it). */
-  async function openOn(corpusId: number | undefined, screen: 'frequency' | 'concordance', params: Record<string, string> = {}) {
+  async function openOn(on: Side, screen: 'frequency' | 'concordance', params: Record<string, string> = {}) {
+    const corpusId = on === 'source' ? source?.id : target?.id;
     if (corpusId === undefined) return;
     if (corpusStore.currentId !== corpusId) await corpusStore.select(corpusId);
-    go(screen, params);
+    go(screen, { ...params, side: on });
   }
 
 
@@ -281,7 +282,7 @@
   <div class="empty">
     <EmptyCard icon="book" title={t('tr.empty')} hint={t('tr.emptyHint')}>
       {#snippet actions()}
-        <Button variant="primary" onclick={() => void openOn(source?.id, 'frequency')}>{t('empty.cand.open')}</Button>
+        <Button variant="primary" onclick={() => void openOn('source', 'frequency')}>{t('empty.cand.open')}</Button>
       {/snippet}
     </EmptyCard>
   </div>
@@ -426,7 +427,7 @@
                   <h3 id="{uid}-lines">{t('tr.lines', { term: candidates.find((g) => g.key === shownCand)?.term ?? shownCand })}</h3>
                   {#if r && r.hits > 0}
                     <!-- A button, not a link: the address cannot carry the working side, so a new tab would search the current one. -->
-                    <button type="button" class="cname more" onclick={() => void openOn(target?.id, 'concordance', { q: r.base_form, unit: 'lemma' })}
+                    <button type="button" class="cname more" onclick={() => void openOn('target', 'concordance', { q: r.base_form, unit: 'lemma' })}
                       >{t('tr.allLines', { n: fmt(linesTotal || r.hits) })}</button
                     >
                   {/if}

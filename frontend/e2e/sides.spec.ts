@@ -26,12 +26,16 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   // It opens on the Source side.
   await expect(context(page)).toContainText(name);
   await expect(context(page)).toContainText('es → it');
-  await expect(sideSwitch(page).getByRole('button', { name: 'Source · es' })).toHaveAttribute('aria-pressed', 'true');
-  await openScreen(page, 'Sources');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await openScreen(page, 'Concordance');
+  await expect(sideSwitch(page).getByRole('link', { name: 'Source · es' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/side=source/);
 
-  // On the Target side, add a reference document.
+  // On the Target side, add a reference document: the same tool on the other side, then its documents.
   await chooseSide(page, 'target');
+  await expect(page.getByRole('heading', { level: 1, name: 'Concordance' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/concordance\?side=target$/);
+  await page.getByRole('group', { name: 'Section screens' }).getByRole('link', { name: 'Sources', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   const title = unique('Riferimento');
   await pasteText(page, 'Il parco eolico produce energia pulita. Il parco eolico della sierra è nuovo.', {
     title,
@@ -41,11 +45,17 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
 
   // A reload keeps the side and its document.
   await page.reload();
-  await expect(sideSwitch(page).getByRole('button', { name: 'Target · it' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toBeVisible();
-  // The Source side does not have it.
-  await chooseSide(page, 'source');
+  // The Source side does not have it: step 2 is always the Source side.
+  await openScreen(page, 'Sources');
+  await expect(page).toHaveURL(/side=source/);
+  await expect(page.getByText('No documents yet.')).toBeVisible();
   await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toHaveCount(0);
+  // Back in history, the working corpus follows the URL to the Target side again.
+  await page.goBack();
+  await expect(page).toHaveURL(/side=target/);
+  await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toBeVisible();
 
   // Projects counts each side.
   await openScreen(page, 'Projects');

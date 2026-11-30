@@ -52,28 +52,35 @@ export async function pickProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 }
 
-/** The header's Source / Target switch. */
-export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Working in' }).getByRole('group', { name: 'Side' });
+/** Step 3's Source / Target switch, at the start of its tab row. */
+export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Section screens' }).getByRole('group', { name: 'Side' });
 
-/** Switches the working side with the header switch (`Source · es` / `Target · it`). */
+/**
+ * Switches side with step 3's switch (`Source · es` / `Target · it`), opening step 3 first when another step is shown.
+ * It keeps the tool open when the other side has it (otherwise that side's last tool).
+ */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
-  const button = sideSwitch(page).getByRole('button', { name: side === 'source' ? /^Source · / : /^Target · / });
-  await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  if (!(await sideSwitch(page).isVisible())) {
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Termbase', exact: true }).click();
+    await expect(sideSwitch(page)).toBeVisible();
+  }
+  const link = sideSwitch(page).getByRole('link', { name: side === 'source' ? /^Source · / : /^Target · / });
+  await link.click();
+  await expect(link).toHaveAttribute('aria-current', 'page');
 }
 
 /**
- * Starts a fresh Spanish → Italian project (named after `prefix`, made unique), opens it on Sources
- * and chooses `side` (Source by default). Returns the project's name.
+ * Starts a fresh Spanish → Italian project (named after `prefix`, made unique) and opens the documents of `side`
+ * (Source by default: step 2; Target: step 3). Returns the project's name.
  */
 export async function startProject(page: Page, prefix: string, side: Side = 'source'): Promise<string> {
   const name = await newProject(page, prefix);
-  // The Source card opens the Source side on Sources, whether or not the project is current yet
-  // (the header switch is also "Source · …"; the card alone says "texts to translate").
-  await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
+  // A side card opens that side's documents, whether or not the project is current yet.
+  const card = side === 'source' ? /^Source · .*to translate/ : /^Target · .*reference document/;
+  await page.getByRole('button', { name: card }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
-  if (side === 'target') await chooseSide(page, 'target');
+  if (side === 'target') await expect(sideSwitch(page).getByRole('link', { name: /^Target · / })).toHaveAttribute('aria-current', 'page');
   return name;
 }
 
