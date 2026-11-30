@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sources from '../src/screens/Sources.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
+import { project } from './fixtures';
 import { JOBS_DONE, jobs, stopAllJobs, trackJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
@@ -108,6 +110,7 @@ afterEach(() => {
   corpusStore.list = [];
   corpusStore.currentId = null;
   corpusStore.aligned = false;
+  projectStore.list = [];
 });
 
 const bodyRows = () => screen.queryAllByRole('row').filter((r) => r.classList.contains('body'));
@@ -134,10 +137,25 @@ describe('Sources', () => {
     expect(docCalls().length).toBe(0);
   });
 
-  it('on the source side the size pill reads the words and "texts to translate", with no band', async () => {
+  it('on the source side the size pill reads just the words, with no band', async () => {
     corpusStore.list = [{ ...corpus(1, 'es', 7), role: 'source' }, corpus(2, 'it')];
     await ready();
-    expect(screen.getByText('3,000 words · texts to translate')).toBeInTheDocument();
+    expect(screen.getByText('3,000 words')).toBeInTheDocument();
+  });
+
+  it('in a project, heads the list with what the documents are: side, language and purpose', async () => {
+    projectStore.list = [project()];
+    corpusStore.list = [{ ...corpus(1, 'es', 7), role: 'source' }, { ...corpus(2, 'it', 7), role: 'target' }];
+    await ready();
+    const about = screen.getByTestId('docs-about');
+    expect(within(about).getByRole('heading', { name: 'Texts to translate' })).toBeInTheDocument();
+    expect(about).toHaveTextContent('Source · es');
+    expect(about).toHaveTextContent('The es documents you will translate into it.');
+  });
+
+  it('outside a project, shows no such heading', async () => {
+    await ready();
+    expect(screen.queryByTestId('docs-about')).toBeNull();
   });
 
   it('lists the documents with the old columns', async () => {

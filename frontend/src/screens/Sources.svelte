@@ -14,6 +14,7 @@
   import { t, fmt, fmtDateTime } from '../lib/i18n';
   import { JOBS_DONE, dismissJobs, undismissedJobs } from '../lib/jobs.svelte';
   import { sideOf } from '../lib/projects.svelte';
+  import { languageName, workingContext } from '../lib/context.svelte';
   import { messages } from '../lib/messages.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import type { Doc, Facets, Job, NearDupMatch, NearDupReport } from '../lib/types';
@@ -129,6 +130,15 @@
   }
 
   const staleCount = $derived(docs.filter((d) => d.stale).length);
+  // In a project, say plainly what these documents are: which side, its language, and what they are for.
+  const about = $derived.by(() => {
+    const side = sideOf(corpusStore.current);
+    const p = workingContext()?.project;
+    if (!side || !p) return null;
+    const src = languageName(p.src_lang);
+    const tgt = languageName(p.tgt_lang);
+    return { side, lang: side === 'target' ? tgt : src, hint: t(`src.about.${side}.hint`, { src, tgt }) };
+  });
   const count = $derived(docs.length === 1 ? t('src.count1') : t('src.count', { n: docs.length }));
 
   function checks(d: Doc): { kind: 'candidate' | 'neutral' | 'approved'; label: string; title: string }[] {
@@ -414,8 +424,15 @@
     <!-- One line (wrapping when narrow): count, size gauge, filter, then the actions on the right. -->
     <!-- While documents are ticked, this same line carries their actions (no bar is inserted above the table,
          so the rows do not move on the first tick). -->
+    {#if about}
+      <div class="about" data-testid="docs-about" data-side={about.side}>
+        <h2>{t(`src.about.${about.side}`)}</h2>
+        <span class="chip">{t(`side.${about.side}`)} · {about.lang}</span>
+        <p>{about.hint}</p>
+      </div>
+    {/if}
     <div class="toolbar" class:picking={checked.size > 0}>
-      <h2 class="sr-only">{t('src.documents')}</h2>
+      {#if !about}<h2 class="sr-only">{t('src.documents')}</h2>{/if}
       {#if docs.length}
         <input
           type="checkbox"
@@ -660,6 +677,32 @@
   }
   .muted {
     color: var(--muted);
+  }
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-1) var(--s-2);
+    padding: var(--s-2) var(--s-3) 0;
+  }
+  .about h2 {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 600;
+  }
+  .about .chip {
+    padding: 1px var(--s-2);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+  .about p {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-small);
   }
   .toolbar {
     position: relative; /* the size gauge's popover spans it on phones */
