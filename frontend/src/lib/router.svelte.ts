@@ -63,11 +63,15 @@ const PROJECT_IDS = ['concept', 'doc'];
 const withoutIds = (params: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(params).filter(([k]) => !PROJECT_IDS.includes(k)));
 
-/** On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids. */
+/**
+ * On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids.
+ * Without a previous project (a first load) there is nothing to drop: a deep link's ids are the new project's.
+ */
 function forgetProjectIds(e: Event): void {
   const { id, from } = (e as CustomEvent<{ id: number | null; from: number | null }>).detail ?? {};
   const projectOf = (x: number | null | undefined) => corpusStore.list.find((c) => c.id === x)?.project_id ?? null;
-  if (projectOf(from) === projectOf(id)) return;
+  const previous = projectOf(from);
+  if (previous === null || previous === projectOf(id)) return;
   for (const key of Object.keys(lastParams) as ScreenId[]) lastParams[key] = withoutIds(lastParams[key] ?? {});
   for (const v of [...Object.values(lastScreen), ...Object.values(lastTool)]) v.params = withoutIds(v.params);
 }

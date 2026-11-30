@@ -199,6 +199,23 @@ describe('a project change', () => {
   });
 });
 
+describe('a first load', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('keeps the ids of a deep link when the first corpus is selected (no previous corpus)', async () => {
+    location.hash = '#/translations?concept=5';
+    const { stepHref, screenHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    corpusStore.list = [{ id: 1, name: 'c1', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 }];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    expect(stepHref('termbase')).toBe('#/translations?concept=5');
+    expect(screenHref('translations')).toBe('#/translations?concept=5');
+    corpusStore.list = [];
+  });
+});
+
 describe('sideHref and lastSide', () => {
   beforeEach(() => {
     location.hash = '';
