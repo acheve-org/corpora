@@ -25,7 +25,7 @@ test('reader: Read from the side panel, scroll to the end and find a word', asyn
 
   // the toolbar: count, then the size of the texts to translate (the Source side has no size bands)
   await expect(page.getByText('1 document', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^\d+ words · texts to translate$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ words$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /words · small/ })).toHaveCount(0);
 
   const panel = await openPanel(page, 'seed');
