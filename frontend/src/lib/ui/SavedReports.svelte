@@ -35,7 +35,7 @@
 
 {#if reports.length}
   <section aria-labelledby="saved-h">
-    <h3 id="saved-h">{t('job.savedTitle')}</h3>
+    <h3 id="saved-h">{t('report.savedTitle')}</h3>
     <ul class="saved">
       {#each reports as r (r.id)}
         <li class:open={openId === r.id}>
@@ -43,16 +43,16 @@
             <b>{r.title}</b>
             <span class="muted">{@render meta(r)}</span>
           </span>
-          <Button onclick={() => onopen(r)} ariaLabel={t('job.openOf', { title: r.title })}>{t('job.open')}</Button>
-          <a class="csv" href={`/api/reports/${r.id}/result?${qs({ format: 'xlsx' })}`} download>{t('job.excel')}</a>
-          <Button variant="danger" onclick={() => ask(r)} ariaLabel={t('job.deleteOf', { title: r.title })}>{t('common.delete')}</Button>
+          <Button onclick={() => onopen(r)} ariaLabel={t('report.openOf', { title: r.title })}>{t('report.open')}</Button>
+          <a class="csv" href={`/api/reports/${r.id}/result?${qs({ format: 'xlsx' })}`} download>{t('report.excel')}</a>
+          <Button variant="danger" onclick={() => ask(r)} ariaLabel={t('report.deleteOf', { title: r.title })}>{t('common.delete')}</Button>
         </li>
       {/each}
     </ul>
   </section>
 {/if}
 
-<Dialog bind:open title={t('job.confirmTitle')}>
+<Dialog bind:open title={t('report.confirmTitle')}>
   <p>{confirmBody(target?.title ?? '')}</p>
   <div class="actions">
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>

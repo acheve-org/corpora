@@ -348,35 +348,6 @@ export interface Term {
   updated?: string;
 }
 
-/** Job analysis report (GET /api/jobs/{id}/result; see src/corpora/jobanalysis.py). */
-export interface JobSummary {
-  words: number;
-  content_words: number;
-  distinct_lemmas: number;
-  sentences: number;
-  language_check: "ok" | "uncertain" | "mismatch" | string;
-  corpus_words: number;
-  corpus_filtered: boolean;
-  min_corpus_freq: number;
-  min_job_freq: number;
-  coverage_tokens_pct: number;
-  coverage_seen_pct: number;
-  coverage_types_pct: number;
-  uncovered_types: number;
-  termbase_terms_found: number;
-  termbase_size: number;
-  /** "base" when the key terms are ranked against a base corpus. */
-  reference: "base" | null;
-  /** Only when asked for: how much of the text the aligned documents already translate. */
-  leverage?: JobLeverage | null;
-}
-export interface JobLeverage {
-  segments: number;
-  words: number;
-  covered_pct: number;
-  truncated: boolean;
-  bands: Record<string, { segments: number; words: number }>;
-}
 /** GET /related: statistical neighbours of a lemma, from the corpus and/or the spaCy model vectors. */
 export interface RelatedRow {
   item: string;
@@ -420,66 +391,6 @@ export interface LookupResult {
   found: number;
   matches: LookupMatch[];
 }
-export interface JobTranslation {
-  id: number;
-  term: string;
-  status: "candidate" | "approved" | "forbidden" | string;
-}
-export interface JobKnownTerm {
-  item: string;
-  occurrences: number;
-  example: string;
-  translations: JobTranslation[];
-  ids: number[];
-}
-export interface JobGap {
-  item: string;
-  pos: string;
-  job_freq: number;
-  corpus_freq: number;
-  /** Approved translation, "(candidate)" or "". */
-  termbase: string;
-  /** Status of the termbase entry with this term ("" = none), and whether it is on the stop list. */
-  in_termbase?: string;
-  dropped?: boolean;
-}
-export interface JobKeyTerm extends JobGap {
-  base_per_million: number | null;
-  log_ratio: number | null;
-  ll: number | null;
-}
-export interface JobPhrase {
-  item: string;
-  job_freq: number;
-  corpus_freq: number;
-  words: number;
-  in_termbase?: string;
-  dropped?: boolean;
-}
-/** A saved report in GET /api/corpora/{id}/reports. */
-export interface SavedReport {
-  id: number;
-  title: string;
-  source: string;
-  created: string;
-  has_text: boolean;
-  words: number | null;
-  coverage_tokens_pct: number | null;
-  gaps: number | null;
-  terms_found: number | null;
-}
-export interface JobReport {
-  /** Present when the report was opened from the saved reports. */
-  report_id?: number;
-  title?: string;
-  has_text?: boolean;
-  summary: JobSummary;
-  key_terms: JobKeyTerm[];
-  gaps: JobGap[];
-  known_terms: JobKnownTerm[];
-  phrases: JobPhrase[];
-}
-
 /** A row's flag in the termbase check of a validation; `not settled` is an entry without an approved translation. */
 export type ValidationFlag = 'forbidden used' | 'missing' | 'mixed' | 'as expected' | 'not settled';
 /** One termbase entry (concept) found in the source text, and how the translation renders it. */

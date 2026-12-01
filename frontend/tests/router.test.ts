@@ -272,7 +272,7 @@ describe('sideHref and lastSide', () => {
   });
 
   it('keeps the current tool when switching side', async () => {
-    const { go, sideHref, lastSide } = await load();
+    const { sideHref, lastSide } = await load();
     location.hash = '#/concordance?side=target';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('target');
@@ -280,8 +280,6 @@ describe('sideHref and lastSide', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('source');
     expect(sideHref('target')).toBe('#/frequency?side=target');
-    go('job', { side: 'source' });
-    expect(sideHref('target')).toBe('#/sources?side=target');
   });
 
   it('opens that side\'s last tool from the step-2 documents', async () => {
@@ -401,5 +399,12 @@ describe('sources-read route', () => {
     go('sources');
     go('sources-read', { doc: '7' });
     expect(stepHref('texts')).toBe('#/sources?side=source');
+  });
+});
+
+describe('old links', () => {
+  it('sends #/job, a screen that no longer exists, to the project overview', async () => {
+    const { parse } = await import('../src/lib/routes');
+    expect(parse('#/job').screen).toBe('overview');
   });
 });

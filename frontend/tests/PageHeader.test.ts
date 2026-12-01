@@ -96,15 +96,6 @@ describe('PageHeader', () => {
     expect(tabNames()).toEqual(['Validate', 'Check text']);
   });
 
-  it('shows Job among the Source tools of step 3', async () => {
-    go('job');
-    render(PageHeader);
-    await tick();
-    expect(screen.getByRole('heading', { level: 1, name: 'Job' })).toBeInTheDocument();
-    expect(tabNames()).toContain('Job');
-    expect(tabNames()).toContain('Termbase');
-  });
-
   it('hides the aligned tabs for now, even for an aligned corpus', async () => {
     corpusStore.aligned = true;
     go('concordance');
@@ -178,7 +169,7 @@ describe('PageHeader', () => {
   describe('scope control', () => {
     const pill = () => screen.queryByRole('button', { name: /All documents|of .* documents/ });
 
-    it.each(['concordance', 'frequency', 'job'] as const)('shows the pill in the context band on %s', async (id) => {
+    it.each(['concordance', 'frequency', 'keyness'] as const)('shows the pill in the context band on %s', async (id) => {
       go(id);
       render(PageHeader);
       await tick();

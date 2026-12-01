@@ -6,7 +6,6 @@ import Candidates from '../src/screens/Candidates.svelte';
 import CheckText from '../src/screens/CheckText.svelte';
 import Concordance from '../src/screens/Concordance.svelte';
 import ExploreScreen from '../src/screens/ExploreScreen.svelte';
-import Job from '../src/screens/Job.svelte';
 import SegmentLookup from '../src/screens/SegmentLookup.svelte';
 import Sources from '../src/screens/Sources.svelte';
 import { setLang } from '../src/lib/i18n';
@@ -20,7 +19,6 @@ const screensUnderTest = {
   CheckText,
   Concordance,
   ExploreScreen,
-  Job,
   Sources,
   AddDocuments,
 } as unknown as Record<string, AnyScreen>;

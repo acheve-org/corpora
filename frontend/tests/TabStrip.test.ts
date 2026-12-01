@@ -63,10 +63,10 @@ describe('TabStrip', () => {
     await tick();
     const group = screen.getByRole('group', { name: 'Section screens' });
     expect(group).toBeInTheDocument();
-    expect(screen.getAllByRole('link')).toHaveLength(12);
+    expect(screen.getAllByRole('link')).toHaveLength(11);
     expect(screen.getByRole('link', { name: 'Concordance' })).toHaveAttribute('href', '#/concordance?side=source');
     expect(screen.getAllByRole('link').map((a) => a.textContent?.trim()).slice(-3)).toEqual([
-      'Job', 'Termbase', 'Translations',
+      'Candidates', 'Termbase', 'Translations',
     ]);
   });
 
@@ -156,7 +156,7 @@ describe('TabStrip', () => {
     go('concordance');
     render(TabStrip, { step: 'termbase' });
     await narrow(1250);
-    expect(screen.getAllByRole('link')).toHaveLength(12);
+    expect(screen.getAllByRole('link')).toHaveLength(11);
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     const before = measured;
     tabWidth = 200; // longer names arrive with the new language
@@ -242,7 +242,7 @@ describe('TabStrip', () => {
       expect(divider).not.toBeNull();
       expect(divider).toHaveAttribute('aria-hidden', 'true');
       expect(divider?.nextElementSibling).toHaveTextContent('Termbase');
-      expect(tabNames().slice(-3)).toEqual(['Job', 'Termbase', 'Translations']);
+      expect(tabNames().slice(-3)).toEqual(['Candidates', 'Termbase', 'Translations']);
     });
 
     it('links the tools on the side shown, and the shared tools without one', async () => {

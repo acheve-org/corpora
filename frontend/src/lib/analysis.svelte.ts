@@ -3,7 +3,7 @@ import { CORPUS_CHANGED, corpusStore } from './corpus.svelte';
 import { t } from './i18n';
 import { trackJobs } from './jobs.svelte';
 import { messages } from './messages.svelte';
-import type { Job, JobReport } from './types';
+import type { Job } from './types';
 
 const POLL_MS = 700;
 
@@ -26,7 +26,7 @@ interface ReportMeta {
 }
 
 /**
- * A report made by a background job (Job analysis, Validate), owned by a module rather than by
+ * A report made by a background job (Validate), owned by a module rather than by
  * its screen so that the report on screen and a job still running survive leaving the screen (a
  * word link to the concordance, the rail). It follows only the job it submitted. The poll stops
  * only on a new run, `reset()` and `corpus-changed`.
@@ -99,7 +99,7 @@ export class ReportRun<R extends ReportMeta> {
         retried = false;
         if (j.status === 'error') {
           this.errorCode = j.code || '';
-          throw new Error(j.error || t('job.analysisFailed'));
+          throw new Error(j.error || t('report.failed'));
         }
         if (j.status === 'done') break;
         this.job = j;
@@ -194,5 +194,3 @@ export function reportRun<R extends ReportMeta>(scope: 'corpus' | 'project' = 'c
   return run;
 }
 
-/** The Job analysis. */
-export const analysis = reportRun<JobReport>();

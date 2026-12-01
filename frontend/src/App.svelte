@@ -21,7 +21,6 @@
   import Equivalents from './screens/Equivalents.svelte';
   import Frequency from './screens/Frequency.svelte';
   import CheckText from './screens/CheckText.svelte';
-  import Job from './screens/Job.svelte';
   import Validate from './screens/Validate.svelte';
   import Keyness from './screens/Keyness.svelte';
   import Related from './screens/Related.svelte';
@@ -61,7 +60,6 @@
     translations: Translations,
     candidates: Candidates,
     check: CheckText,
-    job: Job,
     validate: Validate,
     trash: Trash,
   };

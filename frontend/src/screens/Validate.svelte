@@ -125,7 +125,7 @@
   async function saveReport(): Promise<void> {
     try {
       await validation.save('');
-      messages.say(t('job.saved'), 'ok');
+      messages.say(t('report.saved'), 'ok');
       await loadSaved();
     } catch (err) {
       fail(err);
@@ -142,7 +142,7 @@
     try {
       await del(`/api/reports/${r.id}`);
       if (validation.savedId === r.id) validation.reset();
-      messages.say(t('job.deleted'), 'ok');
+      messages.say(t('report.deleted'), 'ok');
       await loadSaved();
     } catch (err) {
       fail(err);
@@ -276,14 +276,14 @@
         </p>
         <div class="actions">
           <Button type="submit" variant="primary" disabled={busy} pending={!report && !busy && !error}>{t('val.go')}</Button>
-          <Toggle bind:checked={force} label={t('job.force')} />
+          <Toggle bind:checked={force} label={t('report.force')} />
           <span class="progress" aria-live="polite">
             {#if busy}
               {#if job && job.status !== 'queued'}
                 <progress max="100" value={Math.round((job.progress || 0) * 100)}></progress>
-                {t('job.running')}
+                {t('report.running')}
               {:else}
-                {t('job.queued')}
+                {t('report.queued')}
               {/if}
             {/if}
           </span>
@@ -317,11 +317,11 @@
           </ul>
           <span class="grow"></span>
           {#if validation.savedId === null}
-            <Button onclick={saveReport}>{t('job.save')}</Button>
+            <Button onclick={saveReport}>{t('report.save')}</Button>
           {:else}
-            <span class="muted">{t('job.savedState')}</span>
+            <span class="muted">{t('report.savedState')}</span>
           {/if}
-          <a class="csv" href={workbookUrl} download>{t('job.excelAll')}</a>
+          <a class="csv" href={workbookUrl} download>{t('report.excelAll')}</a>
         </div>
 
         <section aria-labelledby="val-check-h">
