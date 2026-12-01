@@ -14,7 +14,7 @@ docker run --rm -v corpora-data:/d -v $PWD:/b alpine tar czf /b/corpora-backup.t
 ```
 
 - Deleted projects, base corpora, documents and terms stay in the Trash 30 days (adjustable), then are removed.
-  - A deleted project is **one** row (*Projects*), with its pair: both sides, their documents, its termbase, stop list and job reports go and come back with it. A project's side cannot be trashed or restored on its own.
+  - A deleted project is **one** row (*Projects*), with its pair: both sides, their documents, its termbase, stop list and saved validation reports go and come back with it. A project's side cannot be trashed or restored on its own.
   - *Base corpora* are listed apart. Documents and terms trashed one by one stay listed while their project is live; they are hidden, and purged, with the project.
 
 ## Database upgrades
@@ -24,6 +24,7 @@ docker run --rm -v corpora-data:/d -v $PWD:/b alpine tar czf /b/corpora-backup.t
 - A database from a newer Corpora is refused, not corrupted.
 - **v17 (projects with a language pair)**: a project now translates from a fixed source language into a fixed target language and owns two sides. Projects made before it have no pair and cannot be given one, so the first start of this version **deletes** all projects, their working corpora (documents, annotations, job reports, trashed ones included), every termbase entry and every stop list. Languages, base corpora (live or trashed) and settings are kept. The general termbase is gone with it. Nothing is lost for good: the usual pre-migration copy (`corpus.db.bak-v16`) holds the old data. To keep working on an old project, create it again with its pair and re-add its documents.
 - Before v17, migration v15 made projects mandatory for working corpora and created a project named `General` for corpora without one; v17 deletes it with the rest.
+- **v21 (no Job tab)**: saved Job analysis reports are deleted; validation reports stay.
 
 ## Logging
 
@@ -33,7 +34,7 @@ docker run --rm -v corpora-data:/d -v $PWD:/b alpine tar czf /b/corpora-backup.t
 | `CORPORA_LOG_FORMAT=json` | One JSON object per line. |
 | `CORPORA_SLOW_MS` | Default 1000; `0` = off. Slower requests and concordance queries log as warnings. |
 
-- Import and analysis jobs log when queued, started, done, rejected.
+- Background jobs (imports, re-annotation, validation) log when queued, started, done, rejected.
 - 5xx responses and job crashes log with stack trace.
 
 ## Offline spaCy models
@@ -71,7 +72,6 @@ Timings in ms (synthetic Spanish corpus, one run, Apple-silicon laptop, SQLite, 
 | collocations, mid word | 398 → 302 | 2,134 → 2,130 |
 | n-grams (3, form) | 2,048 → 1,655 | 10,330 → 9,213 |
 | keyness vs reference | 912 → 878 | 4,660 → 4,686 |
-| coverage / job analysis | 606 → 542 | 1,829 → 1,811 |
 
 - 1M words: nothing over 5 s.
 - 5M words: slow are n-grams (~9 s) and `form` frequency (4.6 s). Cost is a scan of `tokens`; a precomputed per-corpus count table would be the next step.

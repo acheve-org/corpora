@@ -19,7 +19,7 @@ Below 900 px the list shows first; choosing a language shows its panel in its pl
 |---|---|
 | Removing | Refused while any corpus of that language exists (the Trash counts). The model stays installed unless you tick *Also uninstall the model*. |
 | Model size | Per language; empty = the default `SPACY_SIZE`. Changing it installs the new size. |
-| Translations | Termbase entries, aligned texts and *Check text* need two languages. With more than two set up, you choose the language of the translation. |
+| Projects | A project needs two installed languages: its pair (*Translate from*, *Into*) is chosen when it is created and fixed after. |
 | Backups | A backup with a corpus in a language you have not set up rejects only that corpus, naming the language. |
 | Language check | Uses the stop words of the languages you set up, so it only helps with at least two ([importing.md](importing.md#checks-on-import)). |
 

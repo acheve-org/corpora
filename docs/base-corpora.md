@@ -2,10 +2,12 @@
 
 A base corpus is a general-language reference, one per language. It answers: is this word domain vocabulary or ordinary language?
 
-- Kept apart from your corpora: not in the corpus selector, never mixed into their concordances, frequencies or n-grams.
+- Kept apart from your projects: never a working side, never mixed into their concordances, frequencies or n-grams.
 - Used by:
   - **Keyness**: default reference (another corpus can be chosen).
   - **Frequency, Collocations**: tick *compare with base corpus* to add *Base per M*.
+  - **Related terms**: optionally *add the base corpus* to the training text.
+  - **Translations**: the *Domain* verdict compares each candidate with the target language's base corpus ([termbase.md](termbase.md#translations)).
 
 ## Importing
 

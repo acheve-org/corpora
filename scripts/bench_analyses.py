@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from make_sample_corpus import build, words_arg  # noqa: E402
 
-from corpora import analysis, db, jobanalysis  # noqa: E402
+from corpora import analysis, db  # noqa: E402
 
 
 def timed(fn, repeat: int):
@@ -45,7 +45,6 @@ def cases(conn, corpus: int, ref: int | None, lang: str):
     top = analysis.frequency(conn, corpus, unit="lemma", exclude_stop=True, limit=2000)
     lemmas = [r["item"] for r in top]
     common, mid, rare = lemmas[0], lemmas[min(100, len(lemmas) - 1)], lemmas[-1]
-    text = " ".join(lemmas[:200] + lemmas[-100:]) * 2 + "."
     out = [
         ("frequency (lemma)", lambda: analysis.frequency(conn, corpus, unit="lemma")),
         ("frequency (form)", lambda: analysis.frequency(conn, corpus, unit="form", exclude_stop=False)),
@@ -63,8 +62,6 @@ def cases(conn, corpus: int, ref: int | None, lang: str):
     ]
     if ref:
         out.append(("keyness vs reference", lambda: analysis.keyness(conn, corpus, ref)))
-        out.append(("coverage / job analysis", lambda: jobanalysis.analyse(
-            conn, corpus, conn.execute("SELECT * FROM corpora WHERE id=?", (corpus,)).fetchone(), text)))
     return out
 
 

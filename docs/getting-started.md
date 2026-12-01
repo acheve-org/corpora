@@ -24,7 +24,7 @@ The rail on the left follows the job in four steps, numbered and ticked when don
 at any time, and steps 3 and 4 loop (validating sends you back to the termbase). See
 [interface.md](interface.md#the-steps).
 
-1. **Project.** Create the project on *Settings* > *Projects*: *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides, switches to its **Source** side and opens step 2 (*Sources*) to add the texts to translate. On first run, every screen shows a two-step checklist (*Install at least two languages (n of 2)*, then *Start a project*) with a button for the current step, until both are done.
+1. **Project.** Create the project on *Settings* > *Projects*: *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides, switches to its **Source** side and opens step 2 (*Sources*) to add the texts to translate. On first run a checklist guides you through installing two languages and starting a project ([interface.md](interface.md)).
    - **Source** (`es` in an `es → it` project): only the texts to translate.
    - **Target** (`it`): target-language reference documents, where you look for how each concept is said.
 
@@ -61,15 +61,8 @@ Screen details: [analysis.md](analysis.md).
 
 - **Project**: one translation job, from a source language into a target language (`src_lang → tgt_lang`, e.g. `es → it`).
   - Created with its pair and its two sides (`POST /api/projects` with `name`, `notes`, `src_lang`, `tgt_lang`; it returns the project's `id`, `source_corpus_id` and `target_corpus_id`). The pair cannot be changed afterwards, and a project has exactly two sides: none can be added, moved or removed on its own.
-  - *Projects* (Settings) lists the projects with their pair. The chosen project shows its name (✎ renames it), *Current* or *Open*, a *⋯* menu with *Delete project…*, three cards and the notes:
-
-    | Card | Shows | Click |
-    |---|---|---|
-    | Source · *language* | texts to translate, words | opens *Sources* on the Source side |
-    | Target · *language* | reference documents, words, size band | opens *Sources* on the Target side |
-    | Termbase | entries, approved, candidates | — |
-
-  - *Delete project…* asks first, then moves the project to the Trash as **one** item: both sides, their documents, the termbase, the stop list and saved job reports go with it. Restoring it from *Backup and Trash* brings everything back; *Delete forever* removes it for good. Documents or terms trashed one by one earlier stay in the Trash on their own while the project is live, and go with it when it is purged.
+  - *Settings* > *Projects* lists, renames, opens and deletes projects ([interface.md](interface.md)).
+  - *Delete project…* asks first, then moves the project to the Trash as **one** item: both sides, their documents, the termbase, the stop list and saved validation reports go with it. Restoring it from *Backup and Trash* brings everything back; *Delete forever* removes it for good. Documents or terms trashed one by one earlier stay in the Trash on their own while the project is live, and go with it when it is purged.
   - The working project and side are remembered in the browser: a reload comes back to them. The side is chosen with step 3's switch (step 2 is always the Source side).
   - Base corpora have no project and are never a working side ([base-corpora.md](base-corpora.md)).
   - The upgrade to this version clears projects, their documents and terms ([operations.md](operations.md#database-upgrades)).
@@ -82,8 +75,8 @@ Screen details: [analysis.md](analysis.md).
   | Date | `2024`, `2024-05`, `2024-05-17` |
   | Author | free |
 
-  Set before adding (*About these documents* on the *Add documents* page; applies to URL, upload, pasted text and translation-memory imports, not to *Align two documents*) or later with *Edit details* on *Sources* (one document, or several at once: tick them and use *Edit details…* in the bar that appears).
-- **Size**: the pill after the document count on *Sources*. On the Source side it reads *N words · texts to translate*. On the Target side it shows the total words of the side (all its documents) and a band. Guidance only: nothing is blocked.
+  Set before adding (*About these documents* on the *Add documents* page) or later with *Edit details* on *Sources* (one document, or several at once: tick them and use *Edit details…* in the bar that appears).
+- **Size**: the pill after the document count on *Sources*. On the Source side it reads *N words*. On the Target side it shows the total words of the side (all its documents) and a band. Guidance only: nothing is blocked.
 
   | Band | Total words | Fair to use |
   |---|---|---|
@@ -93,8 +86,8 @@ Screen details: [analysis.md](analysis.md).
   | large | 1,000,000 or more | every analysis |
 
   On the Target side, click the pill for the readiness list and the words left to the next band. It turns amber in the small band, or when one document holds more than 40% of the words (with at least 2 documents): its wording will dominate the lists. *Esc* or a click outside closes it.
-- **Document filter**: the *All documents* pill at the right of the context header on every analysis screen. It reads *N of M documents* when active; each active part also shows as a chip with a remove button. The pill opens a panel with *Tags*, *Type*, *From*, *To*, the summary, *Clear* (when a filter is active) and *Done* (*Esc* or a click outside closes it).
-  - It persists when you move between screens and resets when you switch side or project. Changing it does not re-run a search: search again.
+- **Document filter**: the *All documents* pill at the right of the context header on every analysis screen (*N of M documents* when active) opens a panel with *Tags*, *Type*, *From*, *To*, *Clear* and *Done*.
+  - It persists across screens and resets when you switch side or project. Changing it does not re-run a search.
   - Criteria: all given tags, a text type, a date range.
   - Everything is recomputed on the subset: sizes behind *per million*, *Docs %*, collocation statistics, keyness. The reference corpus stays whole.
   - CSV exports use the same filter.

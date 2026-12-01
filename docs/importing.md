@@ -2,14 +2,14 @@
 
 ## Input formats
 
-Accepted by *Upload files* on the *Add documents* page (*Sources* > *+ Add documents*) and *Analyse a job*.
+Accepted by *Upload files* on the *Add documents* page (*Sources* > *+ Add documents*) and by *Validate* (the translation).
 
 | Format | Imported |
 |---|---|
 | `.docx`, `.odt`, `.rtf` | Body text and tables. ODT footnotes and comments are dropped. |
 | `.pdf` | Text layer in reading order, with a quality score. No text layer: OCR. |
 | `.xlsx`, `.csv`, `.tsv` | Text columns, one cell per line (all XLSX sheets). Columns of words are auto-detected; *Spreadsheet columns* overrides (`2,4` or `Texto`). Header row skipped. |
-| `.xlf`, `.xliff` (1.2, 2.x) | Plain text of the side in the corpus language (target if it matches, else source). Inline codes removed. Pairs: use *Translation memory* on the *Add documents* page ([aligned-texts.md](aligned-texts.md)). |
+| `.xlf`, `.xliff` (1.2, 2.x) | Plain text of the side in the corpus language (target if it matches, else source). Inline codes removed. Bilingual import is not available in this version ([aligned-texts.md](aligned-texts.md)). |
 | `.srt`, `.vtt` | One line per cue. Numbers, timings, tags, notes, styles dropped. |
 | `.txt`, `.md`, `.html` | Text. |
 
@@ -45,14 +45,12 @@ line breaks are repaired. Words are never changed. The job log says how many lin
 | Noise | Lines without a single letter: rules, ornaments, stray symbols, but also number-only lines such as table cells holding only figures or code output; table rows stay. | All cleaned formats |
 | Repairs | Words hyphenated across a line break are joined; a line that does not end a sentence is joined to the next. | PDF |
 
-- **Not cleaned**: pasted text, sentence files, aligned texts, spreadsheets (`.xlsx`, `.csv`, `.tsv`), the two
-  files of *Align documents* and the text of *Analyse a job* (PDFs there still lose running headers and page
-  numbers and get their line breaks repaired, as before cleaning existed; with `IMPORT_CLEANING=0` they keep
-  their headers and page numbers too, only the line-break repairs run).
+- **Not cleaned**: pasted text, sentence files, aligned texts, spreadsheets (`.xlsx`, `.csv`, `.tsv`) and the
+  translation given to *Validate* (a PDF there still loses running headers and page numbers and gets its line
+  breaks repaired).
 - **Safety net**: if cleaning would leave almost nothing (under 40 characters) of a longer text, the text is kept
   as extracted and the job warns *Cleaning would have removed almost everything*.
-- **Off switch**: `IMPORT_CLEANING=0` skips the removal steps everywhere, including the header removal of
-  *Align documents* and *Analyse a job*; PDF repairs still run.
+- **Off switch**: `IMPORT_CLEANING=0` skips the removal steps everywhere; PDF line-break repairs still run.
 - **Re-imports**: a document imported before cleaning existed and again after it has a different (cleaner) text,
   so it is caught by the near-duplicate check, not as identical.
 
@@ -103,5 +101,6 @@ Check low-confidence OCR text before trusting lemmas.
 
 - **Background imports**: uploads, URLs and pasted texts are queued, processed one at a time. After *Add documents* returns to *Sources*, a chip in its toolbar sums up the batch (*Importing 3 of 5*, *1 needs a decision*, *4 done, 1 failed*). Click it for the per-file progress, errors and near-duplicate decisions. A batch that finished cleanly goes away after 15 seconds; one with failures stays until you dismiss it with ×.
 - **Added**: the *Sources* table shows when each document was imported (local time) and lists the newest first. Click the column header to change the order.
-- **Check an import by reading it**: on *Sources*, select the document and choose *Read* in its side panel. The reader shows the stored text paragraph by paragraph (aligned documents as numbered pairs), so you can spot a page header repeated in every paragraph, OCR noise, broken lines or a misaligned pair. *Find in document* jumps to a word. Fix the metadata with *Edit details*; to fix the text, correct the source and import it again.
+- **Check an import by reading it**: on *Sources*, select the document and choose *Read* in its side panel. The reader shows the stored text paragraph by paragraph (aligned documents as numbered pairs), so you can spot a page header repeated in every paragraph, OCR noise, broken lines or a misaligned pair. *Find in document* jumps to a word. Fix the metadata with *Edit details*, the text with *Edit text* (below).
+- **Edit text**: in the reader, opens the document's text in a full-page editor. A find/replace bar (*Regex*, *Match case*, *Whole word*) highlights every match, with *Previous*/*Next*, *Replace* and *Replace all* (an empty replacement removes the matches); you can also type freely. *Save & re-index* stores the text and rebuilds the document's words as a background job; leaving with unsaved edits asks first. *Revert last edit* restores the text before the last save (one step; reverting again undoes the revert). Refused: an aligned document whose line count changes, a text identical to another document of the corpus, text outside the import size limits. API: `POST /api/documents/{id}/text` `{text}`, `POST /api/documents/{id}/revert`; both return `{job_id}`.
 - **Re-annotate**: after changing `SPACY_SIZE` or updating spaCy, documents annotated with another model are flagged *older model*. *Re-annotate with current model* (`POST /api/corpora/{id}/reannotate`) redoes them from stored text.
