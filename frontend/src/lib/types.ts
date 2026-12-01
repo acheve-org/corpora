@@ -647,3 +647,22 @@ export interface CompareRow {
   share: number;
   domain: DomainVerdict;
 }
+
+/** A hand correction of spaCy's lemma for a word form ('' upos = any part of speech). */
+export interface LemmaFix {
+  form: string;
+  upos: string;
+  lemma: string;
+  added?: string;
+  /** Stored tokens it applies to. */
+  tokens?: number;
+}
+
+/** A word form of a corpus with its stored lemma and the correction that gave it, if any. */
+export interface LemmaForm {
+  form: string;
+  upos: string;
+  lemma: string;
+  freq: number;
+  rule: LemmaFix | null;
+}

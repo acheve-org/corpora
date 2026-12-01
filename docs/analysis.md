@@ -4,7 +4,7 @@
 
 | Analysis | Detail |
 |---|---|
-| Frequency | By lemma or form. Per million, document count and %, POS filter. |
+| Frequency | By lemma or form. Per million, document count and %, POS filter. *Correct…* on a row fixes a wrong lemma ([languages.md](languages.md#lemma-corrections)). |
 | Concordance | Words or phrases (up to 6 words). Match on lemma or exact form. |
 | Collocations | One node lemma, window L/R inside the sentence. logDice (sort key), MI, t-score, log-likelihood. |
 | N-grams | 2–6 words within a sentence. Min frequency, min documents. Stopword edges trimmed by default. |

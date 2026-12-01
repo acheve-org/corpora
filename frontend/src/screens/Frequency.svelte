@@ -1,6 +1,6 @@
 <script lang="ts">
   import { get } from '../lib/api';
-  import { scopeParams } from '../lib/corpus.svelte';
+  import { corpusStore, scopeParams } from '../lib/corpus.svelte';
   import { csvUrl } from '../lib/csv';
   import { initialParams, toInt, useRunner } from '../lib/explore.svelte';
   import { t } from '../lib/i18n';
@@ -8,6 +8,7 @@
   import { openTerm } from '../lib/term.svelte';
   import type { FrequencyRow } from '../lib/types';
   import type { Column } from '../lib/ui/DataTable.types';
+  import CorrectLemmaDialog from '../lib/ui/CorrectLemmaDialog.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
   import Field from '../lib/ui/Field.svelte';
   import Select from '../lib/ui/Select.svelte';
@@ -29,6 +30,9 @@
     withRef: boolean;
   }
   let rows = $state.raw<FrequencyRow[]>([]);
+  // *Correct lemma* on a row: the row's item, as a lemma or a word form (the unit of the results shown).
+  let fixOpen = $state(false);
+  let fixItem = $state('');
   let result = $state.raw<Result | null>(null);
 
   const runner = useRunner({
@@ -96,6 +100,10 @@
       unit={result.unit}
       review={{ origin: 'frequency', measure: 'frequency', score: 'freq' }}
       onterm={(r) => openTerm({ source: r.item, pos: r.pos, origin: 'frequency' })}
+      onfix={(r) => {
+        fixItem = r.item;
+        fixOpen = true;
+      }}
     />
   {:else if !runner.loading}
     <ReadyHint
@@ -109,3 +117,11 @@
     />
   {/if}
 </ExploreScreen>
+
+<CorrectLemmaDialog
+  bind:open={fixOpen}
+  corpusId={corpusStore.currentId}
+  item={fixItem}
+  unit={result?.unit === 'form' ? 'form' : 'lemma'}
+  onchanged={run}
+/>

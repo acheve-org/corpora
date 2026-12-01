@@ -332,9 +332,24 @@ _V19 = """
 ALTER TABLE documents ADD COLUMN prev_text TEXT;
 """
 
+# --- v20: hand corrections of the lemmas spaCy gets wrong, per language. `form` is a lower-case word form (matches
+# tokens.norm), `upos` a part of speech ('' = any; a rule for the token's own part of speech wins), `lemma` the
+# lower-case lemma to use. nlp.annotate applies them, and saving or removing one rewrites the stored tokens (lemmafix).
+_V20 = """
+CREATE TABLE lemma_fixes (
+    lang TEXT NOT NULL REFERENCES languages(code) ON DELETE CASCADE,
+    form TEXT NOT NULL,
+    upos TEXT NOT NULL DEFAULT '',
+    lemma TEXT NOT NULL,
+    added TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (lang, form, upos)
+) WITHOUT ROWID;
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [(1, _V1), (2, _V2), (3, _V3), (4, _V4), (5, _V5), (6, _V6), (7, _V7), (8, _V8),
                                      (9, _V9), (10, _V10), (11, _V11), (12, _V12), (13, _V13), (14, _V14), (15, _V15),
-                                     (16, _V16), (17, _V17), (18, _V18), (19, _V19)]
+                                     (16, _V16), (17, _V17), (18, _V18), (19, _V19),
+                                     (20, _V20)]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
