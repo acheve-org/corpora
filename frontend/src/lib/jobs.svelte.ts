@@ -1,19 +1,15 @@
-import { untrack } from "svelte";
-import { get } from "./api";
-import { corpusStore } from "./corpus.svelte";
-import { t } from "./i18n";
-import { messages } from "./messages.svelte";
-import { projectOf } from "./projects.svelte";
-import type { Job } from "./types";
+import { untrack } from 'svelte';
+import { get } from './api';
+import { corpusStore } from './corpus.svelte';
+import { t } from './i18n';
+import { messages } from './messages.svelte';
+import { projectOf } from './projects.svelte';
+import type { Job } from './types';
 
 const POLL_MS = 1000;
 
 /** Background jobs across every active watcher, for the progress strip in StatusBar. */
-export const jobs = $state<{ running: number; progress: number; list: Job[] }>({
-  running: 0,
-  progress: 0,
-  list: [],
-});
+export const jobs = $state<{ running: number; progress: number; list: Job[] }>({ running: 0, progress: 0, list: [] });
 
 // Active jobs per live watcher; `jobs` is recomputed from it (plain map: not read reactively).
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, `jobs` is the state
@@ -24,15 +20,12 @@ function publish(): void {
   const all = [...active.values()].flat();
   jobs.running = all.length;
   jobs.list = all;
-  jobs.progress = all.length
-    ? all.reduce((s, j) => s + (j.progress || 0), 0) / all.length
-    : 0;
+  jobs.progress = all.length ? all.reduce((s, j) => s + (j.progress || 0), 0) / all.length : 0;
 }
 
-export const isActive = (j: Job) =>
-  j.status === "queued" || j.status === "running";
+export const isActive = (j: Job) => j.status === 'queued' || j.status === 'running';
 
-const KINDS = new Set(["import", "analysis", "validation", "reannotate"]);
+const KINDS = new Set(['import', 'analysis', 'validation', 'reannotate']);
 /** What a job does and on what, e.g. "Importing: report.pdf". */
 export function jobWhat(j: Job): string {
   const kind = KINDS.has(j.kind) ? t(`jobs.kind.${j.kind}`) : j.kind;
@@ -41,7 +34,7 @@ export function jobWhat(j: Job): string {
 /** Where a job runs: its project and side ("Demo · Source"), or the name of a base corpus. */
 export function jobWhere(j: Job): string {
   const c = corpusStore.list.find((x) => x.id === j.corpus_id) ?? null;
-  if (!c) return "";
+  if (!c) return '';
   const p = projectOf(c);
   return p && c.role ? `${p.name} · ${t(`side.${c.role}`)}` : c.name;
 }
@@ -61,11 +54,7 @@ export interface WatchOptions {
  * stops. Returns a stop function (call it on unmount): it cancels the timer and ignores a
  * response still in flight.
  */
-export function watchJobs(
-  corpusId: number,
-  onDone: () => void,
-  opts: WatchOptions = {},
-): () => void {
+export function watchJobs(corpusId: number, onDone: () => void, opts: WatchOptions = {}): () => void {
   const wid = ++nextWatcher;
   let stopped = false;
   let seen = !!opts.started;
@@ -94,7 +83,7 @@ export function watchJobs(
       }
       stop();
       opts.onStop?.();
-      messages.say(err instanceof Error ? err.message : String(err), "err");
+      messages.say(err instanceof Error ? err.message : String(err), 'err');
       return;
     }
     if (stopped) return;
@@ -119,21 +108,12 @@ export function watchJobs(
 
 /** Follows one just-submitted job of a corpus: `onEnd(null)` when it is done, `onEnd(message)` when it failed.
  *  Returns the stop function. */
-export function followJob(
-  corpusId: number,
-  jobId: number,
-  onEnd: (error: string | null) => void,
-): () => void {
+export function followJob(corpusId: number, jobId: number, onEnd: (error: string | null) => void): () => void {
   let last: Job | undefined;
-  return watchJobs(
-    corpusId,
-    () =>
-      onEnd(last?.status === "error" ? last.error || t("edit.failed") : null),
-    {
-      started: true,
-      onUpdate: (list) => (last = list.find((j) => j.id === jobId) ?? last),
-    },
-  );
+  return watchJobs(corpusId, () => onEnd(last?.status === 'error' ? last.error || t('edit.failed') : null), {
+    started: true,
+    onUpdate: (list) => (last = list.find((j) => j.id === jobId) ?? last),
+  });
 }
 
 // ------------------------------------------------------------------ app-level tracking
@@ -141,7 +121,7 @@ export function followJob(
  * Fired on window when the tracked jobs of a corpus have finished; `detail.id` is the corpus.
  * Screens refresh their own tables on it; `corpusStore` has already been told to reload.
  */
-export const JOBS_DONE = "jobs-done";
+export const JOBS_DONE = 'jobs-done';
 
 /** The last job list seen per tracked corpus, for the job logs of Sources and Base corpora. */
 export const jobLogs = $state<{ by: Record<number, Job[]> }>({ by: {} });
@@ -159,14 +139,12 @@ export function dismissJobs(corpusId: number, upTo: number): void {
 }
 
 /** Jobs that make a report (Job analysis, Validate) rather than change the documents: not in the import summary. */
-const REPORT_JOBS = new Set(["analysis", "validation"]);
+const REPORT_JOBS = new Set(['analysis', 'validation']);
 
 /** The jobs of a corpus the import summary shows: those after the last dismissal, oldest first. */
 export function undismissedJobs(corpusId: number): Job[] {
   const upTo = dismissedJobs.by[corpusId] ?? 0;
-  return (jobLogs.by[corpusId] ?? []).filter(
-    (j) => j.id > upTo && !REPORT_JOBS.has(j.kind),
-  );
+  return (jobLogs.by[corpusId] ?? []).filter((j) => j.id > upTo && !REPORT_JOBS.has(j.kind));
 }
 
 // One live watcher per corpus, owned by this module so it survives screen changes.
@@ -188,14 +166,8 @@ export function trackJobs(corpusId: number, started = false): void {
   const stop = watchJobs(
     corpusId,
     () => {
-      corpusStore
-        .reload()
-        .catch((err) =>
-          messages.say(err instanceof Error ? err.message : String(err), "err"),
-        );
-      window.dispatchEvent(
-        new CustomEvent(JOBS_DONE, { detail: { id: corpusId } }),
-      );
+      corpusStore.reload().catch((err) => messages.say(err instanceof Error ? err.message : String(err), 'err'));
+      window.dispatchEvent(new CustomEvent(JOBS_DONE, { detail: { id: corpusId } }));
     },
     {
       started,
