@@ -12,6 +12,8 @@
 
   /** The key of the column holding the `+ Term` button (added when `onterm` is set) and the review actions. */
   const TERM_KEY = '_term';
+  /** The key of the column holding the *Correct lemma* button (added when `onfix` is set). */
+  const FIX_KEY = '_fix';
 
   interface Props {
     columns: Column<Row>[];
@@ -30,8 +32,10 @@
      * `measure` names the score column `score` (a key of the row).
      */
     review?: { origin: string; measure?: string; score?: string };
+    /** Adds a *Correct lemma* button to each row. */
+    onfix?: (r: Row) => void;
   }
-  let { columns, rows, loading = false, summary, note, unit, onterm, review }: Props = $props();
+  let { columns, rows, loading = false, summary, note, unit, onterm, review, onfix }: Props = $props();
 
   // Selection compared by key inside DataTable; raw so rows are never proxied.
   let selected = $state.raw<Row | null>(null);
@@ -48,6 +52,7 @@
     ...(onterm && (review || termAction())
       ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: review ? '13rem' : termAction() === 'candidate' ? '12rem' : '6rem' }]
       : []),
+    ...(onfix ? [{ key: FIX_KEY, label: t('lemma.col'), sortable: false, width: '8rem' }] : []),
   ]);
   const numeric = (r: Row, k?: string): number | null => {
     const v = k ? (r as Record<string, unknown>)[k] : null;
@@ -61,6 +66,17 @@
     <WordLink word={row.item} {unit} />
   {:else if col.key === STATUS_KEY}
     <ReviewStatus row={flagged(row)} />
+  {:else if col.key === FIX_KEY}
+    <button
+      type="button"
+      class="term"
+      title={t('lemma.actionHint')}
+      aria-label={t('lemma.actionFor', { item: row.item })}
+      onclick={(e) => {
+        e.stopPropagation();
+        onfix?.(row);
+      }}>{t('lemma.action')}</button
+    >
   {:else if col.key === TERM_KEY && review}
     <ReviewActions
       item={row.item}

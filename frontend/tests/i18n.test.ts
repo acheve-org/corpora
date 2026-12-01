@@ -17,7 +17,7 @@ const SAME = new Set([
   'ex.col.docs', 'ex.col.logdice', 'ex.col.tscore', 'ex.col.logRatio', 'ex.col.dice', 'term.langs', 'imp.langs',
   'cand.measure', 'cc.csv', 'tb.csv', 'tb.tbx', 'tb.xlsx', 'job.csv', 'job.csvOf', 'job.glossary.csv', 'job.glossary.tbx',
   'job.glossary.xlsx', 'base.leipzig', 'bk.k.corpora', 'trash.corpora', 'cc.unit.lemma',
-  'ex.unit.lemma', 'ex.col.lemma', 'job.col.lemma', 'ex.col.basePerMillion', 'job.col.baseM', 'ex.col.perM', 'imp.file', 'job.excel', 'term.number.plural', 'term.number.singular', 'term.number.dual',
+  'ex.unit.lemma', 'ex.col.lemma', 'job.col.lemma', 'lemma.lemma', 'lemma.col', 'ex.col.basePerMillion', 'job.col.baseM', 'ex.col.perM', 'imp.file', 'job.excel', 'term.number.plural', 'term.number.singular', 'term.number.dual',
   'edit.regex', 'lang.modelLine', 'add.tile.up', 'add.what.file1', 'tr.col.docs', 'tr.verdict.general',
 ]);
 const loose = (a: Record<string, string>, b: Record<string, string>) =>

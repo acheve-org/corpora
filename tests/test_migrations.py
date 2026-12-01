@@ -242,5 +242,11 @@ def test_v18_adds_target_context_and_evidence(tmp_path):
 
 def test_v19_adds_prev_text(tmp_path):
     conn = at_version(tmp_path / "e.db", 18)
-    assert db.migrate(conn) == db.SCHEMA_VERSION == 19
+    assert db.migrate(conn) == db.SCHEMA_VERSION >= 19
     assert "prev_text" in columns(conn, "documents")
+
+
+def test_v20_adds_lemma_fixes(tmp_path):
+    conn = at_version(tmp_path / "f.db", 19)
+    assert db.migrate(conn) == db.SCHEMA_VERSION >= 20
+    assert columns(conn, "lemma_fixes") == {"lang", "form", "upos", "lemma", "added"}

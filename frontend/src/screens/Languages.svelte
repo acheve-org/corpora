@@ -13,6 +13,7 @@
   import Button from '../lib/ui/Button.svelte';
   import Dialog from '../lib/ui/Dialog.svelte';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
+  import LemmaFixes from '../lib/ui/LemmaFixes.svelte';
   import ListPanel from '../lib/ui/ListPanel.svelte';
   import Toggle from '../lib/ui/Toggle.svelte';
   import AddLanguageDialog from './AddLanguageDialog.svelte';
@@ -350,6 +351,11 @@
           <BaseCorpusCard lang={r.code} name={r.name} reference={refs.find((x) => x.lang === r.code) ?? null} {force} onchange={load} />
           <!-- Applies to this base corpus's uploads. -->
           <Toggle bind:checked={force} label={t('src.force')} />
+        </section>
+
+        <section class="sec" aria-labelledby="{uid}-lemmas">
+          <h3 id="{uid}-lemmas">{t('lemma.title')}</h3>
+          <LemmaFixes lang={r.code} name={r.name} />
         </section>
       </section>
     {:else if loaded}

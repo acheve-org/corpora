@@ -77,6 +77,10 @@ export const get = <T>(path: string, params?: Record<string, unknown>) =>
 export const post = <T>(path: string, body?: unknown, params?: Record<string, unknown>) =>
   request<T>(withQuery(path, params), json('POST', body ?? {}));
 export const patch = <T>(path: string, body: unknown) => request<T>(path, json('PATCH', body));
+export const put = <T>(path: string, body: unknown) => request<T>(path, json('PUT', body));
 export const del = (path: string) => request<null>(path, { method: 'DELETE' });
+/** A DELETE whose answer has a body. */
+export const delJson = <T>(path: string, params?: Record<string, unknown>) =>
+  request<T>(withQuery(path, params), { method: 'DELETE' });
 export const upload = <T>(path: string, form: FormData, params?: Record<string, unknown>) =>
   request<T>(withQuery(path, params), { method: 'POST', body: form });

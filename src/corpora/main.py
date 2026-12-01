@@ -38,6 +38,7 @@ from . import (
     jobreports,
     langcatalog,
     languages,
+    lemmafix,
     logsetup,
     metadata,
     models,
@@ -561,6 +562,58 @@ def remove_language(code: str, uninstall_model: bool = False):
     if uninstall_model:
         models.uninstall(code)
     return Response(status_code=204)
+
+
+class LemmaFixIn(BaseModel):
+    form: str = Field(min_length=1, max_length=lemmafix.MAX_LEN)
+    upos: str = Field(default="", max_length=8)      # '' = any part of speech
+    lemma: str = Field(min_length=1, max_length=lemmafix.MAX_LEN)
+
+
+@app.get("/api/languages/{code}/lemma-fixes")
+def lemma_fixes(code: str):
+    _registered(code)
+    with db.session() as conn:
+        return lemmafix.listing(conn, code)
+
+
+@app.put("/api/languages/{code}/lemma-fixes")
+def save_lemma_fix(code: str, body: LemmaFixIn):
+    """Add or change a correction and rewrite the stored tokens it applies to; `changed` = tokens rewritten."""
+    _registered(code)
+    try:
+        with db.session() as conn:
+            changed = lemmafix.save(conn, code, body.form, body.upos, body.lemma)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    lemmafix.forget(code)       # again once committed: a reader in between may have cached the old rules
+    return {"changed": changed}
+
+
+@app.delete("/api/languages/{code}/lemma-fixes")
+def remove_lemma_fix(code: str, form: str, upos: str = ""):
+    """Remove a correction: its tokens get spaCy's lemma back (or another correction's)."""
+    _registered(code)
+    try:
+        with db.session() as conn:
+            changed = lemmafix.remove(conn, code, form, upos)
+    except KeyError:
+        raise HTTPException(404, "No such correction") from None
+    lemmafix.forget(code)
+    return {"changed": changed}
+
+
+@app.get("/api/corpora/{corpus_id}/lemma-forms")
+def lemma_forms(corpus_id: int, lemma: str | None = None, form: list[str] | None = Query(None, max_length=50),
+                sq: ScopeQuery = Depends()):
+    """The word forms with this lemma (or these forms: `form` may repeat) in the corpus, for correcting their
+    lemma."""
+    if (lemma is None) == (not form):
+        raise HTTPException(400, "Give either lemma or form")
+    with db.session() as conn:
+        corpus = _corpus(conn, corpus_id)
+        return {"lang": corpus["lang"],
+                "forms": lemmafix.forms(conn, sq.scope(corpus_id), corpus["lang"], lemma=lemma, form=form)}
 
 
 @app.post("/api/languages/{code}/model", status_code=202)
