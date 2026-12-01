@@ -583,3 +583,25 @@ def test_import_rejects_only_the_corpus_in_an_unregistered_language(client):
     assert rep["created"]["corpora"] == 2 and rep["created"]["documents"] == 1 and rep["rejected"] == 1
     msg = next(c["message"] for c in rep["conflicts"] if c["kind"] == "corpus")
     assert "“xx”" in msg and "Languages screen" in msg
+
+
+def test_restoring_terms_builds_the_concept_index_once(client, monkeypatch):
+    pid = project(client)
+    for n in range(5):
+        term(client, pid, src_term=f"término{n}", tgt_term=f"termine{n}")
+    term(client, pid, src_term="paredes", tgt_term="parete")
+    term(client, pid, src_term="pared", tgt_term="muro")
+    data = export_zip(client, pid)
+    wipe_project(client, pid)
+    from corpora import termbase
+    calls = []
+    real = termbase.concept_index
+    monkeypatch.setattr(termbase, "concept_index", lambda *a, **k: calls.append(a[1:]) or real(*a, **k))
+    done = client.post("/api/import", data={"dry_run": "false", "annotate": "false"},
+                       files={"file": ("p.zip", data)}).json()
+    assert done["created"]["terms"] == 7
+    assert len(calls) == 1
+    with db.session() as conn:
+        rows = conn.execute("SELECT src_term, concept_id FROM terms WHERE src_term IN ('pared', 'paredes') "
+                            "AND deleted_at IS NULL").fetchall()
+    assert len({r["concept_id"] for r in rows}) == 1

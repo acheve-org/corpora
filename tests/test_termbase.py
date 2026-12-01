@@ -349,3 +349,105 @@ def test_examples_prefer_sentences_of_comfortable_length(tmp_path):
             pos += 1
     res = analysis.examples(conn, cid, "casa", "form", 2)
     assert [len(e["sentence"].split()) for e in res] == [19, 5]
+
+
+# --------------------------------------------------------------------------- lemma matching
+def test_lemma_matches_find_other_forms(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    with db.session() as conn:
+        got = termbase.lemma_matches(conn, pid, "es", "it", "Paredes")
+    assert [m["src_term"] for m in got] == ["pared"]
+    assert set(got[0]) == {"id", "src_term", "tgt_term", "status", "concept_id"}
+
+
+def test_lemma_matches_phrases_by_lemma_sequence(client):
+    pid = default_project(client)
+    term(client, src_term="pared maestra", tgt_term="muro portante")
+    with db.session() as conn:
+        assert [m["src_term"] for m in termbase.lemma_matches(conn, pid, "es", "it", "paredes maestras")] \
+            == ["pared maestra"]
+        assert termbase.lemma_matches(conn, pid, "es", "it", "pared") == []
+
+
+def test_lemma_matches_skip_trashed_and_excluded(client):
+    pid = default_project(client)
+    a = term(client, src_term="pared", tgt_term="muro").json()["id"]
+    with db.session() as conn:
+        assert termbase.lemma_matches(conn, pid, "es", "it", "paredes", exclude_id=a) == []
+    client.delete(f"/api/terms/{a}")
+    with db.session() as conn:
+        assert termbase.lemma_matches(conn, pid, "es", "it", "paredes") == []
+
+
+def test_suggested_lemma_only_for_single_inflected_words():
+    assert termbase.suggested_lemma("paredes", "es") == "pared"
+    assert termbase.suggested_lemma("pared", "es") is None
+    assert termbase.suggested_lemma("Pared", "es") is None
+    assert termbase.suggested_lemma("paredes maestras", "es") is None
+
+
+def test_check_lemma_duplicate_same_translation_any_case(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="Muro")
+    with db.session() as conn:
+        with pytest.raises(termbase.TermConflict):
+            termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "muro")
+        termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "parete")
+
+
+def test_lemma_lookup_reports_matches_and_the_lemma(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    r = client.get("/api/terms/lemma-matches", params={"project_id": pid, "src_term": "paredes"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["lemma"] == "pared"
+    assert [(m["src_term"], m["tgt_term"]) for m in body["matches"]] == [("pared", "muro")]
+    blank = client.get("/api/terms/lemma-matches", params={"project_id": pid, "src_term": "  "}).json()
+    assert blank == {"lemma": None, "matches": []}
+    assert client.get("/api/terms/lemma-matches", params={"project_id": 999999, "src_term": "x"}).status_code == 404
+
+
+def test_same_lemma_same_translation_is_refused(client):
+    term(client, src_term="pared", tgt_term="muro")
+    r = term(client, src_term="paredes", tgt_term="MURO")
+    assert r.status_code == 409 and r.json()["detail"] == "This term and translation are already in the termbase"
+
+
+def test_same_lemma_other_translation_is_a_synonym(client):
+    a = term(client, src_term="pared", tgt_term="muro").json()
+    b = term(client, src_term="paredes", tgt_term="parete")
+    assert b.status_code == 201 and b.json()["concept_id"] == a["concept_id"]
+
+
+def test_two_untranslated_forms_are_duplicates(client):
+    assert term(client, src_term="pared", tgt_term="", status="candidate").status_code == 201
+    assert term(client, src_term="paredes", tgt_term="", status="candidate").status_code == 409
+
+
+def test_editing_keeps_its_own_lemma(client):
+    tid = term(client, src_term="pared", tgt_term="muro").json()["id"]
+    assert client.patch(f"/api/terms/{tid}", json={"notes": "x"}).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={"src_term": "paredes"}).status_code == 200
+
+
+def test_editing_into_a_lemma_duplicate_is_refused(client):
+    term(client, src_term="pared", tgt_term="muro")
+    tid = term(client, src_term="tabique", tgt_term="muro").json()["id"]
+    assert client.patch(f"/api/terms/{tid}", json={"src_term": "paredes"}).status_code == 409
+
+
+def test_an_existing_lemma_duplicate_can_still_be_saved_from_the_dialog(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    with db.session() as conn:                     # a duplicate from before lemma matching
+        conn.execute("""INSERT INTO terms (project_id, src_lang, tgt_lang, src_term, tgt_term, status, concept_id)
+                        VALUES (?, 'es', 'it', 'paredes', 'muro', 'approved', 1)""", (pid,))
+        tid = conn.execute("SELECT id FROM terms WHERE src_term='paredes'").fetchone()[0]
+    draft = {"src_term": "paredes", "tgt_term": "muro", "status": "admitted", "notes": "fixed typo"}
+    assert client.patch(f"/api/terms/{tid}", json=draft).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "src_term": "Paredes", "tgt_term": "MURO"}).status_code \
+        == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "parete"}).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "muro"}).status_code == 409

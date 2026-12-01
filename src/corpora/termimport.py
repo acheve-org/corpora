@@ -16,7 +16,7 @@ import defusedxml
 from defusedxml import ElementTree as SafeET
 from openpyxl import load_workbook
 
-from . import termbase
+from . import termbase, termhits
 from .termexport import _FORMULA_START
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -324,10 +324,10 @@ def plan(conn: sqlite3.Connection, records: list[dict], *, project_id: int, src_
     """Classify every record as to add, duplicate or rejected. `src_lang`/`tgt_lang` are the project's pair: they
     fill the rows that carry none, a row of the reversed pair is swapped and a row of another pair is rejected.
     `swapped` says whether any row was."""
-    seen = {_key(*r) for r in conn.execute(
-        "SELECT project_id, src_lang, tgt_lang, src_term, tgt_term FROM terms "
-        "WHERE project_id=? AND deleted_at IS NULL", (project_id,))}
-    add, duplicates, rejected = [], [], []
+    existing = conn.execute("SELECT project_id, src_lang, tgt_lang, src_term, tgt_term FROM terms "
+                            "WHERE project_id=? AND deleted_at IS NULL", (project_id,)).fetchall()
+    seen = {_key(*r) for r in existing}
+    cleaned, duplicates, rejected = [], [], []
     swapped = False
     for rec in records:
         shown = {"row": rec["row"], "src_term": rec.get("src_term", ""), "tgt_term": rec.get("tgt_term", "")}
@@ -358,12 +358,24 @@ def plan(conn: sqlite3.Connection, records: list[dict], *, project_id: int, src_
         except termbase.TermError as exc:
             rejected.append({**shown, "reason": str(exc)})
             continue
+        cleaned.append((rec["row"], shown, entry))
+    # a duplicate has the same source term and translation (the unique index's ASCII fold), or the same source lemmas
+    # and translation (any case): "paredes → muro" repeats "pared → muro"
+    keys = termhits.lemma_keys([r["src_term"] for r in existing if r["src_lang"] == src_lang]
+                               + [e["src_term"] for _, _, e in cleaned], src_lang)
+    seen_lemma = {(keys[r["src_term"]][1], r["tgt_term"].lower()) for r in existing
+                  if r["src_lang"] == src_lang and r["tgt_lang"] == tgt_lang}
+    add = []
+    for row, shown, entry in cleaned:
         key = _key(project_id, entry["src_lang"], entry["tgt_lang"], entry["src_term"], entry["tgt_term"])
-        if key in seen:
+        lemma_key = (keys[entry["src_term"]][1], entry["tgt_term"].lower())
+        if key in seen or lemma_key in seen_lemma:
             duplicates.append({**shown, "reason": "already in the termbase or repeated in the file"})
             continue
         seen.add(key)
-        add.append((rec["row"], entry))
+        seen_lemma.add(lemma_key)
+        add.append((row, entry))
+    duplicates.sort(key=lambda d: d["row"])
     return {"add": add, "duplicates": duplicates, "rejected": rejected, "swapped": swapped}
 
 
@@ -384,15 +396,24 @@ def apply(conn: sqlite3.Connection, result: dict, project_id: int) -> int:
         termbase.drop_trashed_twin(conn, project_id, e["src_lang"], e["tgt_lang"], e["src_term"], e["tgt_term"])
     # the file's own grouping (a TBX entry, a "Concept" column) -> the concept id it became
     groups: dict[str, int] = {}
+    indexes: dict[tuple[str, str], dict[str, int]] = {}         # (src_lang, tgt_lang) -> source lemmas -> concept
     for _, e in result["add"]:
         group = e.get("group")
+        pair = (e["src_lang"], e["tgt_lang"])
+        if pair not in indexes:
+            indexes[pair] = termbase.concept_index(conn, project_id, *pair)
+        index = indexes[pair]
         try:
             concept = termbase.assign_concept(conn, project_id, e["src_lang"], e["tgt_lang"], e["src_term"],
-                                              groups.get(group) if group else None)
+                                              groups.get(group) if group else None, index=index)
         except termbase.TermError:                # the first row of the group was not stored: start from the term
-            concept = termbase.assign_concept(conn, project_id, e["src_lang"], e["tgt_lang"], e["src_term"])
+            concept = termbase.assign_concept(conn, project_id, e["src_lang"], e["tgt_lang"], e["src_term"],
+                                              index=index)
         if group:
             groups.setdefault(group, concept)
+        lemma = termhits.lemma_keys([e["src_term"]], e["src_lang"])[e["src_term"]][1]
+        if lemma:
+            index.setdefault(lemma, concept)
         conn.execute(
             """INSERT OR IGNORE INTO terms (project_id, src_lang, tgt_lang, src_term, tgt_term, pos, status, domain,
                                             definition, notes, context, context_source, origin, concept_id,

@@ -1,7 +1,7 @@
 """Termbase: validation and queries for the (source term, translation) entries of a project."""
 import re
 
-from . import nlp, trash
+from . import nlp, termhits, trash
 
 # approved = the preferred term, admitted = an acceptable alternative, superseded = obsolete, forbidden = do not use
 STATUSES = ("candidate", "approved", "admitted", "superseded", "forbidden")
@@ -27,6 +27,10 @@ class TermError(ValueError):
     pass
 
 
+class TermConflict(TermError):
+    """The project already has an entry with the same source lemma and the same translation."""
+
+
 def _text(value, field: str, *, multiline: bool = False) -> str:
     value = _CONTROL.sub("", str(value or ""))
     value = value.strip() if multiline else " ".join(value.split())
@@ -35,11 +39,67 @@ def _text(value, field: str, *, multiline: bool = False) -> str:
     return value
 
 
+def _live_rows(conn, project_id: int, src_lang: str, tgt_lang: str) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        """SELECT id, src_term, tgt_term, status, concept_id FROM terms WHERE project_id=? AND src_lang=?
+           AND tgt_lang=? AND deleted_at IS NULL ORDER BY id""", (project_id, src_lang, tgt_lang))]
+
+
+def lemma_matches(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str, *,
+                  exclude_id: int | None = None) -> list[dict]:
+    """The live entries of the project and pair whose source term has the same lemmas as `src_term` (so "paredes"
+    finds "pared", "paredes maestras" finds "pared maestra"), by id; `exclude_id` leaves one entry out."""
+    rows = [r for r in _live_rows(conn, project_id, src_lang, tgt_lang) if r["id"] != exclude_id]
+    keys = termhits.lemma_keys([src_term, *(r["src_term"] for r in rows)], src_lang)
+    key = keys[src_term][1]
+    if not key:
+        return []
+    return [r for r in rows if keys[r["src_term"]][1] == key]
+
+
+def suggested_lemma(src_term: str, lang: str) -> str | None:
+    """The lemma of a single word that is not in its lemma form ("paredes" -> "pared"); None otherwise."""
+    form, lemma = termhits.lemma_keys([src_term], lang)[src_term]
+    if not form or " " in form or lemma == form:
+        return None
+    return lemma
+
+
+def check_lemma_duplicate(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str, tgt_term: str, *,
+                          exclude_id: int | None = None) -> None:
+    """Refuse an entry whose source lemma and translation (any case) are already in the project's termbase."""
+    tgt = (tgt_term or "").lower()
+    for m in lemma_matches(conn, project_id, src_lang, tgt_lang, src_term, exclude_id=exclude_id):
+        if (m["tgt_term"] or "").lower() == tgt:
+            raise TermConflict("This term and translation are already in the termbase")
+
+
+def pair_changed(old_src: str, old_tgt: str, new_src: str, new_tgt: str, src_lang: str) -> bool:
+    """Whether an edit gives the entry another source lemma or another translation (any case): only then is it
+    checked for lemma duplicates, so an entry that already had one (from before lemma matching) can still be saved."""
+    if (old_tgt or "").lower() != (new_tgt or "").lower():
+        return True
+    keys = termhits.lemma_keys([old_src, new_src], src_lang)
+    return keys[old_src][1] != keys[new_src][1]
+
+
+def concept_index(conn, project_id: int, src_lang: str, tgt_lang: str) -> dict[str, int]:
+    """Source lemma key -> concept of the first live entry (by id) with that key and a concept."""
+    rows = [r for r in _live_rows(conn, project_id, src_lang, tgt_lang) if r["concept_id"] is not None]
+    keys = termhits.lemma_keys([r["src_term"] for r in rows], src_lang)
+    index: dict[str, int] = {}
+    for r in rows:
+        key = keys[r["src_term"]][1]
+        if key:
+            index.setdefault(key, r["concept_id"])
+    return index
+
+
 def assign_concept(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str,
-                   explicit: int | None = None) -> int:
+                   explicit: int | None = None, *, index: dict[str, int] | None = None) -> int:
     """The concept a new row belongs to. `explicit` joins an existing concept of the same project and language pair
-    (a synonym of it); otherwise the row joins the concept of the rows with the same source term (any case), or
-    starts a new one."""
+    (a synonym of it); otherwise the row joins the concept of the rows whose source term has the same lemmas (any
+    case, any inflection), or starts a new one. `index` (see `concept_index`) saves rebuilding it for each row."""
     if explicit is not None:
         row = conn.execute("""SELECT 1 FROM terms WHERE concept_id=? AND project_id=? AND src_lang=?
                               AND tgt_lang=? AND deleted_at IS NULL""",
@@ -47,11 +107,11 @@ def assign_concept(conn, project_id: int, src_lang: str, tgt_lang: str, src_term
         if not row:
             raise TermError("That concept does not exist in this project and language pair")
         return explicit
-    row = conn.execute("""SELECT concept_id FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
-                          AND lower(src_term)=lower(?) AND concept_id IS NOT NULL AND deleted_at IS NULL
-                          ORDER BY id LIMIT 1""", (project_id, src_lang, tgt_lang, src_term)).fetchone()
-    if row:
-        return row[0]
+    if index is None:
+        index = concept_index(conn, project_id, src_lang, tgt_lang)
+    key = termhits.lemma_keys([src_term], src_lang)[src_term][1]
+    if key in index:
+        return index[key]
     return conn.execute("SELECT COALESCE(MAX(concept_id), 0) + 1 FROM terms").fetchone()[0]
 
 

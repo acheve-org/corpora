@@ -27,7 +27,7 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
-from . import db, dedup, ingest, metadata, nlp, termbase, trash
+from . import db, dedup, ingest, metadata, nlp, termbase, termhits, trash
 
 FORMAT = "corpora-export"
 FORMAT_VERSION = 2          # 2: projects carry src_lang/tgt_lang, corpora their role (source/target)
@@ -417,6 +417,7 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
 
     # termbase (the concepts of the file become concepts here: rows that were synonyms stay synonyms)
     concepts: dict[Any, int] = {}
+    indexes: dict[tuple, dict[str, int]] = {}      # (project, pair) -> source lemmas -> concept (built once)
     for t in terms:
         proj = project_of(t)
         try:
@@ -455,13 +456,21 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
         if twin:
             conn.execute("DELETE FROM terms WHERE id=?", (twin["id"],))
         ref = _ref(t.get("concept_ref")) if t.get("concept_ref") is not None else None
+        scope = (pid, entry["src_lang"], entry["tgt_lang"])
+        if scope not in indexes:
+            indexes[scope] = termbase.concept_index(conn, *scope)
+        index = indexes[scope]
         try:
             concept = termbase.assign_concept(conn, pid, entry["src_lang"], entry["tgt_lang"], entry["src_term"],
-                                              concepts.get(ref) if ref is not None else None)
+                                              concepts.get(ref) if ref is not None else None, index=index)
         except termbase.TermError:
-            concept = termbase.assign_concept(conn, pid, entry["src_lang"], entry["tgt_lang"], entry["src_term"])
+            concept = termbase.assign_concept(conn, pid, entry["src_lang"], entry["tgt_lang"], entry["src_term"],
+                                              index=index)
         if ref is not None:
             concepts.setdefault(ref, concept)
+        lemma = termhits.lemma_keys([entry["src_term"]], entry["src_lang"])[entry["src_term"]][1]
+        if lemma:
+            index.setdefault(lemma, concept)
         conn.execute(
             """INSERT INTO terms (project_id,src_lang,tgt_lang,src_term,tgt_term,pos,status,domain,definition,notes,
                                   context,context_source,origin,concept_id,src_gender,src_number,tgt_gender,

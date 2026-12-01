@@ -166,6 +166,28 @@ def test_dry_run_stores_nothing_and_reports_duplicates_and_rejections(client):
     assert again["to_add"] == 0 and again["duplicates"] == 4
 
 
+def test_import_skips_same_lemma_same_translation_and_groups_synonyms(client):
+    pid = project(client)
+    data = csv_bytes("Source;Translation", "pared;muro", "paredes;muro", "paredes;parete")
+    args = dict(project_id=str(pid), mapping={"src_term": 0, "tgt_term": 1})
+    dry = do_import(client, "l.csv", data, dry_run=True, **args).json()
+    assert (dry["to_add"], dry["duplicates"]) == (2, 1)
+    assert [x["row"] for x in dry["duplicate_rows"]] == [3]
+    assert do_import(client, "l.csv", data, **args).json()["applied"]
+    rows = client.get("/api/terms", params={"project": str(pid)}).json()
+    assert sorted(r["src_term"] for r in rows) == ["pared", "paredes"]
+    assert len({r["concept_id"] for r in rows}) == 1
+
+
+def test_import_skips_a_lemma_of_an_existing_entry(client):
+    pid = project(client)
+    seed(client, pid, [dict(src_term="pared", tgt_term="muro", status="approved")])
+    data = csv_bytes("Source;Translation", "Paredes;Muro")
+    dry = do_import(client, "l.csv", data, dry_run=True, project_id=str(pid),
+                    mapping={"src_term": 0, "tgt_term": 1}).json()
+    assert (dry["to_add"], dry["duplicates"]) == (0, 1)
+
+
 def test_header_off_tsv_and_default_status(client):
     pid = project(client)
     data = b"contrato\tcontratto\nnotario\tnotaio\n"

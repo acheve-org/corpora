@@ -69,6 +69,13 @@ def test_a_new_row_joins_the_concept_of_its_source_term(client):
     assert other["concept_id"] not in (a["concept_id"], c["concept_id"])                     # another project
 
 
+def test_an_inflected_form_joins_the_concept_of_its_lemma(client):
+    pid = project(client)
+    first = add(client, project_id=pid, src_term="pared", tgt_term="muro")
+    second = add(client, project_id=pid, src_term="paredes", tgt_term="parete")
+    assert second["concept_id"] == first["concept_id"]
+
+
 def test_a_source_synonym_joins_the_concept_by_id(client):
     pid = project(client)
     first = add(client, project_id=pid)
