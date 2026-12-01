@@ -38,6 +38,17 @@ def _lemmatise(terms: list[str], lang: str) -> None:
         _LEMMAS[(lang, term)] = (tuple(t[3] for t in toks[a:b]), tuple(t[4] for t in toks[a:b]))
 
 
+def lemma_keys(texts: list[str], lang: str) -> dict[str, tuple[str, str]]:
+    """Each text (as given) -> (its lower-case word forms, its lemmas), each space-joined; ('', '') for a blank one.
+    Shares the lemma cache of the termbase hits, so every term text is lemmatised once."""
+    _lemmatise(texts, lang)
+    out: dict[str, tuple[str, str]] = {}
+    for text in texts:
+        forms, lemmas = _LEMMAS.get((lang, " ".join(text.lower().split())), ((), ()))
+        out[text] = (" ".join(forms), " ".join(x.lower() for x in lemmas))
+    return out
+
+
 def _index(conn, project_id: int | None, lang: str, variants: bool = False) -> tuple[dict, int]:
     """token tuple -> [(entry, role)] for the entries of this project that can be matched in a text of `lang`, plus
     the longest key. With `variants`, the admitted, superseded and candidate translations are entries too.

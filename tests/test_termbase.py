@@ -349,3 +349,48 @@ def test_examples_prefer_sentences_of_comfortable_length(tmp_path):
             pos += 1
     res = analysis.examples(conn, cid, "casa", "form", 2)
     assert [len(e["sentence"].split()) for e in res] == [19, 5]
+
+
+# --------------------------------------------------------------------------- lemma matching
+def test_lemma_matches_find_other_forms(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    with db.session() as conn:
+        got = termbase.lemma_matches(conn, pid, "es", "it", "Paredes")
+    assert [m["src_term"] for m in got] == ["pared"]
+    assert set(got[0]) == {"id", "src_term", "tgt_term", "status", "concept_id"}
+
+
+def test_lemma_matches_phrases_by_lemma_sequence(client):
+    pid = default_project(client)
+    term(client, src_term="pared maestra", tgt_term="muro portante")
+    with db.session() as conn:
+        assert [m["src_term"] for m in termbase.lemma_matches(conn, pid, "es", "it", "paredes maestras")] \
+            == ["pared maestra"]
+        assert termbase.lemma_matches(conn, pid, "es", "it", "pared") == []
+
+
+def test_lemma_matches_skip_trashed_and_excluded(client):
+    pid = default_project(client)
+    a = term(client, src_term="pared", tgt_term="muro").json()["id"]
+    with db.session() as conn:
+        assert termbase.lemma_matches(conn, pid, "es", "it", "paredes", exclude_id=a) == []
+    client.delete(f"/api/terms/{a}")
+    with db.session() as conn:
+        assert termbase.lemma_matches(conn, pid, "es", "it", "paredes") == []
+
+
+def test_suggested_lemma_only_for_single_inflected_words():
+    assert termbase.suggested_lemma("paredes", "es") == "pared"
+    assert termbase.suggested_lemma("pared", "es") is None
+    assert termbase.suggested_lemma("Pared", "es") is None
+    assert termbase.suggested_lemma("paredes maestras", "es") is None
+
+
+def test_check_lemma_duplicate_same_translation_any_case(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="Muro")
+    with db.session() as conn:
+        with pytest.raises(termbase.TermConflict):
+            termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "muro")
+        termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "parete")
