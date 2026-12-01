@@ -61,7 +61,7 @@
     ...(termAction() === 'candidate'
       ? []
       : [{ key: 'translation', label: t('cand.col.translation'), sortable: false, width: 'minmax(10rem, 1.5fr)' }]),
-    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '15rem' },
+    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem' },
   ]);
 
   async function refresh(): Promise<void> {

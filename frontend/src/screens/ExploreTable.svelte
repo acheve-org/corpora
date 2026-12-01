@@ -42,6 +42,15 @@
   let filter = $state('');
 
   const STATUS_KEY = '_status';
+  /**
+   * Width of the `TERM_KEY` column, wide enough for its buttons in the longest locale (Spanish): with review,
+   * three buttons whose first is `+ Term`, *Add as candidate for…* or absent; without, that one button alone.
+   */
+  const termWidth = (): string => {
+    const action = termAction();
+    if (review) return action === 'candidate' ? '25.5rem' : action === 'term' ? '18.5rem' : '13rem';
+    return action === 'candidate' ? '12rem' : '6rem';
+  };
   const flagged = (r: Row) => r as Row & Flagged;
   const shown = $derived(review ? visible(rows.map(flagged)) as Row[] : rows);
   const allColumns = $derived<Column<Row>[]>([
@@ -50,7 +59,7 @@
     ...columns.slice(1),
     // Without review the column only holds `+ Term` (Source) or *Add as candidate for…* (Target).
     ...(onterm && (review || termAction())
-      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: review ? '13rem' : termAction() === 'candidate' ? '12rem' : '6rem' }]
+      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: termWidth() }]
       : []),
     ...(onfix ? [{ key: FIX_KEY, label: t('lemma.col'), sortable: false, width: '8rem' }] : []),
   ]);
