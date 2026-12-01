@@ -11,7 +11,7 @@ MAX_BLOCKS = 500
 
 def _meta(conn, doc_id: int) -> dict | None:
     row = conn.execute(f"""SELECT d.id, d.corpus_id, d.title, d.source, d.kind, d.author, d.doc_date, d.text_type,
-                                  d.n_tokens, d.segmented,
+                                  d.n_tokens, d.segmented, d.prev_text IS NOT NULL AS can_revert,
                                   CASE WHEN {analysis.PARTNER_LIVE.format(a='d')} THEN d.pair_doc_id END AS pair_doc_id
                            FROM documents d JOIN corpora c ON c.id=d.corpus_id
                            WHERE d.id=? AND d.deleted_at IS NULL AND {trash.live_corpus('c')}""", (doc_id,)).fetchone()
@@ -21,7 +21,7 @@ def _meta(conn, doc_id: int) -> dict | None:
     return {"id": row["id"], "corpus_id": row["corpus_id"], "title": row["title"], "source": row["source"],
             "kind": row["kind"], "author": row["author"], "date": row["doc_date"], "text_type": row["text_type"],
             "tags": tags, "tokens": row["n_tokens"], "aligned": bool(row["segmented"] and row["pair_doc_id"]),
-            "pair_doc_id": row["pair_doc_id"]}
+            "pair_doc_id": row["pair_doc_id"], "can_revert": bool(row["can_revert"])}
 
 
 def _marks(toks: list[dict], start: int, end: int) -> list[dict]:
