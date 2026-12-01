@@ -17,17 +17,47 @@ translation of another concept found in the source is listed (`other_concept`) b
 that concept's correct term. Counts alone never flag a row (rephrasing and pronouns make them differ).
 
 The corpus evidence lists the content words and repeated phrases of the translation that the project's Target
-corpus has little or no evidence for (Job analysis's gaps and repeated phrases, with the Target side as the
-reference). The texts are analysed and forgotten: a saved report keeps only these findings.
+corpus has little or no evidence for. The texts are analysed and forgotten: a saved report keeps only these
+findings.
 """
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 
-from . import analysis, importer, ingest, jobanalysis, langcheck, nlp, termhits
+from . import analysis, importer, ingest, langcheck, nlp, termhits
 
 MAX_EVIDENCE = 25
 MAX_PHRASE_LOOKUPS = 500        # at most this many repeated phrases are looked up in the Target corpus
 MAX_WORD_HITS = 1               # a word is listed when the Target corpus has it at most this often (by lemma)
+PHRASE_LENGTHS = (4, 3, 2)       # the lengths of a repeated phrase, in words
+
+
+def _contains(longer: tuple, shorter: tuple) -> bool:
+    n = len(shorter)
+    return any(longer[i:i + n] == shorter for i in range(len(longer) - n + 1))
+
+
+def repeated_phrases(tokens: list[tuple]) -> list[tuple[tuple[str, ...], int, int]]:
+    """Phrases (2-4 words, by word form, no stopword at either edge, inside one sentence) that the text uses at
+    least twice: (words, times, position of the first token of the first occurrence), in order of first
+    appearance. A phrase contained in a longer one with the same count is redundant and left out."""
+    counts: Counter = Counter()
+    first: dict[tuple[str, ...], int] = {}
+    by_sentence: dict[int, list[tuple]] = defaultdict(list)
+    for t in tokens:
+        by_sentence[t[1]].append(t)
+    for sent in by_sentence.values():
+        for n in PHRASE_LENGTHS:
+            for i in range(len(sent) - n + 1):
+                win = sent[i:i + n]
+                if all(t[6] for t in win) and not win[0][7] and not win[-1][7]:
+                    key = tuple(t[3] for t in win)
+                    counts[key] += 1
+                    first[key] = min(first.get(key, win[0][0]), win[0][0])
+    repeated = [(k, c) for k, c in counts.items() if c >= 2]
+    keep = [(k, c, first[k]) for k, c in repeated
+            if not any(len(k2) > len(k) and c2 == c and _contains(k2, k) for k2, c2 in repeated)]
+    keep.sort(key=lambda kcf: kcf[2])
+    return keep
 FLAGS = ("forbidden used", "missing", "mixed", "as expected", "not settled")
 _FLAG_ORDER = {"forbidden used": 0, "missing": 1, "mixed": 2}
 _STATUS_ORDER = {s: i for i, s in enumerate(("approved", "forbidden", "admitted", "superseded", "candidate"))}
@@ -162,7 +192,7 @@ def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_
     # Phrases come in order of first appearance and a listed one has no hits, so once MAX_EVIDENCE of them are
     # listed no later phrase can sort into the first MAX_EVIDENCE items: stop there.
     index_of = {t[0]: i for i, t in enumerate(translation_tokens)}
-    phrases = jobanalysis.repeated_phrases(translation_tokens)
+    phrases = repeated_phrases(translation_tokens)
     listed = lookups = 0
     for n, (words, _, at) in enumerate(phrases):
         if listed >= MAX_EVIDENCE or lookups >= MAX_PHRASE_LOOKUPS:

@@ -8,7 +8,6 @@ import Collocations from '../src/screens/Collocations.svelte';
 import Concordance from '../src/screens/Concordance.svelte';
 import Dispersion from '../src/screens/Dispersion.svelte';
 import Frequency from '../src/screens/Frequency.svelte';
-import Job from '../src/screens/Job.svelte';
 import Keyness from '../src/screens/Keyness.svelte';
 import Ngrams from '../src/screens/Ngrams.svelte';
 import Related from '../src/screens/Related.svelte';
@@ -150,13 +149,5 @@ describe('Frequency chips', () => {
     await waitFor(() => expect(freqCall()).toBeTruthy());
     expect(freqCall()).toContain('exclude_stop=false');
     expect(screen.getByLabelText('Hide stopwords')).not.toBeChecked();
-  });
-});
-
-describe('Job', () => {
-  it('rings the Analyse button until there is a report', () => {
-    render(Job);
-    expect(screen.getByText('No analysis yet').closest('.ready')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Analyse' })).toHaveClass('pending');
   });
 });

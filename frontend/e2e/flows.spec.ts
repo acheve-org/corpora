@@ -35,20 +35,6 @@ test.skip('aligned texts: import a two-column file, then search source + target'
   await expect(hits.first()).toContainText('parco eolico');
 });
 
-test('job analysis: paste a text and read the coverage report', async ({ page }) => {
-  await startProject(page, 'Trabajo');
-  await pasteText(page, 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.', {
-    row: /Pasted text|Untitled|parque/i,
-    timeout: 60_000,
-  });
-
-  await openScreen(page, 'Job');
-  await page.getByLabel('Or paste the text here').fill('El parque eólico necesita energía. El parque nuevo produce mucho.');
-  await page.getByRole('button', { name: 'Analyse', exact: true }).click();
-  await expect(page.getByText('words', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('link', { name: /csv/i }).first()).toBeVisible();
-});
-
 // Skipped: aligned texts are hidden in this version; see docs/aligned-texts.md.
 test.skip('segment lookup: a segment with one word changed finds its stored match and translation', async ({ page }) => {
   await startProject(page, 'Memoria');

@@ -2,9 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Validate from '../src/screens/Validate.svelte';
-import Job from '../src/screens/Job.svelte';
 import PageHeader from '../src/lib/ui/PageHeader.svelte';
-import { analysis } from '../src/lib/analysis.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { jobLogs, stopAllJobs, undismissedJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
@@ -124,8 +122,7 @@ beforeEach(() => {
       return res(200, { id: 5, saved_before: false });
     }
     if (/\/corpora\/\d+\/reports$/.test(p)) {
-      // Job reports live in the same table: only the validation ones are asked for here.
-      return res(200, u.searchParams.get('kind') === 'validation' ? savedList : [{ id: 99, title: 'A Job report', source: '', created: '2026-11-28 09:00:00', has_text: false, words: 10, coverage_tokens_pct: 50, gaps: 1, terms_found: 0 }]);
+      return res(200, savedList);
     }
     if (p === '/api/reports/5/result') {
       return res(200, { ...result, highlights: [], text_kept: false, report_id: 5, title: SAVED.title, source: 'cassin.docx' });
@@ -144,7 +141,6 @@ beforeEach(() => {
 afterEach(() => {
   setLang('en');
   validation.reset();
-  analysis.reset();
   stopAllJobs();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -334,7 +330,7 @@ describe('Validate: the report', () => {
 });
 
 describe('Validate: saved reports', () => {
-  it('saves the report, lists only validations and reopens one without its text', async () => {
+  it('saves the report, lists it and reopens it without its text', async () => {
     await runToReport();
     await fireEvent.click(screen.getByRole('button', { name: 'Save report' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/api/jobs/9/save' && c.method === 'POST')).toBe(true));
@@ -342,7 +338,6 @@ describe('Validate: saved reports', () => {
     expect(lists.length).toBeGreaterThan(0);
     expect(lists.every((c) => c.path === '/api/corpora/1/reports' && c.params.get('kind') === 'validation')).toBe(true);
     await screen.findByRole('button', { name: `Open report ${SAVED.title}` });
-    expect(screen.queryByText('A Job report')).toBeNull();
 
     validation.reset();
     await tick();
@@ -365,7 +360,7 @@ describe('Validate: saved report times', () => {
   });
 });
 
-describe('Validate: without a project, and next to Job', () => {
+describe('Validate: without a project', () => {
   it('shows the NoCorpus card without a project', () => {
     corpusStore.list = [];
     corpusStore.currentId = null;
@@ -382,11 +377,9 @@ describe('Validate: without a project, and next to Job', () => {
     expect(screen.getByRole('group', { name: 'Section screens' })).toHaveTextContent('Validate');
   });
 
-  it('keeps its report out of the Job screen, and its jobs out of the import summary', async () => {
+  it('keeps its jobs out of the import summary', async () => {
     await runToReport();
-    render(Job);
-    expect(screen.getByText('No analysis yet')).toBeInTheDocument();
-    jobLogs.by = { 1: [jobOf('done'), jobOf('done', { id: 10, kind: 'analysis' }), jobOf('done', { id: 11, kind: 'upload' })] };
+    jobLogs.by = { 1: [jobOf('done'), jobOf('done', { id: 11, kind: 'upload' })] };
     expect(undismissedJobs(1).map((j) => j.id)).toEqual([11]);
   });
 });
@@ -420,13 +413,11 @@ describe('Validate: review fixes', () => {
     expect(highlightsOf(r, 11)).toEqual({ paragraphs: [], places: 0 });
   });
 
-  it('keeps the validation when switching side, and drops it on another project (Job drops on both)', async () => {
+  it('keeps the validation when switching side, and drops it on another project', async () => {
     await runToReport();
-    analysis.report = { title: 'x' } as never;
     corpusStore.list = [corpus(1), corpus(2), { ...corpus(3), project_id: 8 }];
     await corpusStore.select(2);
     expect(validation.report).not.toBeNull();
-    expect(analysis.report).toBeNull();
     await corpusStore.select(1);
     expect(validation.report).not.toBeNull();
     await corpusStore.select(3);

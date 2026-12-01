@@ -385,3 +385,19 @@ def test_validate_long_translation_over_20000_chars(client, project):
     result = validated(client, project, source_text=SOURCE, text=translation)
     row = next(r for r in result["rows"] if r["src_term"] == "pies de gato")
     assert row["variants"][0]["count"] == 500 and row["flag"] == "forbidden used"
+
+
+# --------------------------------------------------------------------------- repeated phrases
+def phrases_of(text: str) -> list[tuple[str, int]]:
+    return [(" ".join(words), times) for words, times, _ in validation.repeated_phrases(list(nlp.annotate(text, "es")))]
+
+
+def test_repeated_phrases_have_no_stopword_at_the_edges():
+    found = dict(phrases_of("El contrato fija el plazo de entrega. El plazo de entrega es esencial."))
+    assert found["plazo de entrega"] == 2
+    assert "plazo de" not in found and "de entrega" not in found
+
+
+def test_phrases_inside_longer_repeats_are_dropped():
+    text = "El contrato de alquiler vigente es claro. Revisar el contrato de alquiler vigente hoy."
+    assert phrases_of(text) == [("contrato de alquiler vigente", 2)]

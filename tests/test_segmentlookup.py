@@ -169,50 +169,6 @@ def test_candidates_come_from_the_index_not_a_full_scan(client, cid):
     assert any("idx_tokens_norm" in str(tuple(r)) for r in plan)
 
 
-# --------------------------------------------------------------------------- leverage
-def test_leverage_counts_each_sentence_by_its_best_band(client, cid):
-    with db.session() as conn:
-        res = sl.leverage(conn, sl.analysis.Scope(cid), "es", [
-            "El contrato termina hoy.",                                         # 100
-            "El plazo de entrega es de 45 días desde la firma del contrato.",   # fuzzy
-            "Una frase nueva que no está en la memoria de ninguna manera.",     # none
-        ])
-    assert res["segments"] == 3 and res["bands"]["100"]["segments"] == 1
-    assert res["bands"]["below75"]["segments"] == 1
-    fuzzy = sum(res["bands"][b]["segments"] for b in ("95-99", "85-94", "75-84"))
-    assert fuzzy == 1
-    assert 0 < res["covered_pct"] < 100 and res["words"] == sum(b["words"] for b in res["bands"].values())
-
-
-# --------------------------------------------------------------------------- in the job report
-def analyse_job(client, cid, text, **params):
-    r = client.post(f"/api/corpora/{cid}/analyse-job", params=params, data={"text": text})
-    assert r.status_code == 202, r.text
-    job = next(j for j in wait_for_jobs(client, cid) if j["id"] == r.json()["job_id"])
-    assert job["status"] == "done", job
-    return client.get(f"/api/jobs/{job['id']}/result").json()
-
-
-JOB_TEXT = ("El contrato termina hoy. El plazo de entrega es de 45 días desde la firma del contrato. "
-            "Una frase nueva que no está en la memoria de ninguna manera.")
-
-
-def test_job_report_has_no_leverage_unless_asked(client, cid):
-    assert analyse_job(client, cid, JOB_TEXT)["summary"]["leverage"] is None
-
-
-def test_job_report_leverage_from_the_aligned_documents(client, cid):
-    lev = analyse_job(client, cid, JOB_TEXT, leverage="true")["summary"]["leverage"]
-    assert lev["segments"] == 3 and lev["bands"]["100"]["segments"] == 1 and lev["bands"]["below75"]["segments"] == 1
-    assert 0 < lev["covered_pct"] < 100 and lev["truncated"] is False
-
-
-def test_leverage_needs_aligned_documents(client):
-    plain = make_corpus(client, "es", "sin memoria")
-    client.post(f"/api/corpora/{plain}/documents", json={"title": "x", "text": "El contrato termina hoy. Hoy es lunes."})
-    assert analyse_job(client, plain, JOB_TEXT, leverage="true")["summary"]["leverage"] is None
-
-
 def test_the_diff_keeps_the_spacing_of_the_stored_segment(client, cid):
     best = look(client, cid, "El contrato termina hoy.")["matches"][0]
     written = "".join(d["text"] + (" " if d["sp"] else "") for d in best["diff"]).strip()

@@ -61,12 +61,6 @@ describe('SideSwitch', () => {
     expect(link('Target · it')).not.toHaveAttribute('aria-current');
   });
 
-  it('falls back to Documents for a tool the other side does not have', async () => {
-    await at('#/job?side=source');
-    render(SideSwitch);
-    expect(link('Target · it')).toHaveAttribute('href', '#/sources?side=target');
-  });
-
   it('renders nothing when the working corpus has no project', () => {
     corpusStore.currentId = 9;
     render(SideSwitch);

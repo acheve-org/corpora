@@ -434,13 +434,13 @@ describe('Concordance', () => {
   });
 
   it('Mod+K does nothing while a modal dialog is open', async () => {
-    go('job');
+    go('keyness');
     render(App);
     await fireEvent.keyDown(document.body, { key: '?' });
     await waitFor(() => expect(document.querySelector('dialog[open]')).not.toBeNull());
     await fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
     await tick();
-    expect(route.screen).toBe('job');
+    expect(route.screen).toBe('keyness');
   });
 
   it('restores the query and options from route params and runs the search', async () => {

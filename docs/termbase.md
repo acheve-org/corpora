@@ -2,7 +2,7 @@
 
 ## Adding terms
 
-- **+ Term** next to any row of *Frequency*, *Collocations*, *N-grams*, *Keyness*, Job report.
+- **+ Term** next to any row of *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 - *+ Term* button beside the concordance search.
 - Select a concordance hit, press **Ctrl/Cmd+E**. Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
@@ -27,11 +27,11 @@ An entry is a (source term, translation) pair.
 - Pairs about the same thing share a **concept**. Default: all pairs with the same source term (any case) in a project.
 - In the detail strip: *Add translation*, *Add source synonym* (e.g. *domicilio* for *vivienda*), *Same concept* (lists the other pairs).
 - Each side has **gender** (masculine, feminine, neuter, other), **number** (singular, plural, dual, mass, other) and a **usage note** (*Gender, number and notes* in the dialog). Spanish or Italian words such as *femminile*, *pl* are understood on import.
-- Job matching, *In termbase* badges and *Check text* still work per pair.
+- Validation, *In termbase* badges and *Check text* still work per pair.
 
 ## Reviewing candidates
 
-Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, Job gaps, key terms, phrases.
+Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 
 | Control | Behaviour |
 |---|---|
@@ -102,7 +102,6 @@ Termbase screen (the current project's entries) or `GET /api/terms/export?format
   - Proper noun exported as `noun` (no `properNoun` in TBX-Basic).
   - An export with no entries is invalid TBX (schema needs a concept).
 - Cells starting with `=`, `+`, `-`, `@` are neutralised in CSV and Excel (text, never formulas).
-- **Job glossary**: *Glossary for this job* exports only the entries found in the text (`/api/terms/export?ids=...`).
 
 ### Verification status
 

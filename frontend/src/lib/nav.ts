@@ -28,7 +28,7 @@ const EXPLORE: readonly ScreenId[] = [
 ];
 
 /** Step 3's tools on the Source side (the texts to translate). */
-export const SOURCE_TOOLS: readonly ScreenId[] = [...EXPLORE, 'job'];
+export const SOURCE_TOOLS: readonly ScreenId[] = EXPLORE;
 
 /** Step 3's tools on the Target side: its documents first (the Sources screen for that side). */
 export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...EXPLORE];
@@ -64,7 +64,7 @@ export const HIDDEN_TABS: readonly ScreenId[] = ['equivalents', 'lookup'];
 /** Screens whose results the document filter (the scope) applies to: the control is shown in the header there. */
 export const SCOPE_SCREENS: readonly ScreenId[] = [
   'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
-  'equivalents', 'lookup', 'job',
+  'equivalents', 'lookup',
 ];
 
 const SOURCES_PAGES: readonly ScreenId[] = ['sources', 'sources-add', 'sources-read'];

@@ -250,3 +250,15 @@ def test_v20_adds_lemma_fixes(tmp_path):
     conn = at_version(tmp_path / "f.db", 19)
     assert db.migrate(conn) == db.SCHEMA_VERSION >= 20
     assert columns(conn, "lemma_fixes") == {"lang", "form", "upos", "lemma", "added"}
+
+
+def test_v21_deletes_job_reports_and_keeps_validations(tmp_path):
+    conn = at_version(tmp_path / "g.db", 20)
+    conn.execute("INSERT INTO projects (id, name, src_lang, tgt_lang) VALUES (1, 'Acme', 'es', 'it')")
+    conn.execute("INSERT INTO corpora (id, name, lang, project_id) VALUES (1, 'Acme ES', 'es', 1)")
+    for title, params in (("old job", "{}"), ("job", '{"kind": "job"}'), ("check", '{"kind": "validation"}')):
+        conn.execute("INSERT INTO job_reports (corpus_id, title, params, payload) VALUES (1, ?, ?, '{}')",
+                     (title, params))
+    conn.commit()
+    assert db.migrate(conn) == db.SCHEMA_VERSION >= 21
+    assert [r[0] for r in conn.execute("SELECT title FROM job_reports")] == ["check"]

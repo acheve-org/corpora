@@ -78,7 +78,6 @@ describe('BaseCorpusCard', () => {
       'Keyness: default reference',
       'Frequency list: Base per M',
       'Collocations: Base per M',
-      'Job: key terms',
     ]);
   });
 

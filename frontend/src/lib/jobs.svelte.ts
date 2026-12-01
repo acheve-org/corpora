@@ -25,7 +25,7 @@ function publish(): void {
 
 export const isActive = (j: Job) => j.status === 'queued' || j.status === 'running';
 
-const KINDS = new Set(['import', 'analysis', 'validation', 'reannotate']);
+const KINDS = new Set(['import', 'validation', 'reannotate']);
 /** What a job does and on what, e.g. "Importing: report.pdf". */
 export function jobWhat(j: Job): string {
   const kind = KINDS.has(j.kind) ? t(`jobs.kind.${j.kind}`) : j.kind;
@@ -138,8 +138,8 @@ export function dismissJobs(corpusId: number, upTo: number): void {
   dismissedJobs.by = { ...dismissedJobs.by, [corpusId]: upTo };
 }
 
-/** Jobs that make a report (Job analysis, Validate) rather than change the documents: not in the import summary. */
-const REPORT_JOBS = new Set(['analysis', 'validation']);
+/** Jobs that make a report (Validate) rather than change the documents: not in the import summary. */
+const REPORT_JOBS = new Set(['validation']);
 
 /** The jobs of a corpus the import summary shows: those after the last dismissal, oldest first. */
 export function undismissedJobs(corpusId: number): Job[] {

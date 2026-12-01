@@ -9,7 +9,7 @@ describe('nav model', () => {
   it('SCOPE_SCREENS lists the screens the document filter applies to', () => {
     expect([...SCOPE_SCREENS]).toEqual([
       'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
-      'equivalents', 'lookup', 'job',
+      'equivalents', 'lookup',
     ]);
     for (const s of SCOPE_SCREENS) expect(SCREENS).toContain(s);
   });
@@ -33,7 +33,7 @@ describe('nav model', () => {
     expect(stepOf('sources-add', 'source')).toBe('texts');
     expect(stepOf('sources', 'target')).toBe('termbase');
     expect(stepOf('sources-read', 'target')).toBe('termbase');
-    expect(stepOf('job', 'source')).toBe('termbase');
+    expect(stepOf('candidates', 'source')).toBe('termbase');
     expect(stepOf('keyness', 'target')).toBe('termbase');
     expect(stepOf('translations', null)).toBe('termbase');
     expect(stepOf('check', 'target')).toBe('validate');
@@ -49,7 +49,7 @@ describe('nav model', () => {
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
       'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'job', 'termbase', 'translations',
+      'candidates', 'termbase', 'translations',
     ]);
   });
 
@@ -77,9 +77,8 @@ describe('nav model', () => {
 
   it('toolOnSide keeps a tool the other side has, otherwise falls back', () => {
     expect(toolOnSide('concordance', 'target')).toBe('concordance');
-    expect(toolOnSide('job', 'target')).toBe('sources');
     expect(toolOnSide('sources', 'source')).toBe('frequency');
-    expect(toolOnSide('job', 'source')).toBe('job');
+    expect(toolOnSide('candidates', 'source')).toBe('candidates');
   });
 
   it('the extras of Sources link back to it', () => {
