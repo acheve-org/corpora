@@ -36,7 +36,7 @@ search, concordances and counts see the cleaned text.
 
 ## Design
 - DB: `documents.prev_text` (nullable) holds the text before the last saved edit.
-- `PUT /api/documents/{id}/text {text}` validates, stores (old text → `prev_text`), submits a re-index job,
+- `POST /api/documents/{id}/text {text}` validates, stores (old text → `prev_text`), submits a re-index job,
   returns `{job_id}`. `POST /api/documents/{id}/revert` swaps back `prev_text` and re-indexes the same way.
   `GET /api/documents/{id}` exposes `can_revert`.
 - UI: an **Edit text** button in the reader opens a full-screen editor (textarea + find/replace bar); Save &
