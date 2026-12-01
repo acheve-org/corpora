@@ -6,7 +6,8 @@
 - *+ Term* button beside the concordance search.
 - Select a concordance hit, press **Ctrl/Cmd+E**. Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
-- Terms are created from words on the **Source** side only. On the Target side these actions are hidden for now (a later version adds *use as translation for…* there); *Drop*/*Restore* and the *In termbase* badges stay, matched against the translations.
+- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* ([interface.md](interface.md#across-the-sides)).
+- **Same lemma**: while you type the source term, the dialog lists entries whose term has the same lemmas (*pared* for *paredes*; phrases compare word by word). With a different translation, saving adds it to that entry's concept as a synonym; with the same translation (any case) it is a duplicate and is refused. A single word not in its base form gets a *Use "pared"* button. What you type is never rewritten. API: `GET /api/terms/lemma-matches?project_id=&src_term=`.
 
 ## Entries
 
@@ -24,7 +25,7 @@ An entry is a (source term, translation) pair.
 
 ## Concepts, synonyms, gender, number
 
-- Pairs about the same thing share a **concept**. Default: all pairs with the same source term (any case) in a project.
+- Pairs about the same thing share a **concept**. Default: all pairs of a project whose source terms have the same lemmas (any case, any inflection).
 - In the detail strip: *Add translation*, *Add source synonym* (e.g. *domicilio* for *vivienda*), *Same concept* (lists the other pairs).
 - Each side has **gender** (masculine, feminine, neuter, other), **number** (singular, plural, dual, mass, other) and a **usage note** (*Gender, number and notes* in the dialog). Spanish or Italian words such as *femminile*, *pl* are understood on import.
 - Validation, *In termbase* badges and *Check text* still work per pair.
@@ -44,7 +45,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 
 ## Translations
 
-*Terms › Translations* settles each entry against the **Target** documents. The bench does not suggest translations: you bring the candidates (from your dictionaries and tools), and the target documents show which ones the domain really uses.
+*Termbase › Translations* settles each entry against the **Target** documents. The bench does not suggest translations: you bring the candidates (from your dictionaries and tools), and the target documents show which ones the domain really uses.
 
 - **Worklist** (left): the project's entries (concepts), most frequent in the texts to translate first, with *{settled} of {total} settled* and a bar. An entry is **settled** when it has an `approved` translation. *To settle* (default) or *All*; each row shows the source term, its hits in the Source texts and *N candidates* or *settled*.
 - **Entry header**: the source term (and its synonyms, part of speech, gender), *N in K texts to translate* and one example sentence (the entry's own, or the first found).
@@ -79,9 +80,9 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 | No row in the project's pair | Refused. |
 | No language codes (a sheet without language columns) | Read in the project's direction: column order decides. |
 
-- A check run lists rows to add, skip as duplicates, reject, with reasons. Nothing is stored until you confirm.
+- A check run lists rows to add, skip as duplicates (same lemmas and translation as an entry or an earlier row), reject, with reasons. Nothing is stored until you confirm.
 - Status defaults to `candidate` unless the file carries one.
-- TBX import: each entry is one concept. Sheet with a *Concept* column: same; without: source term decides.
+- TBX import: each entry is one concept. Sheet with a *Concept* column: same; without: the source term's lemmas decide.
 - Tested with Corpora's own exports and `docs/samples/`. Real CAT-tool exports not tried.
 
 ## Export
