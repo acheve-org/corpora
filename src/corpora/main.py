@@ -34,7 +34,6 @@ from . import (
     docview,
     importer,
     ingest,
-    jobanalysis,
     jobreports,
     langcatalog,
     languages,
@@ -1258,51 +1257,6 @@ def near_duplicates(corpus_id: int, threshold: float = Query(dedup.THRESHOLD, ge
         return dedup.report(conn, corpus_id, threshold)
 
 
-@app.post("/api/corpora/{corpus_id}/analyse-job", status_code=202)
-async def analyse_job(corpus_id: int, file: UploadFile | None = File(None), text: str = Form(""),
-                      min_freq: int = Query(2, ge=1), min_corpus_freq: int = Query(3, ge=1),
-                      force_language: bool = False, keep_text: bool = False, leverage: bool = False,
-                      sq: ScopeQuery = Depends()):
-    """Analyse a text you are about to translate (an uploaded file, or `text`) against this corpus and its
-    project's termbase. Runs as a job; fetch the report from GET /api/jobs/{id}/result. Nothing is stored unless
-    you save the report (POST /api/jobs/{id}/save); the analysed text is kept with a saved report only when
-    `keep_text=true` was sent here. `leverage=true` adds a rough figure of how much of the text the aligned documents
-    of the corpus already translate (`summary.leverage`, see segmentlookup.py)."""
-    with db.session() as conn:
-        corpus = dict(_corpus(conn, corpus_id))
-    if corpus["is_reference"]:
-        raise HTTPException(400, "Pick one of your own corpora, not a base corpus")
-    scope = sq.scope(corpus_id)
-    if file is not None and file.filename:
-        data = await file.read(ingest.MAX_UPLOAD_BYTES + 1)
-        if len(data) > ingest.MAX_UPLOAD_BYTES:
-            raise HTTPException(413, f"File is larger than {ingest.MAX_UPLOAD_BYTES // 1024 // 1024} MB")
-        name = file.filename
-    elif text.strip():
-        data, name = None, "pasted text"
-    else:
-        raise HTTPException(400, "Upload a file or paste the text to analyse")
-    params = {"min_freq": min_freq, "min_corpus_freq": min_corpus_freq, "force_language": force_language,
-              "leverage": leverage,
-              "tags": list(scope.tags), "text_type": scope.text_type, "date_from": scope.date_from,
-              "date_to": scope.date_to, "docs": list(scope.doc_ids)}
-
-    def work(job):
-        parsed = ingest.read_file(name, data, corpus["lang"], progress=lambda f: job.set_progress(f * 0.5),
-                                  clean=False) \
-            if data is not None else {"text": text, "warnings": []}
-        body = parsed["text"]
-        with db.session() as conn:
-            job.payload = jobanalysis.analyse(conn, scope, corpus, body, min_freq=min_freq,
-                                              min_corpus_freq=min_corpus_freq, force_language=force_language,
-                                              leverage=leverage, progress=job.set_progress)
-        job.meta = {"source": "" if data is None else name, "params": params}
-        job.text = body if keep_text else None
-        return {"summary": job.payload["summary"], "warnings": parsed["warnings"]}
-    job = importer.submit(corpus_id, "analysis", name, work)
-    return {"job_id": job.id}
-
-
 @app.post("/api/projects/{project_id}/validate", status_code=202)
 async def validate_translation(project_id: int, source_doc_id: int | None = Form(None), source_text: str = Form(""),
                                file: UploadFile | None = File(None), text: str = Form(""),
@@ -1349,62 +1303,32 @@ async def validate_translation(project_id: int, source_doc_id: int | None = Form
         job.payload.update({"source_words": source_words, "translation_pasted": data is None})
         job.meta = {"source": name, "params": {"kind": "validation", "force_language": force_language,
                                                "source_words": source_words, "translation_pasted": data is None}}
-        job.text = None
         return {"summary": job.payload["summary"], "warnings": parsed["warnings"]}
     job = importer.submit(source_id, "validation", name, work)
     return {"job_id": job.id}
 
 
-_JOB_SECTIONS = ("key_terms", "gaps", "known_terms", "phrases")
-
-
-def _annotated_report(payload: dict, corpus_id: int) -> dict:
-    """The report with `in_termbase` / `dropped` on its candidate tables, as of now (the termbase and the stop
-    list may have changed since the analysis ran)."""
-    report = dict(payload)
-    with db.session() as conn:
-        corpus = conn.execute("SELECT * FROM corpora WHERE id=?", (corpus_id,)).fetchone()
-        if corpus:
-            for name in ("key_terms", "gaps", "phrases"):
-                report[name] = candidates.annotate(conn, corpus, [dict(r) for r in report[name]])
-    return report
-
-
-def _report_reply(payload: dict, corpus_id: int, section: str, fmt: str, title: str, source: str):
-    """Shared by a finished job and a saved report: the whole report as JSON or one workbook (`format=xlsx`),
-    or one table as JSON or CSV (`section`, Job reports only)."""
-    is_validation = payload.get("kind") == "validation"
-    if not section:
-        if fmt == "xlsx":
-            media, ext = _EXPORTS["xlsx"]
-            body = jobreports.to_xlsx(payload, title, source)
-            name = "validation-report" if is_validation else "job-report"
-            return Response(body, media_type=media, headers={"Content-Disposition": 'attachment; '
-                                                             f'filename="{name}.{ext}"'})
-        return dict(payload) if is_validation else _annotated_report(payload, corpus_id)
-    if is_validation:
+def _report_reply(payload: dict, section: str, fmt: str, title: str):
+    """Shared by a finished job and a saved report: the whole report as JSON, or as one workbook (`format=xlsx`).
+    A validation report has no sections to download on their own."""
+    if section:
         raise HTTPException(400, "A validation report has no sections to download")
-    if section not in _JOB_SECTIONS:
-        raise HTTPException(400, f"section must be one of {', '.join(_JOB_SECTIONS)}")
-    rows = payload[section]
-    if section == "known_terms":
-        rows = [{"term": r["item"], "occurrences": r["occurrences"], "example": r["example"],
-                 "translations": "; ".join(f"{t['term'] or '—'} [{t['status']}]" for t in r["translations"])}
-                for r in rows]
-    return _reply(rows, fmt, section)
+    if fmt == "xlsx":
+        media, ext = _EXPORTS["xlsx"]
+        return Response(jobreports.to_xlsx(payload, title), media_type=media,
+                        headers={"Content-Disposition": f'attachment; filename="validation-report.{ext}"'})
+    return dict(payload)
 
 
 @app.get("/api/jobs/{job_id}/result")
 def job_result(job_id: int, section: str = "", format: str = "json"):
-    """The report of an analysis job; `section` + `format=csv` downloads one table, `format=xlsx` the whole
-    report as one workbook."""
+    """The report of a validation job; `format=xlsx` downloads it as one workbook."""
     job = importer.get_job(job_id)
     if not job:
         raise HTTPException(404, "Job not found")
     if job.status != "done" or job.payload is None:
         raise HTTPException(409, "The job has no result (yet)")
-    meta = job.meta or {}
-    return _report_reply(job.payload, job.corpus_id, section, format, job.label, meta.get("source", ""))
+    return _report_reply(job.payload, section, format, job.label)
 
 
 class ReportSave(BaseModel):
@@ -1413,8 +1337,8 @@ class ReportSave(BaseModel):
 
 @app.post("/api/jobs/{job_id}/save")
 def save_report(job_id: int, body: ReportSave):
-    """Keep the report of a finished analysis (with the analysed text only if `keep_text` was asked when it ran)
-    so it can be reopened after a restart. Saving twice returns the same report."""
+    """Keep the findings of a finished validation (never its texts) so they can be reopened after a restart.
+    Saving twice returns the same report."""
     job = importer.get_job(job_id)
     if not job:
         raise HTTPException(404, "Job not found")
@@ -1431,7 +1355,7 @@ def save_report(job_id: int, body: ReportSave):
         source = meta.get("source", "")
         title = body.title.strip() or f"{source or 'Pasted text'} · {time.strftime('%Y-%m-%d %H:%M')}"
         job.report_id = jobreports.save(  # type: ignore[misc]   # per-job attribute, see importer.Job
-            conn, job.corpus_id, job.payload, title, source, meta.get("params", {}), job.text)
+            conn, job.corpus_id, job.payload, title, source, meta.get("params", {}))
     return {"id": job.report_id, "saved_before": False}
 
 
@@ -1443,44 +1367,31 @@ def _stored_report(conn, report_id: int):
 
 
 @app.get("/api/corpora/{corpus_id}/reports")
-def list_reports(corpus_id: int, kind: Literal["job", "validation"] = "job"):
-    """The saved reports of this corpus of one kind (Job analyses by default, or validations), newest first."""
+def list_reports(corpus_id: int, kind: Literal["validation"] = "validation"):
+    """The saved validation reports of this corpus, newest first (`kind` is accepted for older callers)."""
     with db.session() as conn:
         _corpus(conn, corpus_id)
-        return jobreports.listing(conn, corpus_id, kind)
+        return jobreports.listing(conn, corpus_id)
 
 
 @app.get("/api/reports/{report_id}/result")
 def report_result(report_id: int, section: str = "", format: str = "json"):
-    """A saved report, as GET /api/jobs/{id}/result gives it (the table flags are as of now), plus `title`,
-    `source`, `created` and `has_text`."""
+    """A saved report, as GET /api/jobs/{id}/result gives it, plus `title`, `source`, `created` and `has_text`."""
     with db.session() as conn:
         row = _stored_report(conn, report_id)
     payload = json.loads(row["payload"])
-    res = _report_reply(payload, row["corpus_id"], section, format, row["title"], row["source"])
+    res = _report_reply(payload, section, format, row["title"])
     if isinstance(res, dict):
         res.update({"report_id": row["id"], "title": row["title"], "source": row["source"],
                     "created": row["created"], "has_text": row["text"] is not None,
                     "params": json.loads(row["params"])})
-        if payload.get("kind") == "validation":
-            res.update({"highlights": [], "text_kept": False})        # a validation report never keeps the text
+        res.update({"highlights": [], "text_kept": False})            # a validation report never keeps the text
     return res
-
-
-@app.get("/api/reports/{report_id}/text")
-def report_text(report_id: int):
-    """The analysed text, if it was kept with the report."""
-    with db.session() as conn:
-        row = _stored_report(conn, report_id)
-        if row["text"] is None:
-            raise HTTPException(404, "The text was not kept with this report")
-        lang = conn.execute("SELECT lang FROM corpora WHERE id=?", (row["corpus_id"],)).fetchone()["lang"]
-    return {"text": row["text"], "lang": lang}
 
 
 @app.delete("/api/reports/{report_id}", status_code=204)
 def delete_report(report_id: int):
-    """Delete a saved report for good, with the text kept in it."""
+    """Delete a saved report for good."""
     with db.session() as conn:
         _stored_report(conn, report_id)
         jobreports.delete(conn, report_id)
@@ -2028,19 +1939,14 @@ _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
 
 
 @app.get("/api/terms/export")
-def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted", ids: str = ""):
+def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted"):
     """Download the termbase as `tbx` (ISO 30042:2019), `tbx2` (ISO 30042:2008, most CAT tools),
-    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates.
-    `ids=1,2,3` exports exactly those entries (any status), e.g. the glossary of an analysed job."""
+    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates."""
     if format not in _EXPORTS:
         raise HTTPException(400, f"format must be one of {', '.join(_EXPORTS)}")
     try:
         with db.session() as conn:
-            if ids:
-                wanted = {int(x) for x in ids.split(",") if x.strip().isdigit()}
-                rows = [r for r in termbase.list_terms(conn, project) if r["id"] in wanted]
-            else:
-                rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
+            rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
     if format == "csv":

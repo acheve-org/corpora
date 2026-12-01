@@ -177,28 +177,3 @@ def lookup(conn, scope, lang: str, text: str, min_percent: int = 50, limit: int 
             seen.add(key)
             unique.append(m)
     return {"query_words": len(content), "matches": unique[:limit], "found": len(unique)}
-
-
-def leverage(conn, scope, lang: str, sentences: list[str], min_percent: int = 75) -> dict:
-    """How much of a text the aligned corpus already translates: each sentence by its best match, counted in
-    the usual bands and weighted by words. A rough figure for planning, not a quote."""
-    counts = {name: {"segments": 0, "words": 0} for _, name in BANDS}
-    total_words = 0
-    for text in sentences:
-        try:
-            toks = [t for t in query_tokens(text, lang) if t.content]
-        except ValueError:
-            continue
-        if not toks:
-            continue
-        total_words += len(toks)
-        try:
-            res = lookup(conn, scope, lang, text, min_percent=min_percent, limit=1)
-        except ValueError:
-            res = {"matches": []}
-        name = res["matches"][0]["band"] if res["matches"] else "below75"
-        counts[name]["segments"] += 1
-        counts[name]["words"] += len(toks)
-    covered = sum(counts[n]["words"] for _, n in BANDS if n != "below75")
-    return {"segments": sum(c["segments"] for c in counts.values()), "words": total_words, "bands": counts,
-            "covered_pct": round(100 * covered / total_words, 1) if total_words else 0.0}

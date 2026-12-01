@@ -5,13 +5,15 @@ import pytest
 from corpora import candidates, db
 
 from .test_api import make_project
-from .test_jobanalysis import CLIENT, report
 from .test_migrations import stop_at
 from .test_projects import doc, project
 from .test_reference import make_reference
 
 TEXT = ("El contrato fija el plazo de entrega. El plazo de entrega es esencial. "
         "El contrato incluye el plazo de pago y el plazo de entrega.")
+
+CLIENT = ("El contrato establece las obligaciones del arrendador. El arrendador debe respetar el plazo de entrega. "
+          "La garantía del inquilino cubre los daños. El contrato incluye una cláusula de confidencialidad.")
 
 
 @pytest.fixture(autouse=True)
@@ -103,15 +105,13 @@ def test_dropped_hidden_data_is_marked_in_every_candidate_list(client):
     assert "dropped" not in client.get(f"/api/corpora/{ca}/frequency", params={"format": "csv"}).text.splitlines()[0]
 
 
-def test_job_tables_follow_the_stop_list_of_their_project(client):
+def test_frequency_follows_the_stop_list_of_its_project(client):
     a, b = project(client), project(client)
     ca, cb = corpus_in(client, a, CLIENT), corpus_in(client, b, CLIENT)
-    rep_a = report(client, ca, min_corpus_freq=5)
-    assert {r["item"]: r["dropped"] for r in rep_a["gaps"]}["plazo"] is False
+    assert rows(client, ca)["plazo"]["dropped"] is False
     drop(client, ca, "plazo")
-    gaps = lambda c: {r["item"]: r for r in report(client, c, min_corpus_freq=5)["gaps"]}   # noqa: E731
-    assert gaps(ca)["plazo"]["dropped"] is True
-    assert gaps(cb)["plazo"]["dropped"] is False
+    assert rows(client, ca)["plazo"]["dropped"] is True
+    assert rows(client, cb)["plazo"]["dropped"] is False
 
 
 # --------------------------------------------------------------------------- in termbase
@@ -142,15 +142,13 @@ def test_in_termbase_matches_a_lemma_of_an_inflected_entry_and_follows_edits(cli
     assert rows(client, ca)["plazo"]["in_termbase"] == ""
 
 
-def test_term_status_endpoint_and_job_report(client):
+def test_term_status_endpoint(client):
     a = project(client)
     ca = corpus_in(client, a, CLIENT)
     client.post("/api/terms", json={"project_id": a, "src_term": "plazo", "tgt_term": "t",
                                     "status": "approved"})
     got = client.post(f"/api/corpora/{ca}/term-status", json={"terms": ["Plazo", "casa"]}).json()
     assert [(r["item"], r["in_termbase"]) for r in got] == [("Plazo", "approved"), ("casa", "")]
-    gaps = {r["item"]: r for r in report(client, ca, min_corpus_freq=5)["gaps"]}
-    assert gaps["plazo"]["in_termbase"] == "approved"
 
 
 def test_index_is_cached_per_termbase_version(client, monkeypatch):
