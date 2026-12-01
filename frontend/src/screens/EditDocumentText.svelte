@@ -45,7 +45,8 @@
       out.push({ text: text.slice(m.start, m.end), i });
       at = m.end;
     });
-    out.push({ text: text.slice(at), i: null });
+    // a final line break: the text box keeps an empty last line after a trailing newline, so must the layer
+    out.push({ text: text.slice(at) + '\n', i: null });
     return out;
   });
   const shown = $derived(found.length ? Math.min(current, found.length - 1) : -1);
@@ -186,7 +187,7 @@
     </span>
   </div>
   <div class="field">
-  <div class="backdrop" bind:this={backdrop} aria-hidden="true">{#each pieces as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === shown}>{p.text}</mark>{/if}{/each}{'\n'}</div>
+  <div class="backdrop" bind:this={backdrop} aria-hidden="true">{#each pieces as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === shown}>{p.text}</mark>{/if}{/each}</div>
   <textarea
     bind:this={area}
     bind:value={text}
