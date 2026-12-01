@@ -4,7 +4,7 @@ import { t } from './i18n';
 import { messages, type MessageAction } from './messages.svelte';
 import { hrefFor } from './routes';
 import { projectOf } from './projects.svelte';
-import type { Example, Languages } from './types';
+import type { Example, Languages, LemmaMatches } from './types';
 
 export interface TermDraft {
   src_term: string;
@@ -99,6 +99,8 @@ export const termStore = $state<{
   domains: string[];
   examples: Example[];
   examplesFor: string;
+  /** Entries with the same source lemmas as the draft, and the draft's lemma form (see `checkLemma`). */
+  lemma: LemmaMatches;
   saving: boolean;
 }>({
   open: false,
@@ -110,6 +112,7 @@ export const termStore = $state<{
   domains: [],
   examples: [],
   examplesFor: '',
+  lemma: { lemma: null, matches: [] },
   saving: false,
 });
 
@@ -154,7 +157,9 @@ export function openTerm(args: OpenTermArgs): void {
     : { project_id: p!.id, src_lang: p!.src_lang, tgt_lang: p!.tgt_lang, origin: args.origin ?? 'manual' };
   termStore.examples = [];
   termStore.examplesFor = '';
+  termStore.lemma = { lemma: null, matches: [] };
   termStore.open = true;
+  checkLemma();
   // Only for the language names in the header.
   loadLanguages()
     .then((l) => {
@@ -179,6 +184,39 @@ export async function findExamples(quiet = false): Promise<void> {
   } catch (err) {
     if (!quiet) messages.say(err instanceof Error ? err.message : String(err), 'err');
   }
+}
+
+let lemmaTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Looks up (debounced) the project's entries with the same source lemmas as the draft ("paredes" finds "pared"). */
+export function checkLemma(): void {
+  clearTimeout(lemmaTimer);
+  const q = termStore.draft.src_term.trim();
+  const ctx = termStore.ctx;
+  if (!q || !ctx?.project_id) {
+    termStore.lemma = { lemma: null, matches: [] };
+    return;
+  }
+  lemmaTimer = setTimeout(async () => {
+    try {
+      const got = await get<LemmaMatches>('/api/terms/lemma-matches', {
+        project_id: ctx.project_id, src_term: q,
+        ...(termStore.editingId !== null ? { exclude_id: termStore.editingId } : {}),
+      });
+      if (termStore.draft.src_term.trim() !== q) return; // the user kept typing
+      termStore.lemma = got ?? { lemma: null, matches: [] };
+    } catch {
+      termStore.lemma = { lemma: null, matches: [] }; // a hint only: never in the way of saving
+    }
+  }, 300);
+}
+
+/** Replaces the draft's source term with its lemma form. */
+export function useLemma(): void {
+  const lemma = termStore.lemma.lemma;
+  if (!lemma) return;
+  termStore.draft.src_term = lemma;
+  checkLemma();
 }
 
 export function useExample(x: Example): void {

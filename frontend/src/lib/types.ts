@@ -311,6 +311,21 @@ export interface EquivalentsResult {
 }
 
 /** /examples (array) */
+/** An entry whose source term has the same lemmas as the one being typed (GET /api/terms/lemma-matches). */
+export interface LemmaMatch {
+  id: number;
+  src_term: string;
+  tgt_term: string;
+  status: string;
+  concept_id: number | null;
+}
+
+export interface LemmaMatches {
+  /** The lemma form of a single inflected word ("paredes" -> "pared"), else null. */
+  lemma: string | null;
+  matches: LemmaMatch[];
+}
+
 export interface Example {
   sentence: string;
   doc: string;

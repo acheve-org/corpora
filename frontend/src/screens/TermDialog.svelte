@@ -8,6 +8,7 @@
   import { corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import {
+    checkLemma,
     findExamples,
     GENDERS,
     NUMBERS,
@@ -16,6 +17,7 @@
     TERM_POS,
     termStore,
     useExample,
+    useLemma,
   } from '../lib/term.svelte';
   import Button from '../lib/ui/Button.svelte';
   import Dialog from '../lib/ui/Dialog.svelte';
@@ -69,6 +71,15 @@
     return () => offs.forEach((f) => f());
   });
 
+  const lemmaList = $derived(
+    termStore.lemma.matches
+      .map((m) => `${m.src_term} (${t(`term.status.${m.status}`)}${m.tgt_term ? ` → ${m.tgt_term}` : ''})`)
+      .join(', '),
+  );
+  const lemmaDuplicate = $derived(
+    termStore.lemma.matches.some((m) => m.tgt_term.trim().toLowerCase() === d.tgt_term.trim().toLowerCase()),
+  );
+
   async function submit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     if (!d.src_term.trim()) return;
@@ -80,8 +91,23 @@
   <form id="{uid}-form" class="term" onsubmit={submit}>
     <p class="langs">{langLine}</p>
     <Field label={t('term.source')}>
-      <input bind:value={termStore.draft.src_term} required />
+      <input bind:value={termStore.draft.src_term} oninput={checkLemma} required />
     </Field>
+    {#if termStore.lemma.matches.length || termStore.lemma.lemma}
+      <div class="lemma" role="status">
+        {#if termStore.lemma.matches.length}
+          <p>{t('term.lemmaMatch', { list: lemmaList })}</p>
+          {#if lemmaDuplicate}
+            <p class="dup">{t('term.lemmaDuplicate')}</p>
+          {:else if termStore.editingId === null && termStore.ctx?.concept_id === undefined}
+            <p>{t('term.lemmaSynonym')}</p>
+          {/if}
+        {/if}
+        {#if termStore.lemma.lemma}
+          <Button onclick={useLemma}>{t('term.useLemma', { lemma: termStore.lemma.lemma })}</Button>
+        {/if}
+      </div>
+    {/if}
     <Field label={t('term.target')}>
       <input
         value={termStore.draft.tgt_term}
@@ -174,6 +200,21 @@
 </Dialog>
 
 <style>
+  .lemma {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-1);
+    margin-top: calc(-1 * var(--s-1));
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .lemma p {
+    margin: 0;
+  }
+  .lemma .dup {
+    color: var(--danger);
+  }
   .termdata {
     border: 1px solid var(--line);
     border-radius: var(--radius);
