@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Never edit a released migration; append `(20, _V20)` to `MIGRATIONS` in `src/corpora/db.py`.
+- Never edit a released migration. PR #81 (lemma corrections) takes v20; this plan's migration is **v21**, appended as `(21, _V21)` after #81's `(20, _V20)`. Task 1 runs **last**, after rebasing onto `main` with #81 merged.
 - No rename of the `job_reports` table, `/api/jobs/*` or `/api/reports/*` routes.
 - Validate's behaviour and copy (apart from no longer mentioning Job) stay unchanged.
 - Every locale file (`en.ts`, `es.ts`, `it.ts`) gets the same key changes.
@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-1. A database with both Job and validation reports, upgraded to v20: validation reports must still list, open, export and delete (Task 1 test).
+1. A database with both Job and validation reports, upgraded to v21: validation reports must still list, open, export and delete (Task 1 test).
 2. A saved validation report survives a restart, is hidden with a trashed project, is deleted with its corpus — these were only tested via Job reports (Task 2 ports them).
 3. `GET /api/corpora/{id}/reports` called with no `kind` (old frontend, scripts) must return validations, not 422 or an empty Job list (Task 2 test).
 4. Validate's UI strings that used `job.*` keys must still render in all three locales after the rename (Task 3: i18n test + Validate tests).
@@ -29,22 +29,23 @@
 
 ---
 
-### Task 1: Migration v20 drops stored Job reports
+### Task 1: Migration v21 drops stored Job reports (do this task last, after #81 is merged and the branch rebased)
 
 **Files:**
 - Modify: `src/corpora/db.py` (after `_V19`, and the `MIGRATIONS` list ~line 335)
 - Test: `tests/test_migrations.py`
 
 **Interfaces:**
-- Produces: `db.SCHEMA_VERSION == 20`.
+- Produces: `db.SCHEMA_VERSION >= 21`.
 
-- [ ] **Step 1: Write the failing test** `test_v20_deletes_job_reports_and_keeps_validations` using the existing `at_version(path, 19)` helper: insert a project + corpus (minimal columns, as other tests do), then three `job_reports` rows for it: `params='{}'` (Job, no kind), `params='{"kind": "job"}'`, `params='{"kind": "validation"}'`. Migrate. Assert `db.migrate(conn) == db.SCHEMA_VERSION == 20` and that the only remaining row is the validation one. Also update `test_v19_adds_prev_text` to `== db.SCHEMA_VERSION` without the literal `19`.
-- [ ] **Step 2: Run** `uv run pytest tests/test_migrations.py -q` — expect the new test to FAIL (version 19).
-- [ ] **Step 3: Add `_V20`** with a short comment ("Job analysis removed: its saved reports can no longer be opened"):
+- [ ] **Step 0:** `git fetch origin && git rebase origin/main` once #81 is merged; resolve `frontend/tests/i18n.test.ts` by keeping #81's `lemma.*` additions and this branch's `job.*` removals.
+- [ ] **Step 1: Write the failing test** `test_v21_deletes_job_reports_and_keeps_validations` using the existing `at_version(path, 20)` helper: insert a project + corpus (minimal columns, as other tests do), then three `job_reports` rows for it: `params='{}'` (Job, no kind), `params='{"kind": "job"}'`, `params='{"kind": "validation"}'`. Migrate. Assert `db.migrate(conn) == db.SCHEMA_VERSION >= 21` (the `>=` style #81 introduced) and that the only remaining row is the validation one.
+- [ ] **Step 2: Run** `uv run pytest tests/test_migrations.py -q` — expect the new test to FAIL (version 20).
+- [ ] **Step 3: Add `_V21`** with a short comment ("Job analysis removed: its saved reports can no longer be opened"):
   `DELETE FROM job_reports WHERE COALESCE(json_extract(params, '$.kind'), 'job') <> 'validation';`
-  and append `(20, _V20)`.
+  and append `(21, _V21)`.
 - [ ] **Step 4: Run** `uv run pytest tests/test_migrations.py -q` — PASS.
-- [ ] **Step 5: Commit** `Migration v20: drop saved Job reports`.
+- [ ] **Step 5: Commit** `Migration v21: drop saved Job reports`.
 
 ### Task 2: Remove the Job backend
 
@@ -114,7 +115,7 @@ Shared keys to rename (same text, all three locales): `job.saved`→`report.save
 - [ ] **Step 3: Run** `cd frontend && npx playwright test e2e/validate.spec.ts e2e/flows.spec.ts` (start whatever the e2e config needs; see `frontend/playwright.config.*`) — PASS.
 - [ ] **Step 4: Commit** `Docs and e2e: no Job tab`.
 
-### Task 5: Final check
+### Task 5: Final check (after Task 1)
 
 - [ ] **Step 1:** `uv run pytest -q`; `cd frontend && npx vitest run && npm run check && npm run lint` — all PASS.
 - [ ] **Step 2:** `git grep -n "jobanalysis\|analyse-job\|Job\.svelte\|'job'" -- src frontend/src frontend/tests frontend/e2e docs ':!docs/superpowers'` — no hits.
