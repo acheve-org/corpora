@@ -82,7 +82,6 @@ A tab in Explore, shown only when the corpus has aligned texts.
 | Candidates | From the word index: segments sharing words, most shared first, max 400 scored. Milliseconds to ~1 s. A segment sharing no word is not found. |
 
 - Not the figure your CAT tool would give. Writes nothing to any corpus.
-- **Leverage estimate** (Job screen): tick *estimate leverage from aligned texts* (`leverage=true` on `analyse-job`). The report adds the share of words in sentences with ≥75 % match; sentences per band in the tooltip. Up to 1,500 sentences looked up; may be slow.
 
 ## Export as TMX
 

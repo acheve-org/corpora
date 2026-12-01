@@ -108,7 +108,6 @@ const STEP_OF: Record<string, string> = {
   Equivalents: 'Termbase',
   'Segment lookup': 'Termbase',
   Candidates: 'Termbase',
-  Job: 'Termbase',
   Termbase: 'Termbase',
   Translations: 'Termbase',
   Validate: 'Validate',

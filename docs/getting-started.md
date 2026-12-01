@@ -47,7 +47,7 @@ at any time, and steps 3 and 4 loop (validating sends you back to the termbase).
 
    To check what was stored, select the document on *Sources* and choose *Read* in its side panel: the whole text opens in a reader, with *Find in document*. See [importing.md](importing.md).
 3. **Termbase**: where most of the work happens. Its tab row starts with the **Source · es | Target · it** switch, then that side's tools, then *Termbase* and *Translations*, which cover both sides. Switching side keeps the same tool, and the side is in the address (`?side=target`), so a reload or a shared link keeps it. The header shows *{settled} of {total} settled* with a bar.
-   - **Source side**: explore the texts to translate (Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms, Candidates, *Job*) and add terms with *+ Term*. The confirmation offers *Translate now*, which opens the Translations bench on the new entry.
+   - **Source side**: explore the texts to translate (Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms, Candidates) and add terms with *+ Term*. The confirmation offers *Translate now*, which opens the Translations bench on the new entry.
    - **Target side**: add reference documents (*Documents*), then explore them for how each concept is said. A word here becomes a candidate translation, never a new term: *Add as candidate for…* picks the entry (by default the one last opened on the bench), and *Open on the bench* goes there.
    - **Translations**: compare each entry's candidates in the Target documents and settle them ([termbase.md](termbase.md#translations)).
    - Click any word in a table to open its concordance on the same side. Every table: sort by header, *Filter in results*, CSV export. Tables over 400 rows render only visible rows; sorting, filtering and keyboard act on all rows.
@@ -93,7 +93,7 @@ Screen details: [analysis.md](analysis.md).
   | large | 1,000,000 or more | every analysis |
 
   On the Target side, click the pill for the readiness list and the words left to the next band. It turns amber in the small band, or when one document holds more than 40% of the words (with at least 2 documents): its wording will dominate the lists. *Esc* or a click outside closes it.
-- **Document filter**: the *All documents* pill at the right of the context header on every analysis screen and the Job screen. It reads *N of M documents* when active; each active part also shows as a chip with a remove button. The pill opens a panel with *Tags*, *Type*, *From*, *To*, the summary, *Clear* (when a filter is active) and *Done* (*Esc* or a click outside closes it).
+- **Document filter**: the *All documents* pill at the right of the context header on every analysis screen. It reads *N of M documents* when active; each active part also shows as a chip with a remove button. The pill opens a panel with *Tags*, *Type*, *From*, *To*, the summary, *Clear* (when a filter is active) and *Done* (*Esc* or a click outside closes it).
   - It persists when you move between screens and resets when you switch side or project. Changing it does not re-run a search: search again.
   - Criteria: all given tags, a text type, a date range.
   - Everything is recomputed on the subset: sizes behind *per million*, *Docs %*, collocation statistics, keyness. The reference corpus stays whole.

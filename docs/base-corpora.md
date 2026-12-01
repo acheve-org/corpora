@@ -6,7 +6,6 @@ A base corpus is a general-language reference, one per language. It answers: is 
 - Used by:
   - **Keyness**: default reference (another corpus can be chosen).
   - **Frequency, Collocations**: tick *compare with base corpus* to add *Base per M*.
-  - **Job analysis**: key terms.
 
 ## Importing
 

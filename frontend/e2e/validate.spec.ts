@@ -53,4 +53,14 @@ test('validate a translation: a forbidden term is flagged and highlighted, the s
   await expect(page.getByRole('row').filter({ hasText: 'pies de gato' })).toContainText('forbidden used');
   await expect(page.getByText('The text was not kept.')).toBeVisible();
   await expect(text.locator('.hit-forbidden')).toHaveCount(0);
+
+  // The saved report downloads as one workbook, and can be deleted for good.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Excel', exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('validation-report.xlsx');
+  await page.getByRole('button', { name: /^Delete report/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Saved reports')).toHaveCount(0);
 });

@@ -18,7 +18,7 @@ translation in your own tool.
 | Field | Content |
 |---|---|
 | Source text | **Whole document** (default): one of the live documents of the project's Source side. **Pasted passage**: the part of the source that was translated, for a partial translation. |
-| Translation | Upload (DOCX, PDF, TXT, HTML…, the same formats and limits as Job) or paste. It must be in the project's target language. The language check applies, with the same *analyse even if the language looks wrong* override as Job. |
+| Translation | Upload (DOCX, PDF, ODT, RTF, XLSX, CSV, TSV, XLIFF, SRT, VTT, TXT, Markdown, HTML; up to 25 MB, `MAX_UPLOAD_MB`) or paste. It must be in the project's target language. A language check applies; *analyse even if the language looks wrong* overrides it. |
 
 *Validate* runs as a background job, with progress in the status bar. The document filter does not apply here:
 the source is chosen explicitly.
@@ -97,7 +97,7 @@ Words and 2–4-word phrases of the translation with little or no evidence in th
 - *Save report* stores the **findings only**: the summary counts, the termbase rows, the corpus evidence, the source
   label (the document title, or "pasted passage, N words"), the translation's file name (or "pasted text") and the
   date (the screen words these labels in the interface language). **No text is stored**, neither source nor translation, and there is no "keep the text" option.
-- Saved validation reports are listed on the Validate screen only (Job lists only Job reports). *Open* restores
+- Saved validation reports are listed on the Validate screen. *Open* restores
   the tables; the highlighted-text panel says "The text was not kept."
 - *Excel: whole report* (and *Excel* on a saved report) downloads a workbook: a Summary sheet, *Termbase check* and
   *Corpus evidence*.
