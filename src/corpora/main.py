@@ -50,6 +50,7 @@ from . import (
     termexport,
     termhits,
     termimport,
+    textedit,
     tmxexport,
     translations,
     trash,
@@ -1455,6 +1456,7 @@ def get_document(doc_id: int):
         doc = dict(row)
         doc.pop("fingerprint")      # internal: binary sketch and line hashes, not for the API
         doc.pop("line_hashes")
+        doc["can_revert"] = doc.pop("prev_text") is not None
         return {**doc, "tags": tags}
 
 
@@ -1558,6 +1560,53 @@ def delete_document(doc_id: int):
     """Moves the document to the Trash (its metadata and aligned-partner link are kept for a restore)."""
     with db.session() as conn:
         trash.trash_documents(conn, [doc_id])
+
+
+class DocText(BaseModel):
+    text: str
+
+
+def _reindex(corpus_id: int, doc_id: int, title: str) -> JSONResponse:
+    def work(job: importer.Job) -> dict:
+        with db.session() as conn:
+            return {"updated": int(importer.reannotate_document(conn, doc_id, job.set_progress))}
+    job = importer.submit(corpus_id, "reannotate", title, work)
+    return JSONResponse({"job_id": job.id}, status_code=202)
+
+
+@app.post("/api/documents/{doc_id}/text")
+def edit_document_text(doc_id: int, body: DocText):
+    """Replace the document's text (the old one is kept for one revert) and re-index it in a background job:
+    202 + {job_id}. The same text answers 200 + {job_id: null}. Refused like an import: too short or large (400,
+    413), identical to another document of the corpus (409 `duplicate`), and for an aligned document, a
+    different number of lines (400 `line_count`)."""
+    with db.session() as conn:
+        try:
+            if not textedit.set_text(conn, doc_id, body.text):
+                return {"job_id": None}
+            corpus_id = textedit.corpus_of(conn, doc_id)
+            title = conn.execute("SELECT title FROM documents WHERE id=?", (doc_id,)).fetchone()[0]
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except importer.ImportRejected as exc:
+            raise HTTPException(exc.status, {"message": exc.message, "code": exc.code}) from exc
+    return _reindex(corpus_id, doc_id, title)
+
+
+@app.post("/api/documents/{doc_id}/revert")
+def revert_document_text(doc_id: int):
+    """Go back to the text before the last edit (a second revert undoes the revert) and re-index: 202 + {job_id}.
+    404 when the document has never been edited."""
+    with db.session() as conn:
+        try:
+            textedit.revert(conn, doc_id)
+            corpus_id = textedit.corpus_of(conn, doc_id)
+            title = conn.execute("SELECT title FROM documents WHERE id=?", (doc_id,)).fetchone()[0]
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except importer.ImportRejected as exc:
+            raise HTTPException(exc.status, {"message": exc.message, "code": exc.code}) from exc
+    return _reindex(corpus_id, doc_id, title)
 
 
 @app.get("/api/corpora/{corpus_id}/facets")

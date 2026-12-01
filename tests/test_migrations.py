@@ -235,6 +235,12 @@ def test_v18_adds_target_context_and_evidence(tmp_path):
     conn.execute("INSERT INTO projects (id, name, src_lang, tgt_lang) VALUES (1, 'Acme', 'es', 'it')")
     conn.execute("INSERT INTO terms (project_id, src_lang, tgt_lang, src_term) VALUES (1, 'es', 'it', 'casa')")
     conn.commit()
-    assert db.migrate(conn) == db.SCHEMA_VERSION == 18
+    assert db.migrate(conn) == db.SCHEMA_VERSION
     assert {"tgt_context", "evidence"} <= columns(conn, "terms")
     assert tuple(conn.execute("SELECT tgt_context, evidence FROM terms").fetchone()) == ("", "")
+
+
+def test_v19_adds_prev_text(tmp_path):
+    conn = at_version(tmp_path / "e.db", 18)
+    assert db.migrate(conn) == db.SCHEMA_VERSION == 19
+    assert "prev_text" in columns(conn, "documents")
