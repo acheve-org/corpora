@@ -29,11 +29,27 @@
   let opts = $state<FindOptions>({ regex: false, matchCase: false, wholeWord: false });
   let current = $state(0);
   let area = $state<HTMLTextAreaElement>();
+  // The highlights: a layer behind the (transparent) text box with the same text and layout, matches marked.
+  let backdrop = $state<HTMLElement>();
   let findEl = $state<HTMLInputElement>();
   let stopWatch: (() => void) | null = null;
 
   const pattern = $derived(buildPattern(query, opts));
   const found = $derived(pattern instanceof RegExp ? findAll(text, pattern) : []);
+  /** The text cut into plain runs and matches (`i`: the match's place, null for plain text). */
+  const pieces = $derived.by(() => {
+    const out: { text: string; i: number | null }[] = [];
+    let at = 0;
+    found.forEach((m, i) => {
+      if (m.start > at) out.push({ text: text.slice(at, m.start), i: null });
+      out.push({ text: text.slice(m.start, m.end), i });
+      at = m.end;
+    });
+    // a final line break: the text box keeps an empty last line after a trailing newline, so must the layer
+    out.push({ text: text.slice(at) + '\n', i: null });
+    return out;
+  });
+  const shown = $derived(found.length ? Math.min(current, found.length - 1) : -1);
   const changed = $derived(original !== null && text !== original);
   const status = $derived(
     pattern === 'invalid'
@@ -73,13 +89,19 @@
     await tick();
     const m = found[i];
     if (!m || !area) return;
-    area.focus({ preventScroll: true });
     area.setSelectionRange(m.start, m.end);
-    // put the match in the middle: measure the line by the share of the text before it
-    const before = text.slice(0, m.start).split('\n').length - 1;
-    const lines = text.split('\n').length;
-    area.scrollTop = Math.max(0, (before / lines) * area.scrollHeight - area.clientHeight / 2);
+    // put the match in the middle, measured on its highlight (same layout as the text box)
+    const mark = backdrop?.querySelector<HTMLElement>('mark.current');
+    if (mark) area.scrollTop = Math.max(0, mark.offsetTop - area.clientHeight / 2);
+    syncScroll();
     findEl?.focus({ preventScroll: true });
+  }
+
+  function syncScroll(): void {
+    if (area && backdrop) {
+      backdrop.scrollTop = area.scrollTop;
+      backdrop.scrollLeft = area.scrollLeft;
+    }
   }
 
   function step(by: 1 | -1): void {
@@ -164,13 +186,17 @@
       <Button disabled={!found.length || saving} onclick={replaceEvery}>{t('edit.replaceAll')}</Button>
     </span>
   </div>
+  <div class="field">
+  <div class="backdrop" bind:this={backdrop} aria-hidden="true">{#each pieces as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === shown}>{p.text}</mark>{/if}{/each}</div>
   <textarea
     bind:this={area}
     bind:value={text}
+    onscroll={syncScroll}
     readonly={original === null || saving}
     spellcheck="false"
     aria-label={t('edit.textLabel')}
   ></textarea>
+  </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="foot">
     <span class="hint">{saving ? t('edit.saving') : ''}</span>
@@ -220,14 +246,54 @@
     gap: var(--s-2);
     margin-left: auto;
   }
+  /* The text box and its highlight layer share one box: same font, padding, border and wrapping, so every mark
+     sits under its characters. Neither can be resized on its own. */
+  .field {
+    position: relative;
+    height: 60vh;
+    background: var(--panel);
+    border-radius: var(--radius);
+  }
+  .backdrop,
   textarea {
-    width: 100%;
-    min-height: 60vh;
-    resize: vertical;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: var(--s-3);
+    border: 1px solid transparent;
+    box-sizing: border-box;
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fs-small);
     line-height: 1.6;
-    box-sizing: border-box;
+    letter-spacing: normal;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: normal;
+    tab-size: 4;
+    overflow-y: scroll;
+    overflow-x: hidden;
+  }
+  .backdrop {
+    color: transparent;
+    pointer-events: none;
+  }
+  textarea {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    background: transparent;
+    color: var(--fg);
+    border-radius: var(--radius);
+    border-color: var(--line);
+  }
+  .backdrop mark {
+    color: transparent;
+    background: var(--hit-query-bg);
+    border-radius: var(--radius);
+  }
+  .backdrop mark.current {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
   }
   .error {
     margin: 0;

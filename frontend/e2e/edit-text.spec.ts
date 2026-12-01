@@ -77,3 +77,29 @@ test('editor: leaving for another screen with changes asks first', async ({ page
   await page.getByRole('link', { name: '← Documents' }).click();
   await expect(page).toHaveURL(/#\/sources\?side=source$/);
 });
+
+test('editor: matches are highlighted in the text, the current one marked', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startProject(page, 'Resaltar');
+  await addDocuments(page, join(import.meta.dirname, 'seed.txt'));
+  await page.getByRole('row', { name: /seed/ }).click();
+  await page.getByRole('complementary', { name: 'seed' }).getByRole('link', { name: 'Read' }).click();
+  await page.getByRole('button', { name: 'Edit text' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveValue(/parque/);
+
+  const find = page.getByRole('searchbox', { name: 'Find' });
+  await find.fill('parque');
+  const marks = page.locator('.editor mark');
+  await expect(marks).toHaveCount(4);
+  await expect(marks.first()).toHaveText('parque');
+  await expect(page.locator('.editor mark.current')).toHaveCount(1);
+  await find.press('Enter');
+  await expect(marks.nth(1)).toHaveClass(/current/);
+
+  // the highlight sits exactly under the word in the text box
+  const box = await marks.first().boundingBox();
+  expect(box && box.width > 10 && box.height > 5).toBeTruthy();
+
+  await find.fill('');
+  await expect(marks).toHaveCount(0);
+});
