@@ -1920,6 +1920,19 @@ def list_terms(project: str = "", status: str = "", q: str = "", limit: int = Qu
         raise _term_error(exc) from exc
 
 
+@app.get("/api/terms/lemma-matches")
+def term_lemma_matches(project_id: int, src_term: str = Query("", max_length=200), exclude_id: int | None = None):
+    """The project's entries whose source term has the same lemmas as `src_term` (asked while the term is typed),
+    and `lemma`: the lemma form of a single inflected word ("paredes" -> "pared"), else null."""
+    with db.session() as conn:
+        project = _project(conn, project_id)
+        if not src_term.strip():
+            return {"lemma": None, "matches": []}
+        return {"lemma": termbase.suggested_lemma(src_term, project["src_lang"]),
+                "matches": termbase.lemma_matches(conn, project_id, project["src_lang"], project["tgt_lang"],
+                                                  src_term, exclude_id=exclude_id)}
+
+
 @app.post("/api/terms", status_code=201)
 def create_term(body: TermIn):
     with db.session() as conn:
@@ -1932,6 +1945,11 @@ def create_term(body: TermIn):
             raise _term_error(exc) from exc
         termbase.drop_trashed_twin(conn, body.project_id, entry["src_lang"], entry["tgt_lang"], entry["src_term"],
                                    entry["tgt_term"])
+        try:
+            termbase.check_lemma_duplicate(conn, body.project_id, entry["src_lang"], entry["tgt_lang"],
+                                           entry["src_term"], entry["tgt_term"])
+        except termbase.TermConflict as exc:
+            raise HTTPException(409, _TERM_CONFLICT) from exc
         try:
             concept = termbase.assign_concept(conn, body.project_id, entry["src_lang"], entry["tgt_lang"],
                                               entry["src_term"], body.concept_id)
@@ -2007,6 +2025,12 @@ def update_term(term_id: int, body: TermPatch):
             merged = {**dict(row), **changes}
             termbase.drop_trashed_twin(conn, row["project_id"], merged["src_lang"], merged["tgt_lang"],
                                        merged["src_term"], merged["tgt_term"], keep_id=term_id)
+            if "src_term" in changes or "tgt_term" in changes:
+                try:
+                    termbase.check_lemma_duplicate(conn, row["project_id"], merged["src_lang"], merged["tgt_lang"],
+                                                   merged["src_term"], merged["tgt_term"], exclude_id=term_id)
+                except termbase.TermConflict as exc:
+                    raise HTTPException(409, _TERM_CONFLICT) from exc
             try:
                 conn.execute(f"UPDATE terms SET {cols}, updated=CURRENT_TIMESTAMP WHERE id=?",
                              [*changes.values(), term_id])

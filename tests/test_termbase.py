@@ -394,3 +394,45 @@ def test_check_lemma_duplicate_same_translation_any_case(client):
         with pytest.raises(termbase.TermConflict):
             termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "muro")
         termbase.check_lemma_duplicate(conn, pid, "es", "it", "paredes", "parete")
+
+
+def test_lemma_lookup_reports_matches_and_the_lemma(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    r = client.get("/api/terms/lemma-matches", params={"project_id": pid, "src_term": "paredes"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["lemma"] == "pared"
+    assert [(m["src_term"], m["tgt_term"]) for m in body["matches"]] == [("pared", "muro")]
+    blank = client.get("/api/terms/lemma-matches", params={"project_id": pid, "src_term": "  "}).json()
+    assert blank == {"lemma": None, "matches": []}
+    assert client.get("/api/terms/lemma-matches", params={"project_id": 999999, "src_term": "x"}).status_code == 404
+
+
+def test_same_lemma_same_translation_is_refused(client):
+    term(client, src_term="pared", tgt_term="muro")
+    r = term(client, src_term="paredes", tgt_term="MURO")
+    assert r.status_code == 409 and r.json()["detail"] == "This term and translation are already in the termbase"
+
+
+def test_same_lemma_other_translation_is_a_synonym(client):
+    a = term(client, src_term="pared", tgt_term="muro").json()
+    b = term(client, src_term="paredes", tgt_term="parete")
+    assert b.status_code == 201 and b.json()["concept_id"] == a["concept_id"]
+
+
+def test_two_untranslated_forms_are_duplicates(client):
+    assert term(client, src_term="pared", tgt_term="", status="candidate").status_code == 201
+    assert term(client, src_term="paredes", tgt_term="", status="candidate").status_code == 409
+
+
+def test_editing_keeps_its_own_lemma(client):
+    tid = term(client, src_term="pared", tgt_term="muro").json()["id"]
+    assert client.patch(f"/api/terms/{tid}", json={"notes": "x"}).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={"src_term": "paredes"}).status_code == 200
+
+
+def test_editing_into_a_lemma_duplicate_is_refused(client):
+    term(client, src_term="pared", tgt_term="muro")
+    tid = term(client, src_term="tabique", tgt_term="muro").json()["id"]
+    assert client.patch(f"/api/terms/{tid}", json={"src_term": "paredes"}).status_code == 409
