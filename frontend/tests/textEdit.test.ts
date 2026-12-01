@@ -45,6 +45,16 @@ describe('textEdit', () => {
     expect(replaceAll('abc', pattern('x*', rx), '-')).toEqual({ text: 'abc', count: 0 });
   });
 
+  it('steps over a whole character after an empty match (emoji, math letters)', () => {
+    expect(findAll('😀', pattern('\\s*', rx))).toEqual([]);
+    expect(findAll('a 😀 b', pattern('\\s*', rx))).toEqual([
+      { start: 1, end: 2 },
+      { start: 4, end: 5 },
+    ]);
+    expect(findAll('😀x', pattern('x*', rx))).toEqual([{ start: 2, end: 3 }]);
+    expect(replaceAll('𝑥 y', pattern('(?:)', rx), '-')).toEqual({ text: '𝑥 y', count: 0 });
+  });
+
   it('removes matches with an empty replacement', () => {
     expect(replaceAll('a NOISE b NOISE', pattern('NOISE'), '')).toEqual({ text: 'a  b ', count: 2 });
   });

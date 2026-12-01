@@ -55,3 +55,25 @@ test('editor: Cancel with changes asks before discarding them', async ({ page })
   await ask.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByText(/El parque eólico de la sierra/)).toBeVisible();
 });
+
+test('editor: leaving for another screen with changes asks first', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startProject(page, 'Salir');
+  await addDocuments(page, join(import.meta.dirname, 'seed.txt'));
+  await page.getByRole('row', { name: /seed/ }).click();
+  await page.getByRole('complementary', { name: 'seed' }).getByRole('link', { name: 'Read' }).click();
+  await page.getByRole('button', { name: 'Edit text' }).click();
+  const editor = page.getByRole('textbox', { name: 'Document text' });
+  await editor.fill('Un texto distinto y bastante largo para el documento.');
+
+  // declining keeps the editor and the edits
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('link', { name: '← Documents' }).click();
+  await expect(editor).toHaveValue('Un texto distinto y bastante largo para el documento.');
+  await expect(page).toHaveURL(/#\/sources\/read\?doc=\d+/);
+
+  // accepting leaves
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('link', { name: '← Documents' }).click();
+  await expect(page).toHaveURL(/#\/sources\?side=source$/);
+});

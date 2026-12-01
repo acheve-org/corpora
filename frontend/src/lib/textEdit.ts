@@ -27,7 +27,9 @@ function* matches(text: string, re: RegExp): Generator<RegExpExecArray> {
   const r = new RegExp(re.source, re.flags);
   for (let m = r.exec(text); m; m = r.exec(text)) {
     if (m[0] === '') {
-      r.lastIndex += 1; // an empty match is skipped, never replaced
+      // an empty match is skipped, never replaced: step over one whole character (two code units for an emoji,
+      // or the `u` flag puts lastIndex back at its start and the same empty match comes forever)
+      r.lastIndex = m.index + ((text.codePointAt(m.index) ?? 0) > 0xffff ? 2 : 1);
       continue;
     }
     yield m;

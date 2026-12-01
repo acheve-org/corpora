@@ -82,3 +82,38 @@ def test_aligned_document_keeps_line_count(client):
     lines = text.split("\n")
     r = edit(client, d["id"], "\n".join(lines[:-1]))
     assert r.status_code == 400 and r.json()["detail"]["code"] == "line_count"
+
+
+def test_failed_reindex_changes_nothing(client, doc, monkeypatch):
+    """The text is stored with its new tokens or not at all: a failed re-index leaves the document as it was."""
+    from corpora import nlp
+
+    cid, doc_id = doc
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("model crashed")
+    monkeypatch.setattr(nlp, "annotate", broken)
+    r = edit(client, doc_id, CLEAN)
+    assert r.status_code == 202
+    job = next(j for j in wait_for_jobs(client, cid) if j["id"] == r.json()["job_id"])
+    assert job["status"] == "error"
+    got = client.get(f"/api/documents/{doc_id}").json()
+    assert got["text"] == NOISY and got["can_revert"] is False
+    monkeypatch.undo()
+    assert len(hits(client, cid, "RUIDOXYZ")) == 3
+    finish(client, cid, edit(client, doc_id, CLEAN))                  # the same save works once the model is back
+    assert hits(client, cid, "RUIDOXYZ") == []
+
+
+def test_edited_tmx_segment_drops_its_stale_markup(client):
+    from .test_tmxexport import MARKED
+    es, it = make_corpus(client, "es", "ES side"), make_corpus(client, "it", "IT side")
+    import_tmx(client, es, MARKED, partner_corpus_id=it)
+    assert wait_for_jobs(client, es)[0]["status"] == "done"
+    d = next(x for x in client.get(f"/api/corpora/{es}/documents").json() if x["segmented"])
+    text = client.get(f"/api/documents/{d['id']}").json()["text"]
+    assert "Firme el contrato hoy." in text
+    finish(client, es, edit(client, d["id"], text.replace("Firme el contrato hoy.", "Firme el acuerdo hoy.")))
+    tmx_out = client.get(f"/api/corpora/{es}/export-tmx").text
+    assert "acuerdo" in tmx_out and "contrato<" not in tmx_out and ">contrato" not in tmx_out
+    assert '<ph x="1">{1}</ph>' in tmx_out                              # untouched segments keep their markup

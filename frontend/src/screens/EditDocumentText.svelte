@@ -4,6 +4,7 @@
   import { fmt, t } from '../lib/i18n';
   import { followJob } from '../lib/jobs.svelte';
   import { messages } from '../lib/messages.svelte';
+  import { setLeaveGuard } from '../lib/router.svelte';
   import { buildPattern, findAll, replaceAll, replaceAt, type FindOptions } from '../lib/textEdit';
   import Button from '../lib/ui/Button.svelte';
   import Dialog from '../lib/ui/Dialog.svelte';
@@ -54,7 +55,17 @@
       .catch((err) => (error = err instanceof Error ? err.message : String(err)));
   });
 
-  onDestroy(() => stopWatch?.());
+  // Unsaved edits: leaving for another screen asks first, and so does reloading or closing the tab.
+  const unsaved = () => changed && !saving;
+  setLeaveGuard(() => !unsaved() || window.confirm(t('edit.discard')));
+  function onBeforeUnload(e: BeforeUnloadEvent): void {
+    if (unsaved()) e.preventDefault();
+  }
+
+  onDestroy(() => {
+    stopWatch?.();
+    setLeaveGuard(null);
+  });
 
   /** Selects match `i` in the text and scrolls it into view, leaving the focus in the find box. */
   async function show(i: number): Promise<void> {
@@ -127,6 +138,8 @@
     else onclose(false);
   }
 </script>
+
+<svelte:window onbeforeunload={onBeforeUnload} />
 
 <div class="editor">
   <div class="bar" role="search">
