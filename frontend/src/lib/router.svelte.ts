@@ -85,6 +85,18 @@ function forgetProjectIds(e: Event): void {
 
 window.addEventListener(CORPUS_CHANGED, forgetProjectIds);
 
+// A screen with unsaved work (the text editor) can hold the user on it: `false` from the guard cancels the move.
+let leaveGuard: (() => boolean) | null = null;
+
+/** Sets (or, with null, clears) the guard asked before the route changes. */
+export function setLeaveGuard(guard: (() => boolean) | null): void {
+  leaveGuard = guard;
+}
+
+const mayLeave = (): boolean => leaveGuard === null || leaveGuard();
+// The address `go` already asked about: its own hashchange doesn't ask again.
+let approved: string | null = null;
+
 function sync(): void {
   // The working corpus follows the new address before the screen is rebuilt for it: a remounted screen's autoRun then
   // waits for that side's corpus (`select` clears `loaded` at once) instead of running on the side being left.
@@ -95,7 +107,16 @@ function sync(): void {
   remember(r.screen, r.params);
 }
 
-window.addEventListener('hashchange', sync);
+window.addEventListener('hashchange', (e: HashChangeEvent) => {
+  const asked = approved !== null && approved === window.location.hash;
+  approved = null;
+  if (!asked && !mayLeave()) {
+    // stay: put the address back without a new history entry (and without another hashchange)
+    history.replaceState(history.state, '', new URL(e.oldURL).hash || '#');
+    return;
+  }
+  sync();
+});
 
 /**
  * The side is part of a side-scoped screen's address, not one of its options: a screen saving its own options
@@ -108,7 +129,10 @@ function keepSide(screen: ScreenId, params: Record<string, string>): Record<stri
 }
 
 export function go(screen: ScreenId, params: Record<string, string> = {}): void {
-  window.location.hash = hrefFor(screen, keepSide(screen, params));
+  if (!mayLeave()) return;
+  const href = hrefFor(screen, keepSide(screen, params));
+  window.location.hash = href;
+  approved = window.location.hash;
   sync();
 }
 

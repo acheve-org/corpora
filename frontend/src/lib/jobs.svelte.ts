@@ -106,6 +106,16 @@ export function watchJobs(corpusId: number, onDone: () => void, opts: WatchOptio
   return stop;
 }
 
+/** Follows one just-submitted job of a corpus: `onEnd(null)` when it is done, `onEnd(message)` when it failed.
+ *  Returns the stop function. */
+export function followJob(corpusId: number, jobId: number, onEnd: (error: string | null) => void): () => void {
+  let last: Job | undefined;
+  return watchJobs(corpusId, () => onEnd(last?.status === 'error' ? last.error || t('edit.failed') : null), {
+    started: true,
+    onUpdate: (list) => (last = list.find((j) => j.id === jobId) ?? last),
+  });
+}
+
 // ------------------------------------------------------------------ app-level tracking
 /**
  * Fired on window when the tracked jobs of a corpus have finished; `detail.id` is the corpus.

@@ -564,6 +564,8 @@ export interface DocContext {
     tags: string[];
     tokens: number;
     aligned: boolean;
+    /** The text was edited and can go back to the one before the last edit. */
+    can_revert?: boolean;
   };
   blocks: DocContextBlock[];
   more_before: boolean;

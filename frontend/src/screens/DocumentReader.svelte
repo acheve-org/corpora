@@ -1,9 +1,10 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ApiError, del, get } from '../lib/api';
+  import { ApiError, del, get, post } from '../lib/api';
   import { corpusStore } from '../lib/corpus.svelte';
   import { findText } from '../lib/findText';
   import { fmt, t } from '../lib/i18n';
+  import { followJob } from '../lib/jobs.svelte';
   import { messages } from '../lib/messages.svelte';
   import { go, route, sideParams } from '../lib/router.svelte';
   import type { Doc, DocBlocks, Facets } from '../lib/types';
@@ -12,6 +13,7 @@
   import Dialog from '../lib/ui/Dialog.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
   import EditDocumentDialog from './EditDocumentDialog.svelte';
+  import EditDocumentText from './EditDocumentText.svelte';
 
   const PAGE = 100;
 
@@ -39,6 +41,11 @@
   // Remove: asks first, then moves the document to the Trash and goes back to Sources.
   let delOpen = $state(false);
   let removing = $state(false);
+  // Edit text: the editor replaces the reading view until it is closed. Revert asks first, then re-indexes.
+  let textEditing = $state(false);
+  let revertOpen = $state(false);
+  let reverting = $state(false);
+  let stopRevert: (() => void) | null = null;
   // Answers for a document left behind (or a page asked before it) are dropped.
   let seq = 0;
   // The page request on its way, so that loading the whole document waits for it instead of asking twice.
@@ -120,6 +127,8 @@
       loading = false;
       editOpen = false;
       delOpen = false;
+      textEditing = false;
+      revertOpen = false;
       pageError = null;
       query = '';
       current = 0;
@@ -131,6 +140,9 @@
     return () => {
       seq++;
       inflight = null;
+      stopRevert?.();
+      stopRevert = null;
+      reverting = false;
     };
   });
 
@@ -247,6 +259,44 @@
     }
   }
 
+  /** Loads the document again from its first page (its text changed). */
+  function reloadText(): void {
+    if (docId === null) return;
+    const n = ++seq;
+    blocks = [];
+    total = 0;
+    current = 0;
+    inflight = null;
+    void requestPage(docId, n, 0);
+  }
+
+  function closeEditor(saved: boolean): void {
+    textEditing = false;
+    if (!saved) return;
+    messages.say(t('edit.savedOk'), 'ok');
+    reloadText();
+  }
+
+  async function confirmRevert(): Promise<void> {
+    const d = doc;
+    revertOpen = false;
+    if (!d || reverting) return;
+    reverting = true;
+    try {
+      const r = await post<{ job_id: number }>(`/api/documents/${d.id}/revert`);
+      stopRevert = followJob(d.corpus_id, r.job_id, (err) => {
+        reverting = false;
+        stopRevert = null;
+        if (err !== null) return fail(err);
+        messages.say(t('edit.reverted'), 'ok');
+        reloadText();
+      });
+    } catch (err) {
+      reverting = false;
+      fail(err);
+    }
+  }
+
   async function reloadMeta(): Promise<void> {
     const d = doc;
     if (!d) return;
@@ -270,7 +320,7 @@
   {:else if doc}
     <div class="rhead">
       <h2>{doc.title}</h2>
-      <div class="tools">
+      {#if !textEditing}<div class="tools">
         <span class="find">
           <input
             type="search"
@@ -282,14 +332,21 @@
           />
           <span class="find-count" aria-live="polite">{findStatus}</span>
         </span>
+        <Button onclick={() => (textEditing = true)} disabled={reverting}>{t('edit.text')}</Button>
+        {#if doc.can_revert}
+          <Button onclick={() => (revertOpen = true)} pending={reverting} disabled={reverting}>{t('edit.revert')}</Button>
+        {/if}
         <Button onclick={openEdit}>{t('src.edit')}</Button>
         <Button variant="danger" disabled={removing} onclick={() => (delOpen = true)}>{t('src.remove')}</Button>
-      </div>
+      </div>{/if}
     </div>
     <p class="meta">
       {#each metaParts as m, i (i)}<span>{m}</span>{/each}
       {#if doc.aligned}<Badge kind="approved" label={t('src.check.aligned')} />{/if}
     </p>
+    {#if textEditing}
+      <EditDocumentText docId={doc.id} corpusId={doc.corpus_id} onclose={closeEditor} />
+    {:else}
     <div class="text" bind:this={textEl}>
       {#if doc.aligned}
         <ol class="pairs">
@@ -316,6 +373,7 @@
       {/if}
       <p class="loading" role="status">{loading && blocks.length ? t('reader.loadingMore') : ''}</p>
     </div>
+    {/if}
   {/if}
 </div>
 
@@ -326,6 +384,14 @@
   {#snippet footer()}
     <Button onclick={() => (delOpen = false)}>{t('common.cancel')}</Button>
     <Button variant="danger" onclick={confirmDelete}>{t('src.remove')}</Button>
+  {/snippet}
+</Dialog>
+
+<Dialog bind:open={revertOpen} title={t('edit.revertAsk')}>
+  <p class="confirm">{t('edit.revertBody')}</p>
+  {#snippet footer()}
+    <Button onclick={() => (revertOpen = false)}>{t('common.cancel')}</Button>
+    <Button variant="primary" onclick={confirmRevert}>{t('edit.revert')}</Button>
   {/snippet}
 </Dialog>
 

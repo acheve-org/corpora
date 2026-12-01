@@ -326,9 +326,15 @@ ALTER TABLE terms ADD COLUMN tgt_context TEXT NOT NULL DEFAULT '';
 ALTER TABLE terms ADD COLUMN evidence TEXT NOT NULL DEFAULT '';
 """
 
+# --- v19: editing a document's text. `prev_text` is the text before the last edit, so one revert can undo it
+# (NULL = never edited).
+_V19 = """
+ALTER TABLE documents ADD COLUMN prev_text TEXT;
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [(1, _V1), (2, _V2), (3, _V3), (4, _V4), (5, _V5), (6, _V6), (7, _V7), (8, _V8),
                                      (9, _V9), (10, _V10), (11, _V11), (12, _V12), (13, _V13), (14, _V14), (15, _V15),
-                                     (16, _V16), (17, _V17), (18, _V18)]
+                                     (16, _V16), (17, _V17), (18, _V18), (19, _V19)]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

@@ -50,6 +50,7 @@ from . import (
     termexport,
     termhits,
     termimport,
+    textedit,
     tmxexport,
     translations,
     trash,
@@ -1455,6 +1456,7 @@ def get_document(doc_id: int):
         doc = dict(row)
         doc.pop("fingerprint")      # internal: binary sketch and line hashes, not for the API
         doc.pop("line_hashes")
+        doc["can_revert"] = doc.pop("prev_text") is not None
         return {**doc, "tags": tags}
 
 
@@ -1558,6 +1560,55 @@ def delete_document(doc_id: int):
     """Moves the document to the Trash (its metadata and aligned-partner link are kept for a restore)."""
     with db.session() as conn:
         trash.trash_documents(conn, [doc_id])
+
+
+class DocText(BaseModel):
+    text: str
+
+
+def _reindex(corpus_id: int, doc_id: int, title: str, change) -> JSONResponse:
+    """Runs `change(conn)` (which stores the new text) and the re-index in one transaction, in a job: a failure
+    keeps the document as it was."""
+    def work(job: importer.Job) -> dict:
+        with db.session() as conn:
+            change(conn)
+            return {"updated": int(importer.reannotate_document(conn, doc_id, job.set_progress))}
+    job = importer.submit(corpus_id, "reannotate", title, work)
+    return JSONResponse({"job_id": job.id}, status_code=202)
+
+
+def _checked(doc_id: int, check) -> tuple[int, str, object]:
+    """Runs `check(conn)` (the edit without storing it): its result, with the document's corpus and title.
+    Refusals are answered at once."""
+    with db.session() as conn:
+        try:
+            result = check(conn)
+            row = conn.execute("SELECT corpus_id, title FROM documents WHERE id=?", (doc_id,)).fetchone()
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except importer.ImportRejected as exc:
+            raise HTTPException(exc.status, {"message": exc.message, "code": exc.code}) from exc
+    return row["corpus_id"], row["title"], result
+
+
+@app.post("/api/documents/{doc_id}/text")
+def edit_document_text(doc_id: int, body: DocText):
+    """Replace the document's text (the old one is kept for one revert) and re-index it in a background job:
+    202 + {job_id}. Text and index change together: if the re-index fails, nothing changes. The same text answers
+    200 + {job_id: null}. Refused like an import: too short or large (400, 413), identical to another document of
+    the corpus (409 `duplicate`), and for an aligned document, a different number of lines (400 `line_count`)."""
+    corpus_id, title, changed = _checked(doc_id, lambda conn: textedit.set_text(conn, doc_id, body.text, False))
+    if not changed:
+        return {"job_id": None}
+    return _reindex(corpus_id, doc_id, title, lambda conn: textedit.set_text(conn, doc_id, body.text))
+
+
+@app.post("/api/documents/{doc_id}/revert")
+def revert_document_text(doc_id: int):
+    """Go back to the text before the last edit (a second revert undoes the revert) and re-index: 202 + {job_id}.
+    404 when the document has never been edited."""
+    corpus_id, title, _ = _checked(doc_id, lambda conn: textedit.revert(conn, doc_id, False))
+    return _reindex(corpus_id, doc_id, title, lambda conn: textedit.revert(conn, doc_id))
 
 
 @app.get("/api/corpora/{corpus_id}/facets")
