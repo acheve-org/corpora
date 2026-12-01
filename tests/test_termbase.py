@@ -436,3 +436,18 @@ def test_editing_into_a_lemma_duplicate_is_refused(client):
     term(client, src_term="pared", tgt_term="muro")
     tid = term(client, src_term="tabique", tgt_term="muro").json()["id"]
     assert client.patch(f"/api/terms/{tid}", json={"src_term": "paredes"}).status_code == 409
+
+
+def test_an_existing_lemma_duplicate_can_still_be_saved_from_the_dialog(client):
+    pid = default_project(client)
+    term(client, src_term="pared", tgt_term="muro")
+    with db.session() as conn:                     # a duplicate from before lemma matching
+        conn.execute("""INSERT INTO terms (project_id, src_lang, tgt_lang, src_term, tgt_term, status, concept_id)
+                        VALUES (?, 'es', 'it', 'paredes', 'muro', 'approved', 1)""", (pid,))
+        tid = conn.execute("SELECT id FROM terms WHERE src_term='paredes'").fetchone()[0]
+    draft = {"src_term": "paredes", "tgt_term": "muro", "status": "admitted", "notes": "fixed typo"}
+    assert client.patch(f"/api/terms/{tid}", json=draft).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "src_term": "Paredes", "tgt_term": "MURO"}).status_code \
+        == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "parete"}).status_code == 200
+    assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "muro"}).status_code == 409

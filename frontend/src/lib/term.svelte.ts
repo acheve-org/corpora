@@ -93,8 +93,8 @@ export const termStore = $state<{
   langs: Languages;
   /** Id of the entry being edited; null when adding. */
   editingId: number | null;
-  /** The edited entry's translation and target example as opened (see `setTranslation`). */
-  opened: { tgt_term: string; tgt_context: string };
+  /** The edited entry's source term, translation and target example as opened (see `setTranslation`). */
+  opened: { src_term: string; tgt_term: string; tgt_context: string };
   /** Distinct domains of the loaded termbase, offered as suggestions. */
   domains: string[];
   examples: Example[];
@@ -108,7 +108,7 @@ export const termStore = $state<{
   ctx: null,
   langs: {},
   editingId: null,
-  opened: { tgt_term: '', tgt_context: '' },
+  opened: { src_term: '', tgt_term: '', tgt_context: '' },
   domains: [],
   examples: [],
   examplesFor: '',
@@ -147,7 +147,7 @@ export function openTerm(args: OpenTermArgs): void {
     tgt_note: args.tgtNote ?? '',
   };
   termStore.editingId = args.id ?? null;
-  termStore.opened = { tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
+  termStore.opened = { src_term: args.source, tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
   termStore.ctx = editing || synonym
     ? {
         project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',

@@ -74,6 +74,15 @@ def check_lemma_duplicate(conn, project_id: int, src_lang: str, tgt_lang: str, s
             raise TermConflict("This term and translation are already in the termbase")
 
 
+def pair_changed(old_src: str, old_tgt: str, new_src: str, new_tgt: str, src_lang: str) -> bool:
+    """Whether an edit gives the entry another source lemma or another translation (any case): only then is it
+    checked for lemma duplicates, so an entry that already had one (from before lemma matching) can still be saved."""
+    if (old_tgt or "").lower() != (new_tgt or "").lower():
+        return True
+    keys = termhits.lemma_keys([old_src, new_src], src_lang)
+    return keys[old_src][1] != keys[new_src][1]
+
+
 def concept_index(conn, project_id: int, src_lang: str, tgt_lang: str) -> dict[str, int]:
     """Source lemma key -> concept of the first live entry (by id) with that key and a concept."""
     rows = [r for r in _live_rows(conn, project_id, src_lang, tgt_lang) if r["concept_id"] is not None]

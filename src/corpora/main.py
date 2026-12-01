@@ -2025,7 +2025,8 @@ def update_term(term_id: int, body: TermPatch):
             merged = {**dict(row), **changes}
             termbase.drop_trashed_twin(conn, row["project_id"], merged["src_lang"], merged["tgt_lang"],
                                        merged["src_term"], merged["tgt_term"], keep_id=term_id)
-            if "src_term" in changes or "tgt_term" in changes:
+            if termbase.pair_changed(row["src_term"], row["tgt_term"], merged["src_term"], merged["tgt_term"],
+                                     merged["src_lang"]):
                 try:
                     termbase.check_lemma_duplicate(conn, row["project_id"], merged["src_lang"], merged["tgt_lang"],
                                                    merged["src_term"], merged["tgt_term"], exclude_id=term_id)

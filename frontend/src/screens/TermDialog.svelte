@@ -76,8 +76,13 @@
       .map((m) => `${m.src_term} (${t(`term.status.${m.status}`)}${m.tgt_term ? ` → ${m.tgt_term}` : ''})`)
       .join(', '),
   );
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // Editing, the server checks only a changed term or translation: an entry that already had a duplicate still saves.
   const lemmaDuplicate = $derived(
-    termStore.lemma.matches.some((m) => m.tgt_term.trim().toLowerCase() === d.tgt_term.trim().toLowerCase()),
+    (termStore.editingId === null ||
+      !same(d.src_term, termStore.opened.src_term) ||
+      !same(d.tgt_term, termStore.opened.tgt_term)) &&
+      termStore.lemma.matches.some((m) => same(m.tgt_term, d.tgt_term)),
   );
 
   async function submit(e: SubmitEvent): Promise<void> {
