@@ -318,9 +318,9 @@ CREATE TRIGGER rejections_keep_project BEFORE UPDATE OF project_id ON term_rejec
 BEGIN SELECT RAISE(ABORT, 'a term needs a project'); END;
 """
 
-# --- v18: the Translations bench. `tgt_context` is an example sentence in the target language (the counterpart of
-# `context`). `evidence` is what the bench measured when the translation was decided: JSON {hits, docs, total_docs,
-# per_million, domain, measured}, '' when never measured. Only the bench writes it; /api/terms never accepts it.
+# --- v18: weighing translations. `tgt_context` is an example sentence in the target language (the counterpart of
+# `context`). `evidence` is what was measured when the translation was decided: JSON {hits, docs, total_docs,
+# per_million, domain, measured}, '' when never measured. /api/terms never accepts it.
 _V18 = """
 ALTER TABLE terms ADD COLUMN tgt_context TEXT NOT NULL DEFAULT '';
 ALTER TABLE terms ADD COLUMN evidence TEXT NOT NULL DEFAULT '';

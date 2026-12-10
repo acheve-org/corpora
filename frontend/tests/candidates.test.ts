@@ -236,7 +236,7 @@ describe('the Candidates screen', () => {
     expect(screen.queryByText(/Dropped words/)).not.toBeInTheDocument();
   });
 
-  it('on the Target side Accept adds the word as a candidate for an entry (one at a time), and Drop stays', async () => {
+  it('on the Target side Use for… adds the word as a candidate for an entry (one at a time), and Drop stays', async () => {
     corpusStore.currentId = 2;
     syncBasket();
     sendToCandidates([entry]);

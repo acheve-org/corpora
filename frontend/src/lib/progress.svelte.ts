@@ -31,7 +31,7 @@ function clear(): void {
 }
 
 let seq = 0;
-// Bumped when the bench hands over newer totals: a reload in flight then keeps those, and sets only the rest.
+// Bumped when the Termbase hands over newer totals: a reload in flight then keeps those, and sets only the rest.
 let totalsSeq = 0;
 
 /** Reloads the working project's progress (stale responses dropped). A failed load says nothing and keeps the marks. */

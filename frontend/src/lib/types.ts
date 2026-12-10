@@ -508,7 +508,7 @@ export interface DocBlocks {
 
 // ── Translations of the termbase ──
 
-/** What names a termbase concept on the bench: its first source term and the others. */
+/** What names a termbase concept: its first source term and the others. */
 export interface TranslationHeader {
   concept_id: number;
   src_term: string;

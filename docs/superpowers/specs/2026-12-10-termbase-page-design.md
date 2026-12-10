@@ -109,7 +109,7 @@ Ticking rows offers *Mark as synonyms* (two or more), *Status*, *Domain*, *Delet
 ### Target terms page
 
 - A word used as a translation **stays** in the list.
-- New *Used for* column; *Use for…* and *Remove* per row.
+- New *Used for* column; *Use for…*, *Drop/Restore* and *Remove* per row.
 - The tree's waiting count counts only unused words.
 
 ## Constraints

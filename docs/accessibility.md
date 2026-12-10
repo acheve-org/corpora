@@ -18,7 +18,7 @@ cd frontend && UPDATE_DOCS=1 npx vitest run contrast
 | Likely equivalent in the aligned text (a statistical guess) | `--hit-equiv-*` | **dotted underline** and a "guess" label |
 | Term from the termbase | `--hit-term-*` | **solid underline**; the approved translation in the tooltip |
 | Forbidden translation | `--hit-forbidden-*` | **strike-through** and a ⚠ sign before the word |
-| Candidate / approved / admitted / superseded / forbidden entry | `--status-*` and badges | the **status word** is always written; admitted has a dashed border, superseded is italic, forbidden is struck through |
+| Candidate / approved / admitted / superseded / forbidden entry | `--status-*` and badges | in badges and menus the **status word** is written; admitted has a dashed border, superseded is italic, forbidden is struck through. In the chips of *Terms & translations*, approved has a ✓ and forbidden is struck through (both also say the word to screen readers); the other statuses look alike and are read in the panel's menu |
 | Step 3's Source / Target / Termbase | `--accent`, `--area-target`, `--status-candidate`; in the rail `--rail-accent`, `-2`, `-3` | the **name** is written in the tree's group heading and in the line above the work area; the current page also has a left bar and bold text |
 
 - Hit colours: background + text colour, always used together; each pair is measured.
@@ -87,7 +87,7 @@ Thresholds: 4.5:1 = AA (normal text), 7:1 = AAA. All pairs are at least AA.
 ## Keyboard and screen readers
 
 - Every action has a keyboard path ([shortcuts](interface.md#keyboard); remappable).
-- Tables are real tables with sortable header buttons.
+- Tables are real tables with sortable header buttons (*Terms & translations* sorts with its *Sort by* list instead).
 - Dialogs are native modals: focus stays inside, Esc closes.
 - Status messages and the document summary use live regions.
 - Step 3's tree is nested lists of links in named groups, with the current page marked. In the narrow rail, step 3 says whether the full rail is open, and Escape closes it.
