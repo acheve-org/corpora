@@ -17,7 +17,7 @@ export type WorkFilter = 'open' | 'all';
 /** Every termbase status, superseded included, so a stored one is shown as it is. */
 export const TRANSLATION_STATUSES = ['candidate', 'approved', 'admitted', 'forbidden', 'superseded'] as const;
 
-/** At most this many candidates per entry (the server refuses the next one). */
+/** At most this many candidates per entry (the server refuses the next one), and per comparison. */
 export const MAX_CANDIDATES = 10;
 
 /** Lines of the selected candidate shown under the table. */
@@ -35,6 +35,13 @@ export const loadEntry = (project: number, concept: number) => get<TranslationEn
 
 export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>
   candidates.length ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows : [];
+
+/** Measures any number of translations, `MAX_CANDIDATES` a request, one request after another. */
+export async function targetHits(project: number, terms: string[], onrows: (rows: CompareRow[]) => void): Promise<void> {
+  for (let i = 0; i < terms.length; i += MAX_CANDIDATES) {
+    onrows(await compare(project, terms.slice(i, i + MAX_CANDIDATES)));
+  }
+}
 
 /** The server's coded refusals of a candidate or a synonym, said in the interface language. */
 const REFUSALS: Record<string, string> = {

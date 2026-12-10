@@ -62,7 +62,7 @@ function remember(screen: ScreenId, params: Record<string, string>): void {
 remember(initial.screen, initial.params);
 
 // Params that name something of one project (an entry on the bench, a document): another project has none of them.
-const PROJECT_IDS = ['concept', 'doc'];
+const PROJECT_IDS = ['concept', 'doc', 'translation'];
 
 const withoutIds = (params: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(params).filter(([k]) => !PROJECT_IDS.includes(k)));

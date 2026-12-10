@@ -3,16 +3,13 @@
   import { targetWords } from '../candidates.svelte';
   import { suggestions, termDraft, type Concept, type Translation } from '../concepts';
   import { languageName } from '../context.svelte';
-  import { corpusStore } from '../corpus.svelte';
   import { fmt, t } from '../i18n';
   import { messages } from '../messages.svelte';
-  import { go } from '../router.svelte';
   import { hrefFor } from '../routes';
   import { openTerm } from '../term.svelte';
   import {
     addCandidate,
     candidateError,
-    candidateLines,
     compare,
     joinConcepts,
     MAX_CANDIDATES,
@@ -21,7 +18,8 @@
     TRANSLATION_STATUSES,
     verdictKey,
   } from '../translations.svelte';
-  import type { CompareRow, ConcordanceLine, JoinResult, Project } from '../types';
+  import type { CompareRow, JoinResult, Project } from '../types';
+  import TranslationLines from './TranslationLines.svelte';
 
   /** The concept's translations: measured in the Target corpus, decided, added; and the lines of one of them. */
   interface Props {
@@ -48,17 +46,14 @@
   let measures = $state.raw<CompareRow[]>([]);
   let comparing = $state(false);
   const measured = $derived(new Map(measures.map((r) => [r.candidate.toLowerCase(), r])));
-  // The translation whose lines are shown (its key), and its lines.
+  // The translation whose lines are shown (its key).
   let shownKey = $state<string | null>(null);
-  let lines = $state.raw<ConcordanceLine[]>([]);
-  let linesTotal = $state(0);
   let draft = $state('');
   let addError = $state('');
   let adding = $state(false);
   let addBox: HTMLInputElement | undefined = $state();
   const removing: Record<string, true> = {}; // translations on their way out, by key
   let compareSeq = 0;
-  let linesSeq = 0;
   let gone = false;
   let joining = false;
 
@@ -76,42 +71,12 @@
       if (n !== compareSeq) return;
       measures = rows;
       const next = rows.find((r) => r.candidate.toLowerCase() === shownKey) ?? rows.find((r) => r.hits > 0);
-      if (next) void showLines(next.candidate);
-      else {
-        linesSeq++;
-        shownKey = null;
-        lines = [];
-      }
+      shownKey = next?.candidate.toLowerCase() ?? null;
     } catch (err) {
       if (n === compareSeq) messages.say(errMsg(err), 'err');
     } finally {
       if (n === compareSeq) comparing = false;
     }
-  }
-
-  async function showLines(term: string): Promise<void> {
-    const key = term.toLowerCase();
-    const n = ++linesSeq;
-    shownKey = key;
-    lines = [];
-    linesTotal = 0;
-    const row = measured.get(key);
-    if (!row || row.hits === 0) return;
-    try {
-      const res = await candidateLines(project.target_corpus_id, row.base_form);
-      if (n !== linesSeq) return;
-      lines = res.lines;
-      linesTotal = res.total;
-    } catch (err) {
-      if (n === linesSeq) messages.say(errMsg(err), 'err');
-    }
-  }
-
-  /** The Concordance of the Target side (the working side changes with it). */
-  async function openConcordance(query: string): Promise<void> {
-    const target = project.target_corpus_id;
-    if (corpusStore.currentId !== target) await corpusStore.select(target);
-    go('concordance', { q: query, unit: 'lemma', side: 'target' });
   }
 
   /** The button used may be gone with the change: the focus goes to the box rather than to the page. */
@@ -199,7 +164,6 @@
     // Answers still on their way are for a concept no longer shown.
     gone = true;
     compareSeq++;
-    linesSeq++;
   });
 </script>
 
@@ -224,7 +188,7 @@
           {@const also = others(x.key)}
           <tr class:shown={shownKey === x.key}>
             <td>
-              <button type="button" class="cname" aria-pressed={shownKey === x.key} onclick={() => void showLines(x.term)}
+              <button type="button" class="cname" aria-pressed={shownKey === x.key} onclick={() => (shownKey = x.key)}
                 >{x.term}</button
               >
               {#if r && r.base_form.toLowerCase() !== x.key}
@@ -349,31 +313,11 @@
 {/if}
 
 {#if shownKey}
-  {@const r = measured.get(shownKey)}
-  <section class="lines" aria-labelledby="{uid}-lines">
-    <div class="lh">
-      <h3 id="{uid}-lines">{t('tr.lines', { term: concept.translations.find((x) => x.key === shownKey)?.term ?? shownKey })}</h3>
-      {#if r && r.hits > 0}
-        <!-- A button, not a link: the address cannot carry the working side, so a new tab would search the current one. -->
-        <button type="button" class="cname more" onclick={() => void openConcordance(r.base_form)}
-          >{t('tr.allLines', { n: fmt(linesTotal || r.hits) })}</button
-        >
-      {/if}
-    </div>
-    {#if r && r.hits === 0}
-      <p class="note">{t('tr.notFound')}</p>
-    {:else}
-      <ol class="kwic">
-        {#each lines as l (`${l.doc_id}:${l.pos}`)}
-          <li title={l.doc}>
-            <span>{l.left}</span>
-            <mark>{l.node}</mark>
-            <span>{l.right}</span>
-          </li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
+  <TranslationLines
+    {project}
+    term={concept.translations.find((x) => x.key === shownKey)?.term ?? shownKey}
+    row={measured.get(shownKey)}
+  />
 {:else if concept.translations.length}
   <p class="note">{t('tr.linesHint')}</p>
 {/if}
@@ -436,10 +380,6 @@
   .also {
     font-weight: normal;
     text-align: left;
-    text-decoration: underline;
-  }
-  .more {
-    font-weight: normal;
     text-decoration: underline;
   }
   .base,
@@ -526,34 +466,5 @@
     color: var(--danger);
     font-size: var(--fs-small);
     font-weight: 600;
-  }
-  .lines {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-1);
-  }
-  .lh {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--s-2);
-  }
-  h3 {
-    margin: 0;
-    font-size: var(--fs-small);
-  }
-  .kwic {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--fs-small);
-  }
-  .kwic li {
-    padding: 2px 0; /* literal: tight concordance lines */
-    border-bottom: 1px solid var(--line);
-  }
-  .kwic mark {
-    color: var(--hit-query-fg);
-    background: var(--hit-query-bg);
   }
 </style>

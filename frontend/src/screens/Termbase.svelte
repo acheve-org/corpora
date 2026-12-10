@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { get, qs } from '../lib/api';
-  import { filterConcepts, groupConcepts, sharedWith, sortConcepts, type SortKey } from '../lib/concepts';
+  import { byTranslation, filterConcepts, groupConcepts, sharedWith, sortConcepts, type SortKey } from '../lib/concepts';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -22,6 +22,7 @@
   import Select from '../lib/ui/Select.svelte';
   import Toggle from '../lib/ui/Toggle.svelte';
   import Toolbar from '../lib/ui/Toolbar.svelte';
+  import TranslationView from '../lib/ui/TranslationView.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import TermImport from './TermImport.svelte';
 
@@ -29,7 +30,9 @@
   const LIMIT = 20000;
   const SORTS: SortKey[] = ['hits', 'term', 'updated'];
 
-  // The filters, the order and the open concept live in the address.
+  // The view, the filters, the order and what is open live in the address.
+  const turned = $derived(route.params.view === 'translation');
+  const openKey = $derived(route.params.translation ?? '');
   const q = $derived(route.params.q ?? '');
   const status = $derived((TRANSLATION_STATUSES as readonly string[]).includes(route.params.status) ? route.params.status : '');
   const domain = $derived(route.params.domain ?? '');
@@ -47,7 +50,7 @@
   const checked = new SvelteSet<number>();
   let includeCandidates = $state(false);
   let importOpen = $state(false);
-  let listEl: HTMLElement | undefined = $state();
+  let panesEl: HTMLElement | undefined = $state();
   let seq = 0;
   // The last join of synonyms, offered to be undone until dismissed or replaced by the next one.
   let notice = $state.raw<{ project: number; result: JoinResult } | null>(null);
@@ -66,7 +69,14 @@
   const settled = $derived(concepts.filter((c) => c.settled).length);
   // A link to a concept that is gone opens nothing.
   const openConcept = $derived(concepts.find((c) => c.id === openId) ?? null);
-  const panelShown = $derived(openConcept !== null && project !== null);
+  const translationRows = $derived(byTranslation(concepts));
+  /** The translations of the concepts the filters keep, A to Z. */
+  const visibleTranslations = $derived.by(() => {
+    const keys = new Set(visible.flatMap((c) => c.translations.map((x) => x.key)));
+    return translationRows.filter((r) => keys.has(r.key)).sort((a, b) => a.term.localeCompare(b.term));
+  });
+  const openTranslation = $derived(translationRows.find((r) => r.key === openKey) ?? null);
+  const panelShown = $derived((turned ? openTranslation : openConcept) !== null && project !== null);
   const filtered = $derived(!!(status || domain || pos || since || q.trim()));
 
   const domains = $derived([...new Set(rows.map((r) => r.domain).filter(Boolean))].sort());
@@ -128,7 +138,7 @@
         loadedOnce = false;
         checked.clear();
         notice = null;
-        if (route.params.concept) set({ concept: '' });
+        if (route.params.concept || openKey) set({ concept: '', translation: '' });
       }
       // The first load waits for the corpus store: the project comes from it.
       if (shown === null && pid !== null && ready) {
@@ -142,15 +152,37 @@
     set({ concept: String(id) });
   }
 
-  const focusRow = (id: number | null | undefined) => listEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
+  const focusRow = (id: number | null | undefined) => panesEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
+
+  /** The row of a translation, or the first one when it is gone. */
+  function focusTranslation(key: string): void {
+    const found = [...(panesEl?.querySelectorAll<HTMLElement>('[data-translation]') ?? [])];
+    (found.find((el) => el.dataset.translation === key) ?? found[0])?.focus();
+  }
+
+  /** The row to go back to: the open translation's, or the concept's. */
+  const focusBack = (id: number | null | undefined) => (turned ? focusTranslation(openKey) : focusRow(id));
 
   /** Closes the panel and puts the focus back on its row. */
   async function closePanel(): Promise<void> {
     const id = openId;
-    set({ concept: '' });
+    const key = openKey;
+    set({ concept: '', translation: '' });
     await tick();
-    focusRow(id);
+    if (turned) focusTranslation(key);
+    else focusRow(id);
   }
+
+  /** Reads again after a change made in the translation panel, which closes when its translation is gone. */
+  async function translationChanged(): Promise<void> {
+    await load();
+    if (gone || !turned || !openKey || openTranslation) return;
+    set({ translation: '' });
+    await tick();
+    focusTranslation('');
+  }
+
+  const showView = (view: string) => set({ view, concept: '', translation: '' });
 
   function onkeydown(e: KeyboardEvent): void {
     // An open dialog, or a control that used the key itself, comes first.
@@ -169,11 +201,11 @@
     if (gone || pid === null || pid !== projectId) return;
     notice = { project: pid, result };
     // The concept shown may be one that was taken into the other: show where it went.
-    if (openId !== result.concept_id && result.undo.some((u) => u.concept_id === openId)) openPanel(result.concept_id);
+    if (!turned && openId !== result.concept_id && result.undo.some((u) => u.concept_id === openId)) openPanel(result.concept_id);
     await load();
     await tick();
     // The control used (the bulk bar's) may be gone with the join.
-    if (document.activeElement === document.body) focusRow(result.concept_id);
+    if (document.activeElement === document.body) focusBack(result.concept_id);
   }
 
   /** Takes the notice away; the focus it held goes to the row of the joined concept. */
@@ -181,7 +213,7 @@
     const id = notice?.result.concept_id;
     notice = null;
     await tick();
-    if (document.activeElement === document.body) focusRow(id);
+    if (document.activeElement === document.body) focusBack(id);
   }
 
   async function undo(): Promise<void> {
@@ -230,6 +262,10 @@
     <!-- The bars belong to the list: stacked, an open panel takes their place too. -->
     {#if !(panelShown && viewport.stacked)}
       <Toolbar label={t('tb.toolbar')}>
+        <div class="segments" role="group" aria-label={t('tb.view')}>
+          <button type="button" aria-pressed={!turned} onclick={() => showView('')}>{t('tb.view.source')}</button>
+          <button type="button" aria-pressed={turned} onclick={() => showView('translation')}>{t('tb.view.translation')}</button>
+        </div>
         <div class="segments" role="group" aria-label={t('tr.filter')}>
           <button type="button" aria-pressed={!toSettle} onclick={() => set({ open: '' })}>{t('tr.filter.all')}</button>
           <button type="button" aria-pressed={toSettle} onclick={() => set({ open: '1' })}
@@ -258,9 +294,11 @@
         <Field label={t('tb.modified')}>
           <input type="date" aria-label={t('tb.modified')} value={since} onchange={(e) => set({ since: e.currentTarget.value })} />
         </Field>
-        <Field label={t('tb.sort')}>
-          <Select label={t('tb.sort')} value={sort} options={sortOptions} onchange={(v) => set({ sort: v === 'hits' ? '' : v })} />
-        </Field>
+        {#if !turned}
+          <Field label={t('tb.sort')}>
+            <Select label={t('tb.sort')} value={sort} options={sortOptions} onchange={(v) => set({ sort: v === 'hits' ? '' : v })} />
+          </Field>
+        {/if}
         {#if filtered}<Button onclick={clearFilters}>{t('tb.clearFilters')}</Button>{/if}
         {#if loadedOnce && concepts.length}
           <span class="progress">{t('tr.progress', { settled: fmt(settled), total: fmt(concepts.length) })}</span>
@@ -312,40 +350,56 @@
         </div>
       {:else}
         <!-- Wide: the list, with the panel beside it when open. Stacked: one or the other. -->
-        <div class="panes" class:split={panelShown && !viewport.stacked}>
-          <div class="pane" bind:this={listEl} hidden={panelShown && viewport.stacked}>
-            <ConceptList
-              project={projectId}
-              concepts={visible}
-              {shared}
-              all={concepts}
-              {openId}
-              {checked}
-              onopen={openPanel}
-              onchanged={() => void load()}
-              {onjoined}
-            />
-          </div>
-          {#if openConcept && project}
-            <div class="pane side">
-              {#if viewport.stacked}
-                <div class="back">
-                  <Button onclick={closePanel}><span aria-hidden="true">←</span> {t('common.back')}</Button>
-                </div>
-              {/if}
-              {#key openConcept.id}
-                <ConceptPanel
-                  {project}
-                  concept={openConcept}
-                  all={concepts}
-                  {shared}
-                  onchanged={load}
-                  onopen={openPanel}
-                  onclose={closePanel}
-                  {onjoined}
-                />
-              {/key}
+        <div class="panes" class:split={panelShown && !viewport.stacked} bind:this={panesEl}>
+          {#if turned}
+            {#if project}
+              <TranslationView
+                {project}
+                rows={visibleTranslations}
+                open={openTranslation}
+                filtered={filtered || toSettle}
+                onopen={(key) => set({ translation: key })}
+                onconcept={(id) => set({ view: '', translation: '', concept: String(id) })}
+                onclose={closePanel}
+                onchanged={translationChanged}
+                {onjoined}
+              />
+            {/if}
+          {:else}
+            <div class="pane" hidden={panelShown && viewport.stacked}>
+              <ConceptList
+                project={projectId}
+                concepts={visible}
+                {shared}
+                all={concepts}
+                {openId}
+                {checked}
+                onopen={openPanel}
+                onchanged={() => void load()}
+                {onjoined}
+              />
             </div>
+            {#if openConcept && project}
+              <div class="pane side">
+                {#if viewport.stacked}
+                  <div class="back">
+                    <Button onclick={closePanel}><span aria-hidden="true">←</span> {t('common.back')}</Button>
+                  </div>
+                {/if}
+                {#key openConcept.id}
+                  <ConceptPanel
+                    {project}
+                    concept={openConcept}
+                    all={concepts}
+                    {shared}
+                    onchanged={load}
+                    onopen={openPanel}
+                    onclose={closePanel}
+                    {onjoined}
+                  />
+                {/key}
+              </div>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -423,15 +477,17 @@
   .panes.split {
     grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
   }
-  .pane {
+  /* The empty card's pane, and the panes of either view (the translation view brings its own). */
+  .pane,
+  .panes > :global(.pane) {
     flex: 1;
     min-height: 0;
     overflow: auto;
   }
-  .pane[hidden] {
+  .panes > :global(.pane[hidden]) {
     display: none;
   }
-  .split .side {
+  .split > :global(.side) {
     border-left: 1px solid var(--line);
   }
   .back {

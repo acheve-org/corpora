@@ -9,6 +9,7 @@
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import Select from './Select.svelte';
+  import StatusChip from './StatusChip.svelte';
 
   /** Rows rendered at first, and added by *Show more*. */
   const PAGE = 200;
@@ -209,10 +210,7 @@
           </td>
           <td>
             {#each c.translations as x (x.key)}
-              <span class="chip {x.status}">
-                {#if x.status === 'approved'}<span aria-hidden="true">✓&nbsp;</span>{/if}{x.term}
-                {#if x.status === 'approved' || x.status === 'forbidden'}<span class="sr-only">{t(`badge.${x.status}`)}</span>{/if}
-              </span>
+              <StatusChip text={x.term} status={x.status} />
             {:else}
               <span class="muted">{t('tb.noTranslation')}</span>
             {/each}
@@ -295,23 +293,6 @@
     background: none;
     border: 0;
     overflow-wrap: anywhere;
-  }
-  .chip {
-    display: inline-block;
-    margin: 0 var(--s-1) var(--s-1) 0;
-    padding: 1px var(--s-2);
-    background: var(--accent-soft);
-    border-radius: 999px;
-    overflow-wrap: anywhere;
-  }
-  .chip.approved {
-    color: var(--panel);
-    background: var(--status-approved);
-  }
-  .chip.forbidden {
-    color: var(--hit-forbidden-fg);
-    background: var(--hit-forbidden-bg);
-    text-decoration: line-through;
   }
   .shared {
     color: var(--area-target);
