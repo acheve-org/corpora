@@ -6,10 +6,10 @@ Colour, contrast and screen-reader notes: [accessibility.md](accessibility.md).
 
 | Area | Content |
 |---|---|
-| Icon rail | Narrow bar on the left: the Corpora logo at the top, then the four steps of the translation job, numbered, plus Settings at the bottom: **1 Project**, **2 Texts**, **3 Termbase** (es *Términos*, it *Termini*) and **4 Validate**, then **Settings** (it *Opzioni*). A step shows its number in a small circle, or a tick once it is done; the current step is highlighted. Step 3 also shows a thin progress bar under its number while the termbase has unsettled entries. Screen readers hear the state after the name (*Project done*, *Termbase 41 of 57 settled*). *Menu* (at the foot) holds the theme (Auto, Light, Dark), the language (EN, ES, IT) and *Log out* when a password is set. See [The steps](#the-steps). |
-| Page header | Above the work area: the context header, then the tabs of the current step. The screen title is not shown (screen readers still get one heading per screen); on *Add documents* and *Read* a back link to the documents takes the place of the tabs, on both sides (step 2 on the Source side, step 3 *Documents* on the Target side): those pages have no tab row. On *Add documents* that row also says where the documents go (*Adding texts to translate · Source · Spanish*). On the analysis screens (not *Validate*, where the source is chosen explicitly), the right of the context header holds the document filter: an *All documents* / *N of M documents* pill that opens a panel under it (tags, text type, dates), with a removable chip for each active part. The filter persists across screens, resets when the side or the project changes, and does not re-run a search. |
-| Context header | A band on every screen, *Working in*: the project name in large type and its pair (`es → it`; the language names on hover). On step 3 it adds the job's progress, *{settled} of {total} settled* with a small bar (the Translations worklist totals; not shown while the termbase is empty). On the right, a gear (*Change project*) opens *Projects*, where *Open* switches project; on *Projects* the gear is highlighted. With no project it reads *No project selected* with a *Choose a project* link instead of the gear. There is no side switch in the header: the side is chosen in step 3's tab row. The working project and side are remembered in the browser, so a reload comes back to them. |
-| Tabs | **1 Project**: Overview (no tab row). **2 Texts**: Sources on the Source side (no tab row). **3 Termbase**: the side switch, that side's tools, a divider, then Termbase and Translations (see [Step 3](#step-3-the-termbase-workspace)). **4 Validate**: Validate, Check text. **Settings**: Languages, Projects, Backup and Trash. Tabs that do not fit fold into a *More* menu; the current tab is always shown, and step 3's Termbase and Translations never fold. |
+| Rail | Bar on the left, 224 px wide: the Corpora logo at the top, then the four steps of the translation job, numbered, plus Settings at the bottom: **1 Project**, **2 Texts**, **3 Terminology** (es *Terminología*, it *Terminologia*) and **4 Validate**, then **Settings** (it *Opzioni*). A step shows its number in a small circle, or a tick once it is done; the current step is highlighted. Step 3 also shows a thin progress bar under its number while the termbase has unsettled entries, and while you are in it, its areas open under it as a tree (see [Step 3](#step-3-terminology)). Screen readers hear the state after the name (*Project done*, *Terminology 41 of 57 settled*). *Menu* (at the foot) holds the theme (Auto, Light, Dark), the language (EN, ES, IT) and *Log out* when a password is set. A short window scrolls the steps; the logo and *Menu* stay. See [The steps](#the-steps). |
+| Page header | Above the work area: the context header, then the tabs of the current step, or on step 3 the line that names where you are (see [Step 3](#step-3-terminology)). The screen title is not shown (screen readers still get one heading per screen); on *Add documents* and *Read* a back link to the documents takes the place of the tabs, on both sides (step 2 on the Source side, step 3 *Documents* on the Target side): those pages have no tab row. On *Add documents* that row also says where the documents go (*Adding texts to translate · Source · Spanish*). On the analysis screens (not *Validate*, where the source is chosen explicitly), the right of the context header holds the document filter: an *All documents* / *N of M documents* pill that opens a panel under it (tags, text type, dates), with a removable chip for each active part. The filter persists across screens, resets when the side or the project changes, and does not re-run a search. |
+| Context header | A band on every screen, *Working in*: the project name in large type and its pair (`es → it`; the language names on hover). On step 3 it adds the job's progress, *{settled} of {total} settled* with a small bar (the Translations worklist totals; not shown while the termbase is empty). On the right, a gear (*Change project*) opens *Projects*, where *Open* switches project; on *Projects* the gear is highlighted. With no project it reads *No project selected* with a *Choose a project* link instead of the gear. The side is chosen in step 3's tree. The working project and side are remembered in the browser, so a reload comes back to them. |
+| Tabs | **1 Project**: Overview (no tab row). **2 Texts**: Sources on the Source side (no tab row). **3 Terminology**: no tabs; its screens are in the rail's tree. **4 Validate**: Validate, Check text. **Settings**: Languages, Projects, Backup and Trash. Tabs that do not fit fold into a *More* menu; the current tab is always shown. |
 | Work area | Toolbar (options) → result strip (counts, *Filter in results*) → sortable table → detail strip with actions for the selected row. |
 | Sources | The document list: step 2 (*Texts*) for the Source side, step 3 *Documents* for the Target side. A heading names what the documents are (*Texts to translate* or *Reference documents*, with a *side · language* chip and one line on their use). Then one toolbar line (it wraps when narrow): the count (*N documents*), the size pill (on the Source side *1,240 words*; on the Target side *182k words · workable*, which opens the readiness list, see [getting-started.md](getting-started.md)), *Filter in results*, then on the right *Re-annotate with current model* (only when documents use an older model), *Find near-duplicates* (a dialog), a *More* menu (*Reload*) and *+ Add documents*. The project is managed on *Projects*, not here. Below, the live job log and a sortable table that fills the width (no sideways scroll from 640 px). Selecting a row opens a side panel named after the document: its details, *Read*, *Edit details* and *More actions for …* (*Re-annotate all outdated* when the document uses an older model, *Remove*); Escape in the table or × closes it. Double-click or Enter on a row opens *Edit details*. Each row has a tick box (Space ticks the highlighted row); the box before the count ticks every document the filter shows. With documents ticked, the toolbar line takes the selected-row tint, the count reads *N selected* and its actions on the right give way to *Edit details…* (add or remove tags, and set the text type, date or author of all of them: only ticked fields change, an empty ticked field clears it), *Remove selected* (to the Trash, after a confirmation) and *Clear selection*. An empty side shows three tiles (from the web, upload, paste) that open *Add documents*. *+ Add documents* opens its own page (`#/sources/add`); see [getting-started.md](getting-started.md#workflow). |
 | Document reader | *Read* in the side panel opens the whole document on its own page (`#/sources/read?doc=<id>`): a back link (*← Documents*), the title, a line with type, date, words and source, *Find in document*, *Edit text* (and *Revert last edit* after one; see [importing.md](importing.md#checks-on-import)), *Edit details* and *Remove* (asks first, then goes back to the list). The text sits in a reading column (72 characters wide at most). Pages of 100 paragraphs or pairs load as you scroll; if one fails, *Retry* loads it again. *Find in document* highlights every match in the loaded text and shows *N of M* (or *No matches*); Enter goes to the next match, Shift+Enter to the previous one. |
@@ -19,16 +19,17 @@ Colour, contrast and screen-reader notes: [accessibility.md](accessibility.md).
 | Languages | **Settings** > Languages is a list and a panel, like *Projects*. The list names each language with its code and three status dots (*Model*, *OCR*, *Base corpus*), each with its label and a shape per state (disc installed, half disc installing, crossed disc failed, ring missing); *+ Add language* opens the catalog and selects the language you add. The panel shows the chosen language: its name as the heading, its code, *Used by N corpora*, *Edit* and a *⋯* menu (*Language actions*) with *Remove* (unavailable while corpora use the language, with a line saying why), then the *Language model*, *OCR data* and *Base corpus* sections; *Import even if the language looks wrong* (the language-check override for base-corpus uploads) is in *Base corpus*. See [languages.md](languages.md). |
 | Status bar | Along the bottom, beside the rail: the latest message on the left, running jobs with a progress bar on the right (one job is named with its project and side; with several, the count opens a list of each job, where it runs and its progress). Confirmations and notes fade after 6 seconds; a message with a link (*Translate now*, *Open on the bench*) stays until the next message replaces it, and is cleared when the project changes; errors stay until replaced or dismissed with their × (*Dismiss message*), which returns focus to the work area. A thin accent bar slides along the top edge, above the context header, while a request is loading. |
 
-- The rail labels are 10px (11px for *Menu*), not the body size, because at the small size token they clip in Spanish and Italian in the fixed 56px rail.
+- Below 900 px the rail is 56 px wide: an icon and a short name per step (step 3 reads *Terms*; screen readers still hear *Terminology*). Choosing step 3 opens the full rail over the page, with the tree. It closes when you choose a link (opening the other side's *Analysis* keeps it open, to pick a tool), press Escape, or press or move the focus outside it.
+- The narrow rail's labels are 10px (11px for *Menu*), not the body size, because at the small size token they clip in Spanish and Italian in 56 px.
 - First run: with an empty address and no project, the app opens on *Languages* while fewer than two languages are installed, then on *Projects* with the *New project* dialog open (`#/projects?new=1`). Until two languages and a project exist, every other screen (all except *Languages*, *Projects* and *Backup and Trash*) shows a two-step checklist instead: *Install at least two languages (n of 2)*, then *Start a project*. The first step is done at two languages (more are allowed). Finished steps are ticked, and the current step has one button that goes to the right screen (*Add language*, or *New project*, which opens the dialog).
 - Empty screens come in two kinds. A *quiet hint* is a title and one sentence at the top of an analysis screen that has not run yet; the run button carries a subtle ring until there is a result, and some hints offer "Try:" chips that run the analysis with one option changed (on the Frequency list: *word forms*, *only nouns*, *with stopwords*). A *guided card* is a centred dashed card with a title, a sentence and buttons, shown when there is nothing to show and a next step exists:
   - No project selected: *Choose a project* (opens *Projects*).
   - A search with no hits (Concordance): the likely reasons, then *Clear the filter and search* when a document filter is active and *Search the exact form* after a lemma search. The word cloud offers *Clear the filter* in the same way. A filter is only cleared when you press the button.
-  - An empty Termbase: *Import a glossary* and *Add terms from the Concordance*. Empty Candidates: *Open the Frequency list*.
+  - An empty Termbase: *Import a glossary* and *Add terms from the Concordance*. Empty *Target terms*: *Open the Frequency list*.
 - Small screens: below 640 px the Concordance shows one card per hit instead of the table (selecting, *Filter in results*, the detail strip and the arrow keys work the same; with *Source + target* a card shows both segments). Below 640 px the Concordance form shows the query, *Search*, *Options*, *+ Term* and *CSV*; *Options* summarises the unit, width and sort, lists the toggles that are on as chips, and opens the unit, width, sort and hits controls and the toggles in a panel (state is kept when the window crosses 640 px). Side panels (the document panel on Sources) sit beside the table from 1280 px, float over the right edge of the page between 640 and 1280 px, and cover the page below 640 px. Below 900 px *Projects*, *Languages* and *Translations* show their list first; choosing a project or a language shows its panel in its place with a *Back* button, which returns to the list with focus on that entry. Wide tables scroll inside their own area, not the page.
-- Choosing a step in the rail opens the screen last used in it (step 3 also on the side last used there).
+- Choosing a step in the rail opens the screen last used in it (step 3: the area and tool, on their side).
 - Creating, renaming and deleting projects is done on *Projects*. A project's two sides are created and deleted with it.
-- Screen and options live in the address (`#/concordance?side=source&q=...`): reload and bookmarks restore the search; the rail and tabs return each screen to its last search.
+- Screen and options live in the address (`#/concordance?side=source&q=...`): reload and bookmarks restore the search; the rail, its tree and the tabs return each screen to its last search.
 - Back/forward between searches on one screen changes the address without re-running the search.
 - The Validate report stays while you visit other screens (a running validation continues) until you change project.
 
@@ -41,7 +42,7 @@ with nothing to show yet shows its usual empty state. Steps 3 and 4 loop: valida
 |---|---|---|
 | 1 Project | *Overview* (`#/overview`) | a project is selected |
 | 2 Texts | *Sources* on the Source side, with *Add documents* and *Read* | the Source side has at least one document |
-| 3 Termbase | the step-3 workspace (below) | the termbase has at least one entry and every entry is settled |
+| 3 Terminology | analysis of both sides, Target documents and terms, the termbase (below) | the termbase has at least one entry and every entry is settled |
 | 4 Validate | *Validate*, *Check text* | never: validating is repeated, not finished |
 | Settings | *Languages*, *Projects*, *Backup and Trash* | — |
 
@@ -57,26 +58,32 @@ summary and one action.
 |---|---|---|
 | Project | name and pair (`Big wall guide · es → it`) | *Edit* opens *Projects* |
 | Texts | *{n} documents to translate · {n} words* | *Add* opens *Add documents* on the Source side |
-| Termbase | *{n} entries, {n} settled · {n} target documents* (singular forms for one) | *Continue* opens step 3's last screen |
+| Terminology | *{n} entries, {n} settled · {n} target documents* (singular forms for one) | *Continue* opens step 3's last screen |
 | Validate | the newest saved validation report (date and flag summary), or *No saved validation yet* | *Open* opens Validate |
 
 The counts are reloaded on each visit. Without a project, the *Choose a project* card takes its place.
 
-### Step 3: the Termbase workspace
+### Step 3: Terminology
 
-One row of tabs:
+The rail lists step 3's areas as a tree, grouped by side:
 
-- **The side switch**, *Source · es | Target · it*, at the start of the row.
-- **That side's tools.**
-  - Source: Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms, Candidates.
-  - Target: *Documents* first (its *Sources* screen, with *Add documents* and *Read*), then the same tools.
-  - The Source documents belong to step 2 only.
-- **A divider**, then **Termbase** and **Translations**, which cover both sides. They never fold under *More*, and
-  neither side of the switch is pressed while they are open (the switch stays in place).
+| Group | Area | Screens |
+|---|---|---|
+| *Source · es* | *Analysis* | Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms |
+| *Target · it* | *Documents* (with their number) | The Target side's *Sources*, with *Add documents* and *Read* |
+| | *Analysis* | The same tools |
+| | *Terms* (with the number of words waiting) | *Target terms* |
+| *Termbase* | *Entries* | The termbase |
+| | *Translations* (*settled/total*) | The [bench](termbase.md#translations) |
 
-Switching side keeps the same tool (from *Documents* on Target, Source opens *Frequency list*). From Termbase or Translations, a side opens its last-used tool (first time
-*Frequency list* on Source, *Documents* on Target). A query typed in Concordance is not carried over: the other
-side is another language. Step 3 remembers its last side separately from step 2, which is always the Source side.
+- *Analysis* lists its tools only while you are in it, and each side reopens its own last tool. A query typed in
+  Concordance is not carried over: the other side is another language.
+- The Source documents belong to step 2 only. Step 3 remembers its last side separately from step 2, which is always
+  the Source side.
+- A line above the work area names the place: *Source analysis · Spanish › Frequency list*, *Target documents ·
+  Italian*, *Target terms · Italian*, *Termbase · es → it › Entries*. The context header gets a top edge in the group's
+  colour (teal for Source, coral for Target, amber for Termbase). On *Add documents* and *Read* the back link takes
+  the line's place, and *Documents* stays marked in the tree.
 
 The side is in the address on every screen shown for one side (`#/concordance?side=target`). Word links keep it,
 the bench's *All lines (N) in the Concordance* opens the Target side, and a reload, a bookmark or a shared link
@@ -87,18 +94,19 @@ Overview have no side (*Check text* checks against the working side, and its hea
 ### Across the sides
 
 - ***Translate now.*** After *+ Term* saves a new entry on the Source side, the confirmation in the status line
-  offers *Translate now*, which opens the Translations bench on it (`#/translations?concept=<id>`). The Termbase
+  offers *Translate now*, which opens the Translations bench on it (`#/translations?concept=<id>`). The *Entries*
   detail panel offers the same link for an entry not yet settled.
 - ***Add as candidate for…*** On the Target side a word never becomes a new term. The actions that create a term
   from a word on the Source side become *Add as candidate for…*: *+ Term* in Concordance and the analysis
-  tables, Ctrl/Cmd+E, and *Accept* in *Candidates*. It opens a picker of the project's termbase entries
+  tables, Ctrl/Cmd+E, and *Accept* in *Target terms*. It opens a picker of the project's termbase entries
   (a search box and the list); the default is the entry last opened on the Translations bench in this session.
   *Add* adds the word as a `candidate` translation of the chosen entry, with the bench's rules: the empty row is
   filled first, at most 10, no duplicate in any case. A refusal is shown in the status line and the picker stays
   open. The confirmation offers *Open on the bench*.
-- **Candidates on the Target side** has no *Translation* column, takes one word at a time, and a word leaves the
-  basket once added. *Drop*/*Restore*, the *In termbase* badges and *Only not in termbase* stay, matched against
-  the termbase translations.
+- ***Target terms*** exists on the Target side only: the words kept with *→ Target terms*. It takes one word at a
+  time, and a word leaves the list once added. *Drop*/*Restore*, *Remove*, the *In termbase* badges and *Only not in
+  termbase* work there, matched against the termbase translations. An old `#/candidates` address on the Source side
+  opens *Entries*.
 
 ## Keyboard
 
@@ -108,7 +116,7 @@ Overview have no side (*Check text* checks against the working side, and its hea
 | ↑ ↓, PageUp/PageDown, Home/End | Move through rows of a focused table. |
 | Enter | Open the selected row (edit document or term). |
 | Ctrl/Cmd+E | Add the selected concordance hit or selected text as a term (on the Target side: as a candidate for an entry). |
-| A / D | *Candidates*: accept / drop (or restore) the selected row. |
+| A / D | *Target terms*: accept / drop (or restore) the selected row. |
 | 1–9 | Term dialog: use the matching example sentence. |
 | Esc | Close a dialog. |
 | ? | List shortcuts. |

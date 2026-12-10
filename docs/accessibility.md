@@ -19,6 +19,7 @@ cd frontend && UPDATE_DOCS=1 npx vitest run contrast
 | Term from the termbase | `--hit-term-*` | **solid underline**; the approved translation in the tooltip |
 | Forbidden translation | `--hit-forbidden-*` | **strike-through** and a ⚠ sign before the word |
 | Candidate / approved / admitted / superseded / forbidden entry | `--status-*` and badges | the **status word** is always written; admitted has a dashed border, superseded is italic, forbidden is struck through |
+| Step 3's Source / Target / Termbase | `--accent`, `--area-target`, `--status-candidate`; in the rail `--rail-accent`, `-2`, `-3` | the **name** is written in the tree's group heading and in the line above the work area; the current page also has a left bar and bold text |
 
 - Hit colours: background + text colour, always used together; each pair is measured.
 - Status colours: text on the page background and on the table surface. Selected rows and cards are tinted with `--accent-soft` (with a left bar or outline, so colour is not the only cue); the text and status colours are checked on that tint too.
@@ -89,3 +90,4 @@ Thresholds: 4.5:1 = AA (normal text), 7:1 = AAA. All pairs are at least AA.
 - Tables are real tables with sortable header buttons.
 - Dialogs are native modals: focus stays inside, Esc closes.
 - Status messages and the document summary use live regions.
+- Step 3's tree is nested lists of links in named groups, with the current page marked. In the narrow rail, step 3 says whether the full rail is open, and Escape closes it.

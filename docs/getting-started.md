@@ -20,7 +20,7 @@ docker compose up
 ## Workflow
 
 The rail on the left follows the job in four steps, numbered and ticked when done: **1 Project**, **2 Texts**,
-**3 Termbase** and **4 Validate**, with **Settings** at the foot. The steps guide but never block: every step opens
+**3 Terminology** and **4 Validate**, with **Settings** at the foot. The steps guide but never block: every step opens
 at any time, and steps 3 and 4 loop (validating sends you back to the termbase). See
 [interface.md](interface.md#the-steps).
 
@@ -46,9 +46,9 @@ at any time, and steps 3 and 4 loop (validating sends you back to the termbase).
    Index imports flag in the job report: very short texts, cookie/JavaScript/paywall boilerplate, landing-page titles, repeated titles. Flagged documents are still added.
 
    To check what was stored, select the document on *Sources* and choose *Read* in its side panel: the whole text opens in a reader, with *Find in document*. See [importing.md](importing.md).
-3. **Termbase**: where most of the work happens. Its tab row starts with the **Source · es | Target · it** switch, then that side's tools, then *Termbase* and *Translations*, which cover both sides. Switching side keeps the same tool, and the side is in the address (`?side=target`), so a reload or a shared link keeps it. The header shows *{settled} of {total} settled* with a bar.
-   - **Source side**: explore the texts to translate (Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms, Candidates) and add terms with *+ Term*. The confirmation offers *Translate now*, which opens the Translations bench on the new entry.
-   - **Target side**: add reference documents (*Documents*), then explore them for how each concept is said. A word here becomes a candidate translation, never a new term: *Add as candidate for…* picks the entry (by default the one last opened on the bench), and *Open on the bench* goes there.
+3. **Terminology**: where most of the work happens. The rail opens it as a tree: *Source* (*Analysis*), *Target* (*Documents*, *Analysis*, *Terms*) and *Termbase* (*Entries*, *Translations*). A line above the work area says where you are, and the side is in the address (`?side=target`), so a reload or a shared link keeps it. The header shows *{settled} of {total} settled* with a bar.
+   - **Source**: explore the texts to translate (Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms) and add terms with *+ Term*. The confirmation offers *Translate now*, which opens the Translations bench on the new entry.
+   - **Target**: add reference documents (*Documents*), then explore them for how each concept is said. A word here becomes a candidate translation, never a new term: *Add as candidate for…* picks the entry (by default the one last opened on the bench), and *Open on the bench* goes there. *→ Target terms* keeps a word in *Terms* for later.
    - **Translations**: compare each entry's candidates in the Target documents and settle them ([termbase.md](termbase.md#translations)).
    - Click any word in a table to open its concordance on the same side. Every table: sort by header, *Filter in results*, CSV export. Tables over 400 rows render only visible rows; sorting, filtering and keyboard act on all rows.
    - **Keyness**: reference is the language's [base corpus](base-corpora.md) by default, or a side of another project in the same language. *Show* adds under-used words (negative LL), including words only in the reference.
@@ -63,7 +63,7 @@ Screen details: [analysis.md](analysis.md).
   - Created with its pair and its two sides (`POST /api/projects` with `name`, `notes`, `src_lang`, `tgt_lang`; it returns the project's `id`, `source_corpus_id` and `target_corpus_id`). The pair cannot be changed afterwards, and a project has exactly two sides: none can be added, moved or removed on its own.
   - *Settings* > *Projects* lists, renames, opens and deletes projects ([interface.md](interface.md)).
   - *Delete project…* asks first, then moves the project to the Trash as **one** item: both sides, their documents, the termbase, the stop list and saved validation reports go with it. Restoring it from *Backup and Trash* brings everything back; *Delete forever* removes it for good. Documents or terms trashed one by one earlier stay in the Trash on their own while the project is live, and go with it when it is purged.
-  - The working project and side are remembered in the browser: a reload comes back to them. The side is chosen with step 3's switch (step 2 is always the Source side).
+  - The working project and side are remembered in the browser: a reload comes back to them. The side is chosen in step 3's tree (step 2 is always the Source side).
   - Base corpora have no project and are never a working side ([base-corpora.md](base-corpora.md)).
   - The upgrade to this version clears projects, their documents and terms ([operations.md](operations.md#database-upgrades)).
 - **Document details**:
