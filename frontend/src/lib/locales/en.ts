@@ -1211,6 +1211,8 @@ export const en: Messages = {
   'tr.refused.exists': "That candidate is already there",
   'tr.refused.tooMany': "At most {n} candidates per entry",
   'tr.refused.inTermbase': "This term and translation are already in the termbase",
+  'tr.refused.synonym': "That term is already there",
+  'tr.refused.oneTerm': "The entry has no other term",
   'nav.validate': "Validate",
   'val.toolbar': "Validate a translation",
   'val.source': "Source text",

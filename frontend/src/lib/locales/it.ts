@@ -1210,6 +1210,8 @@ export const it: Messages = {
   'tr.refused.exists': "Quel candidato c’è già",
   'tr.refused.tooMany': "Al massimo {n} candidati per voce",
   'tr.refused.inTermbase': "Questo termine e questa traduzione sono già nella base terminologica",
+  'tr.refused.synonym': "Quel termine c’è già",
+  'tr.refused.oneTerm': "La voce non ha altri termini",
   'nav.validate': "Convalida",
   'val.toolbar': "Convalida una traduzione",
   'val.source': "Testo di partenza",

@@ -1,9 +1,10 @@
-import { ApiError, del, get, post } from './api';
+import { ApiError, del, get, patch, post } from './api';
 import { t } from './i18n';
 import type {
   CompareRow,
   ConcordanceResult,
   DomainVerdict,
+  JoinResult,
   TranslationCandidate,
   TranslationEntry,
   Worklist,
@@ -35,14 +36,16 @@ export const loadEntry = (project: number, concept: number) => get<TranslationEn
 export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>
   candidates.length ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows : [];
 
-/** The server's coded refusals of a candidate, said in the interface language. */
+/** The server's coded refusals of a candidate or a synonym, said in the interface language. */
 const REFUSALS: Record<string, string> = {
   candidate_exists: 'tr.refused.exists',
   too_many_candidates: 'tr.refused.tooMany',
   term_exists: 'tr.refused.inTermbase',
+  synonym_exists: 'tr.refused.synonym',
+  one_term: 'tr.refused.oneTerm',
 };
 
-/** What to say when adding a candidate failed: a known refusal in the interface language, else the server's text. */
+/** What to say when adding a candidate or changing synonyms failed: a known refusal in the interface language, else the server's text. */
 export function candidateError(err: unknown): string {
   const key = err instanceof ApiError ? REFUSALS[err.code] : undefined;
   if (key) return t(key, { n: MAX_CANDIDATES });
@@ -54,6 +57,26 @@ export const addCandidate = (project: number, concept: number, candidate: string
 
 export const removeCandidate = (project: number, concept: number, termId: number) =>
   del(`${base(project)}/${concept}/candidates/${termId}`);
+
+/** Stores one translation's status at once, with its evidence; answers the concept's translations. */
+export const setStatus = (project: number, concept: number, termId: number, status: string) =>
+  patch<{ candidates: TranslationCandidate[] }>(`${base(project)}/${concept}/candidates/${termId}`, { status });
+
+/** Joins the concepts `others` into `concept` as synonyms. */
+export const joinConcepts = (project: number, concept: number, others: number[]) =>
+  post<JoinResult>(`${base(project)}/${concept}/join`, { concept_ids: others });
+
+/** Gives the concept another source term, joining the concepts that already have it. */
+export const addSynonym = (project: number, concept: number, srcTerm: string) =>
+  post<JoinResult>(`${base(project)}/${concept}/synonyms`, { src_term: srcTerm });
+
+/** Takes a source term and its translations out of the concept, into a new one. */
+export const separateTerm = (project: number, concept: number, srcTerm: string) =>
+  post<{ concept_id: number }>(`${base(project)}/${concept}/separate`, { src_term: srcTerm });
+
+/** Undoes a join, given its `undo` rows. */
+export const restoreConcepts = (project: number, rows: JoinResult['undo']) =>
+  post<void>(`${base(project)}/restore`, { rows });
 
 /** Stores the statuses (and the evidence, measured again); answers the next entry under `filter`. */
 export const saveEntry = (project: number, concept: number, statuses: Record<number, string>, filter: WorkFilter) =>

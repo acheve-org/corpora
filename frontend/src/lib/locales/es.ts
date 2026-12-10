@@ -1210,6 +1210,8 @@ export const es: Messages = {
   'tr.refused.exists': "Esa candidata ya está",
   'tr.refused.tooMany': "Como máximo {n} candidatas por entrada",
   'tr.refused.inTermbase': "Este término y esta traducción ya están en la base terminológica",
+  'tr.refused.synonym': "Ese término ya está",
+  'tr.refused.oneTerm': "La entrada no tiene ningún otro término",
   'nav.validate': "Validar",
   'val.toolbar': "Validar una traducción",
   'val.source': "Texto de origen",

@@ -561,6 +561,17 @@ export interface TranslationEntry {
   candidates: TranslationCandidate[];
 }
 
+/** The answer of joining concepts or adding a synonym. */
+export interface JoinResult {
+  concept_id: number;
+  /** The row made for a synonym that was in no concept; null when concepts were joined. */
+  added_id: number | null;
+  /** What `/restore` needs to undo the join, sent back unchanged. */
+  undo: { id: number; concept_id: number; status: string; joined_status: string }[];
+  /** Translations whose statuses disagreed, with the status all of them took. */
+  clashes: { translation: string; status: string }[];
+}
+
 /** One candidate measured in the Target corpus; `base_form` is the query that was counted. */
 export interface CompareRow {
   candidate: string;

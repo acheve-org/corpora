@@ -7,6 +7,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { del, get, patch, post, qs } from '../lib/api';
+  import { termDraft } from '../lib/concepts';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -161,28 +162,7 @@
   function edit(row: Term): void {
     const r = terms.find((x) => x.id === row.id) ?? row;
     if (busyId === r.id) return;
-    openTerm({
-      id: r.id,
-      source: r.src_term,
-      target: r.tgt_term,
-      pos: r.pos,
-      status: r.status as Status,
-      domain: r.domain,
-      definition: r.definition,
-      notes: r.notes,
-      example: r.context,
-      exampleSource: r.context_source,
-      tgtExample: r.tgt_context,
-      srcLang: r.src_lang,
-      tgtLang: r.tgt_lang,
-      origin: r.origin,
-      srcGender: r.src_gender,
-      srcNumber: r.src_number,
-      srcNote: r.src_note,
-      tgtGender: r.tgt_gender,
-      tgtNumber: r.tgt_number,
-      tgtNote: r.tgt_note,
-    });
+    openTerm(termDraft(r));
   }
 
   /** Add a row to the selected entry's concept: another source term (`source`) or another translation. */
