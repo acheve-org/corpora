@@ -432,6 +432,55 @@ def translations_save(project_id: int, concept_id: int, body: SaveIn):
         return translations.save(conn, _project(conn, project_id), concept_id, body.statuses, body.filter)
 
 
+ConceptNumber = Annotated[int, Field(ge=1, le=2**53)]
+
+
+class JoinIn(BaseModel):
+    concept_ids: list[ConceptNumber] = Field(max_length=1000)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/join")
+def translations_join(project_id: int, concept_id: int, body: JoinIn):
+    """Joins other entries into this one as synonyms; see `translations.join`."""
+    with _bench() as conn:
+        return translations.join(conn, _project(conn, project_id), concept_id, body.concept_ids)
+
+
+class SourceTermIn(BaseModel):
+    src_term: str = Field(max_length=1000)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/synonyms")
+def translations_add_synonym(project_id: int, concept_id: int, body: SourceTermIn):
+    """Adds a source term to the entry, joining the entries that already have it; see `translations.add_synonym`."""
+    with _bench() as conn:
+        return translations.add_synonym(conn, _project(conn, project_id), concept_id, body.src_term)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/separate")
+def translations_separate(project_id: int, concept_id: int, body: SourceTermIn):
+    """Takes a source term and its translations out of the entry, into a new one (`concept_id` in the answer)."""
+    with _bench() as conn:
+        return {"concept_id": translations.separate(conn, _project(conn, project_id), concept_id, body.src_term)}
+
+
+class RestoreRow(BaseModel):
+    id: int = Field(ge=1, le=2**53)
+    concept_id: ConceptNumber
+    status: str
+
+
+class RestoreIn(BaseModel):
+    rows: list[RestoreRow] = Field(max_length=10000)
+
+
+@app.post("/api/projects/{project_id}/translations/restore", status_code=204)
+def translations_restore(project_id: int, body: RestoreIn):
+    """Undoes a join; see `translations.restore`."""
+    with _bench() as conn:
+        translations.restore(conn, _project(conn, project_id), [r.model_dump() for r in body.rows])
+
+
 # --------------------------------------------------------------------------- corpora
 class CorpusPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")      # a corpus never changes project (nor language)

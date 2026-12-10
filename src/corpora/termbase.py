@@ -116,6 +116,11 @@ def assign_concept(conn, project_id: int, src_lang: str, tgt_lang: str, src_term
     key = termhits.lemma_keys([src_term], src_lang)[src_term][1]
     if key in index:
         return index[key]
+    return next_concept(conn)
+
+
+def next_concept(conn) -> int:
+    """A concept number no row has."""
     return conn.execute("SELECT COALESCE(MAX(concept_id), 0) + 1 FROM terms").fetchone()[0]
 
 
