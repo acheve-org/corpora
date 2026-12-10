@@ -1893,6 +1893,12 @@ def create_term(body: TermIn):
                  entry.get("tgt_context", "")))
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409, _TERM_CONFLICT) from exc
+        # a concept's translation has one status, whichever synonym it is on
+        shared = termbase.same_translation(conn, [cur.lastrowid])
+        if entry.get("status", "candidate") != "candidate":
+            termbase.set_row_status(conn, [r["id"] for r in shared], entry["status"])
+        elif shared:
+            termbase.set_row_status(conn, [cur.lastrowid], termbase.strongest_status(shared))
         return {"id": cur.lastrowid, "concept_id": concept}
 
 
@@ -1939,7 +1945,8 @@ def update_term(term_id: int, body: TermPatch):
                 raise termbase.TermError("The source term is required")
         except termbase.TermError as exc:
             raise _term_error(exc) from exc
-        if "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower():
+        renamed = "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower()
+        if renamed:
             # another word: the bench's measure and the target example were of the old one
             changes["evidence"] = ""
             changes.setdefault("tgt_context", "")
@@ -1960,8 +1967,14 @@ def update_term(term_id: int, body: TermPatch):
                              [*changes.values(), term_id])
             except sqlite3.IntegrityError as exc:
                 raise HTTPException(409, _TERM_CONFLICT) from exc
-            if "status" in changes:        # a concept's translation has one status, whichever synonym it is on
-                translations.spread_status(conn, {**merged, "status": changes["status"]})
+            # a concept's translation has one status, whichever synonym it is on. A status sent unchanged says
+            # nothing about the others: only a new one spreads, or a new translation meets theirs.
+            new_status = changes.get("status", row["status"]) != row["status"]
+            if new_status or renamed:
+                shared = termbase.same_translation(conn, [term_id])
+                if shared:
+                    status = changes["status"] if new_status else termbase.strongest_status(shared)
+                    termbase.set_row_status(conn, [r["id"] for r in shared], status)
     return {"ok": True}
 
 

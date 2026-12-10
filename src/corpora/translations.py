@@ -329,18 +329,6 @@ def set_status(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, 
     return candidates(conn, project, concept_id)
 
 
-def spread_status(conn: sqlite3.Connection, term: dict) -> None:
-    """Gives the status of the termbase row `term` to the other rows of its concept with its translation (any case);
-    a row without a translation or a concept keeps its status to itself."""
-    if not term["tgt_term"] or term["concept_id"] is None:
-        return
-    others = conn.execute("""SELECT id, tgt_term FROM terms WHERE project_id=? AND concept_id=? AND id<>?
-                             AND deleted_at IS NULL""", (term["project_id"], term["concept_id"], term["id"]))
-    ids = [r["id"] for r in others if r["tgt_term"].lower() == term["tgt_term"].lower()]
-    conn.executemany("UPDATE terms SET status=?, updated=CURRENT_TIMESTAMP WHERE id=?",
-                     [(term["status"], i) for i in ids])
-
-
 Filter = Literal["open", "all"]
 
 

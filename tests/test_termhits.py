@@ -235,7 +235,9 @@ def test_a_synonym_shows_the_translations_of_its_concept(client):
 def test_approved_beats_forbidden_for_one_translation_of_a_concept(client):
     cid = make_corpus(client, "es", "clash")
     concept = term(client, cid, src_term="vivienda", tgt_term="alloggio")["concept_id"]
-    term(client, cid, src_term="domicilio", tgt_term="Alloggio", status="forbidden", concept_id=concept)
+    other = term(client, cid, src_term="domicilio", tgt_term="Alloggio", concept_id=concept)["id"]
+    with db.session() as conn:     # the API gives synonyms one status; older and imported rows may disagree
+        conn.execute("UPDATE terms SET status='forbidden' WHERE id=?", (other,))
     [mark] = check(client, cid, "El domicilio está cerrado.")["lines"][0]["marks"]
     assert mark["translations"] == ["alloggio"] and mark["forbidden"] == []
     [mark] = check(client, cid, "L'alloggio è chiuso.", lang="it")["lines"][0]["marks"]

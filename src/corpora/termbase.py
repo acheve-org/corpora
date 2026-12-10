@@ -252,9 +252,34 @@ def concept_rows(rows: list[dict]) -> list[dict]:
     return sorted(out, key=lambda r: (r["src_term"].lower(), r["tgt_term"].lower()))
 
 
+def same_translation(conn, ids: list[int]) -> list[dict]:
+    """The live rows (id, status) holding one translation of a concept: those of `ids` and every other row of their
+    concept with the same translation (any case). A row without a translation or a concept shares it with none, so it
+    is left out."""
+    marks = ",".join("?" * len(ids))
+    given = conn.execute(f"""SELECT project_id, concept_id, tgt_term FROM terms WHERE id IN ({marks})
+                             AND deleted_at IS NULL AND tgt_term<>'' AND concept_id IS NOT NULL""", ids)
+    keys = {(r["project_id"], r["concept_id"], r["tgt_term"].lower()) for r in given}
+    concepts = list({concept for _, concept, _ in keys})
+    rows = conn.execute(f"""SELECT id, status, project_id, concept_id, tgt_term FROM terms
+                            WHERE concept_id IN ({",".join("?" * len(concepts))}) AND deleted_at IS NULL""", concepts)
+    return [{"id": r["id"], "status": r["status"]} for r in rows
+            if (r["project_id"], r["concept_id"], r["tgt_term"].lower()) in keys]
+
+
+def set_row_status(conn, ids: list[int], status: str) -> None:
+    conn.executemany("UPDATE terms SET status=?, updated=CURRENT_TIMESTAMP WHERE id=? AND status<>?",
+                     [(status, i, status) for i in ids])
+
+
+def strongest_status(rows: list[dict]) -> str:
+    return min((r["status"] for r in rows), key=STRENGTH.__getitem__)
+
+
 def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str | None = None) -> int:
     """Set the status and/or domain of several entries at once; all or nothing.
-    Setting a status that needs a translation fails if any selected entry has none."""
+    Setting a status that needs a translation fails if any selected entry has none. A status also goes to the other
+    rows of their concepts with the same translations (see `same_translation`). Returns how many were selected."""
     if not ids:
         raise TermError("No entries selected")
     changes = clean({k: v for k, v in (("status", status), ("domain", domain)) if v is not None}, partial=True)
@@ -270,6 +295,8 @@ def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str 
     cols = ", ".join(f"{c}=?" for c in changes)
     conn.execute(f"UPDATE terms SET {cols}, updated=CURRENT_TIMESTAMP WHERE id IN ({marks})",
                  [*changes.values(), *ids])
+    if "status" in changes:
+        set_row_status(conn, [r["id"] for r in same_translation(conn, ids)], changes["status"])
     return len(rows)
 
 

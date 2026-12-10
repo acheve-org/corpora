@@ -681,16 +681,97 @@ def test_patching_a_status_applies_it_to_the_synonym_rows_with_that_translation(
     assert status[other["id"]] == status[elsewhere["id"]] == "candidate"
 
 
-def test_patching_the_status_of_an_empty_translation_changes_that_row_only(client):
+def statuses_of(client, project_id) -> dict[int, str]:
+    return {r["id"]: r["status"] for r in rows_of(client, project_id)}
+
+
+def synonym_pair(client, project_id, first="candidate", second="candidate", tgt=("amaca", "amaca")) -> list[int]:
+    """The ids of two synonym rows, *hamaca* and *chinchorro*, of one concept; their statuses set one by one in
+    the database, so a test may start from rows that disagree."""
+    from corpora import db
+
+    one = term(client, project_id, "hamaca", tgt_term=tgt[0])
+    two = term(client, project_id, "chinchorro", tgt_term=tgt[1], concept_id=one["concept_id"])
+    with db.session() as conn:
+        conn.executemany("UPDATE terms SET status=? WHERE id=?", [(first, one["id"]), (second, two["id"])])
+    return [one["id"], two["id"]]
+
+
+def test_patching_other_fields_with_the_unchanged_status_leaves_a_synonym_alone(client):
+    p = make_project(client)
+    one, two = synonym_pair(client, p["id"], second="approved")
+
+    r = client.patch(f"/api/terms/{one}", json={"notes": "regional", "status": "candidate"})
+
+    assert r.status_code == 200, r.text
+    assert statuses_of(client, p["id"]) == {one: "candidate", two: "approved"}
+
+
+def test_renaming_onto_a_synonyms_translation_takes_the_stronger_status_both_ways(client):
+    p = make_project(client)
+    one, two = synonym_pair(client, p["id"], second="approved", tgt=("branda", "Amaca"))
+    assert client.patch(f"/api/terms/{one}", json={"tgt_term": "amaca", "status": "candidate"}).status_code == 200
+    assert statuses_of(client, p["id"]) == {one: "approved", two: "approved"}
+
+    other = make_project(client)
+    one, two = synonym_pair(client, other["id"], first="forbidden", tgt=("branda", "amaca"))
+    assert client.patch(f"/api/terms/{one}", json={"tgt_term": "amaca"}).status_code == 200
+    assert statuses_of(client, other["id"]) == {one: "forbidden", two: "forbidden"}
+
+
+def test_renaming_with_a_new_status_gives_that_status_to_the_synonym(client):
+    p = make_project(client)
+    one, two = synonym_pair(client, p["id"], second="approved", tgt=("branda", "amaca"))
+
+    assert client.patch(f"/api/terms/{one}", json={"tgt_term": "amaca", "status": "admitted"}).status_code == 200
+
+    assert statuses_of(client, p["id"]) == {one: "admitted", two: "admitted"}
+
+
+def test_bulk_status_applies_to_the_synonym_rows_with_the_same_translations(client):
+    p = make_project(client)
+    one, two = synonym_pair(client, p["id"], tgt=("èlica", "Èlica"))
+    concept = rows_of(client, p["id"])[0]["concept_id"]
+    other = term(client, p["id"], "hamaca", tgt_term="branda", concept_id=concept)["id"]
+    elsewhere = term(client, p["id"], "vela", tgt_term="èlica")["id"]
+
+    assert client.patch("/api/terms", json={"ids": [one], "status": "approved"}).status_code == 200
+
+    assert statuses_of(client, p["id"]) == {one: "approved", two: "approved", other: "candidate",
+                                            elsewhere: "candidate"}
+    assert client.patch("/api/terms", json={"ids": [two], "domain": "camping"}).status_code == 200
+    assert {r["id"]: r["domain"] for r in rows_of(client, p["id"])}[one] == ""
+
+
+def test_a_new_row_with_a_status_gives_it_to_the_synonym_rows_with_that_translation(client):
+    p = make_project(client)
+    first = term(client, p["id"], "hamaca", tgt_term="amaca")
+
+    new = term(client, p["id"], "chinchorro", tgt_term="Amaca", status="approved", concept_id=first["concept_id"])
+
+    assert statuses_of(client, p["id"]) == {first["id"]: "approved", new["id"]: "approved"}
+
+
+def test_a_new_candidate_row_takes_the_strongest_status_of_its_translation(client):
+    p = make_project(client)
+    one, two = synonym_pair(client, p["id"], first="admitted", second="forbidden")
+    concept = rows_of(client, p["id"])[0]["concept_id"]
+
+    new = term(client, p["id"], "coy", tgt_term="amaca", concept_id=concept)["id"]
+
+    assert statuses_of(client, p["id"]) == {one: "admitted", two: "forbidden", new: "forbidden"}
+
+
+def test_an_empty_translation_never_spreads_a_status(client):
     p = make_project(client)
     concept = term(client, p["id"], "hamaca")["concept_id"]
-    synonym = term(client, p["id"], "chinchorro", concept_id=concept)
-    with_translation = term(client, p["id"], "hamaca", tgt_term="amaca", status="approved", concept_id=concept)
+    empty = rows_of(client, p["id"])[0]["id"]
+    done = term(client, p["id"], "hamaca", tgt_term="amaca", status="approved", concept_id=concept)["id"]
 
-    assert client.patch(f"/api/terms/{synonym['id']}", json={"status": "candidate"}).status_code == 200
+    new = term(client, p["id"], "chinchorro", concept_id=concept)["id"]
+    assert client.patch("/api/terms", json={"ids": [empty], "status": "candidate"}).status_code == 200
 
-    status = {r["id"]: r["status"] for r in rows_of(client, p["id"])}
-    assert status[with_translation["id"]] == "approved"
+    assert statuses_of(client, p["id"]) == {empty: "candidate", done: "approved", new: "candidate"}
 
 
 def test_source_hits_add_up_the_synonyms(client):
