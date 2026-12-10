@@ -280,9 +280,10 @@ def set_row_status(conn, ids: list[int], status: str) -> None:
 def rename_in_concept(conn, old, changes: dict) -> None:
     """Carries the edit `changes` made to the row `old` (as it was before) to the other live rows of its concept: a
     translation renamed to another non-empty one is renamed on every row that had it, and a renamed source term on
-    every row that had that (any case, both). A row whose new pair is already in the termbase goes to the Trash
-    instead. Nothing else of those rows changes, but what was measured and quoted for a translation that is now
-    another word. A row without a concept has no others."""
+    every row that had that (any case, both). A row whose new pair the concept already has goes to the Trash instead;
+    when another concept has it, `TermConflict` is raised (the caller rolls the whole edit back), as the row's source
+    term could otherwise leave the concept. Nothing else of those rows changes, but what was measured and quoted for
+    a translation that is now another word. A row without a concept has no others."""
     renames = {name: changes[name] for name in ("src_term", "tgt_term")
                if changes.get(name) and old[name] and changes[name] != old[name]}
     if not renames or old["concept_id"] is None:
@@ -296,9 +297,12 @@ def rename_in_concept(conn, old, changes: dict) -> None:
             continue
         key = (r["project_id"], r["src_lang"], r["tgt_lang"], new.get("src_term", r["src_term"]),
                new.get("tgt_term", r["tgt_term"]))
-        if conn.execute("""SELECT 1 FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
-                           AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?) AND id<>?
-                           AND deleted_at IS NULL""", (*key, r["id"])).fetchone():
+        twin = conn.execute("""SELECT concept_id FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
+                               AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?) AND id<>?
+                               AND deleted_at IS NULL""", (*key, r["id"])).fetchone()
+        if twin:
+            if twin["concept_id"] != old["concept_id"]:
+                raise TermConflict("This term and translation are already in the termbase")
             trash.trash_terms(conn, [r["id"]])
             continue
         drop_trashed_twin(conn, *key, keep_id=r["id"])

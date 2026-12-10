@@ -376,3 +376,18 @@ def test_renaming_leaves_other_concepts_and_rows_without_one_alone(client):
         conn.execute("UPDATE terms SET concept_id=NULL")
     patch(client, other["id"], src_term="vivienda", tgt_term="appartamento")
     assert pairs(client, pid) == [("vivienda", "appartamento"), ("vivienda", "casa")]
+
+
+@pytest.mark.parametrize("change", [{"tgt_term": "alloggio"}, {"src_term": "morada"}])
+def test_a_rename_that_would_take_a_row_out_of_its_concept_is_refused(client, change):
+    pid, (one, *_) = synonyms(client, ("vivienda", "abitazione"), ("hogar", "abitazione"),
+                              ("domicilio", "abitazione"), ("vivienda", "casa"))
+    # the pair one of the synonym rows would become is another concept's
+    pair = ("domicilio", "alloggio") if "tgt_term" in change else ("morada", "casa")
+    other = add(client, project_id=pid, src_term=pair[0], tgt_term=pair[1], status="candidate")
+    with db.session() as conn:                   # (adding a known source term joins its concept: move it out)
+        conn.execute("UPDATE terms SET concept_id=999 WHERE id=?", (other["id"],))
+    before = rows(client, pid)
+    r = client.patch(f"/api/terms/{one}", json={**change, "notes": "changed"})
+    assert (r.status_code, r.json()["detail"]) == (409, "This term and translation are already in the termbase")
+    assert rows(client, pid) == before                    # neither the edited row nor an earlier synonym moved

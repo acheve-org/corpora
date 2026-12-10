@@ -2017,7 +2017,10 @@ def update_term(term_id: int, body: TermPatch):
                              [*changes.values(), term_id])
             except sqlite3.IntegrityError as exc:
                 raise HTTPException(409, _TERM_CONFLICT) from exc
-            termbase.rename_in_concept(conn, row, changes)
+            try:
+                termbase.rename_in_concept(conn, row, changes)
+            except termbase.TermConflict as exc:
+                raise HTTPException(409, _TERM_CONFLICT) from exc
             # a concept's translation has one status, whichever synonym it is on. A status sent unchanged says
             # nothing about the others: only a new one spreads, or a new translation meets theirs.
             new_status = changes.get("status", row["status"]) != row["status"]
