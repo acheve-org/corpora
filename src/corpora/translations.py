@@ -301,18 +301,20 @@ def _check_statuses(statuses: Iterable[str]) -> None:
 
 def _store(conn: sqlite3.Connection, project: sqlite3.Row, rows: list[dict], statuses: dict[int, str]) -> None:
     """Measures the candidates `rows` (see `candidates`) and stores, on each, its status from `statuses` (unchanged
-    when not given), the evidence and the first example sentence in the Target corpus (kept when it is not found
-    there)."""
+    when not given), the evidence and, when it has no target example, the first example sentence in the Target
+    corpus."""
     measured = compare(conn, project, [c["tgt_term"] for c in rows])
     corpus = _side(conn, project, "target")
     today = datetime.date.today().isoformat()
     for c, m in zip(rows, measured, strict=True):
         evidence = {"hits": m["hits"], "docs": m["docs"], "total_docs": m["total_docs"],
                     "per_million": m["per_million"], "domain": m["domain"], "measured": today}
-        example = _example(conn, corpus, m["base_form"])[:termbase.LIMITS["tgt_context"]] if m["hits"] else ""
+        example = c["tgt_context"]          # never replaced: it may be the user's own
+        if not example and m["hits"]:
+            example = _example(conn, corpus, m["base_form"])[:termbase.LIMITS["tgt_context"]]
         conn.execute("""UPDATE terms SET status=?, evidence=?, tgt_context=?, updated=CURRENT_TIMESTAMP
                         WHERE id=?""",
-                     (statuses.get(c["id"], c["status"]), json.dumps(evidence), example or c["tgt_context"], c["id"]))
+                     (statuses.get(c["id"], c["status"]), json.dumps(evidence), example, c["id"]))
 
 
 def set_status(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, term_id: int,

@@ -1,4 +1,7 @@
 """Synonyms: joining concepts into one, separating a term again and undoing a join."""
+import csv
+import io
+
 from corpora import db
 from tests.test_api import make_project
 from tests.test_translations import rows_of, term
@@ -171,3 +174,16 @@ def test_undo_leaves_a_term_the_joined_concept_already_had(client):
     assert post(client, p["id"], "restore", rows=undo).status_code == 204
 
     assert sources(client, p["id"]) == {"abitazione": a, "dimora": a, "recapito": a, "domicilio": b}
+
+
+def test_export_gives_every_pair_the_strongest_status_of_its_translation(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "vivienda", tgt_term="alloggio", status="approved")["concept_id"]
+    other = term(client, p["id"], "domicilio", tgt_term="Alloggio", concept_id=concept)["id"]
+    with db.session() as conn:          # as stored pairs can disagree: an import, an older termbase
+        conn.execute("UPDATE terms SET status='candidate' WHERE id=?", (other,))
+
+    body = client.get("/api/terms/export", params={"format": "csv", "project": str(p["id"])}).text
+
+    got = {r["Source term"]: r["Status"] for r in csv.DictReader(io.StringIO(body.lstrip("\ufeff")))}
+    assert got == {"vivienda": "approved", "domicilio": "approved"}

@@ -70,6 +70,21 @@ describe('concept model', () => {
     expect(filterConcepts(cs, { ...NONE, domain: 'law' })[0].rows).toHaveLength(2);
   });
 
+  it('filters by status on the translations, whatever an empty synonym row says', () => {
+    const cs = groupConcepts(
+      [
+        row(1, 1, 'casa', 'dimora', 'approved'), row(2, 1, 'hogar', ''),
+        row(3, 2, 'pared', 'muro', 'approved'), row(4, 2, 'muralla', 'Muro', 'candidate', { domain: 'law' }),
+        row(5, 3, 'arnés', ''),
+      ],
+      new Map(),
+    );
+    const ids = (f: Partial<Filters>) => filterConcepts(cs, { ...NONE, ...f }).map((c) => c.id);
+    expect(ids({ status: 'candidate' })).toEqual([3]); // only the concept without any translation
+    expect(ids({ status: 'approved' })).toEqual([1, 2]);
+    expect(ids({ status: 'approved', domain: 'law' })).toEqual([2]); // the row's translation is approved
+  });
+
   it('sorts by hits then term, by term, or by last change', () => {
     const touched = rows.map((r) => (r.id === 3 ? { ...r, updated: '2026-02-01' } : r));
     const cs = groupConcepts(touched, new Map([[10, { hits: 9, docs: 1 }], [11, { hits: 5, docs: 1 }], [12, { hits: 5, docs: 1 }]]));

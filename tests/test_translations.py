@@ -618,6 +618,26 @@ def test_adding_a_candidate_stores_its_evidence(client):
     assert added["evidence"]["hits"] == 4 and "moschettone" in added["tgt_context"].lower()
 
 
+def test_set_status_never_replaces_an_existing_target_example(client):
+    p = target_project(client)
+    concept, row = measured(client, p)
+    mine = "Il mio moschettone preferito."
+    assert client.patch(f"/api/terms/{row['id']}", json={"tgt_context": mine}).status_code == 200
+
+    assert set_status(client, p["id"], concept, row["id"], "approved").status_code == 200
+
+    [c] = bench(client, p["id"], concept)["candidates"]
+    assert c["tgt_context"] == mine and c["evidence"]["hits"] == 4
+
+
+def test_adding_a_candidate_keeps_the_example_of_the_row_it_fills(client):
+    p = target_project(client)
+    mine = "Il mio moschettone preferito."
+    concept = term(client, p["id"], "mosquetón", tgt_context=mine)["concept_id"]
+
+    assert add_candidate(client, p["id"], concept, "moschettone").json()["tgt_context"] == mine
+
+
 def test_set_status_applies_to_every_synonym_row_of_that_translation(client):
     p = target_project(client)
     concept = term(client, p["id"], "mosquetón", tgt_term="moschettone")["concept_id"]

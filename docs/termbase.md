@@ -16,7 +16,7 @@ An entry is a (source term, translation) pair.
 | Field | Values |
 |---|---|
 | Status | `candidate` (to review; translation may be empty), `approved` (preferred), `admitted` (acceptable alternative), `superseded` (obsolete), `forbidden` (must not be used; exported as deprecated) |
-| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set when you add a translation or change its status on *Terms & translations*, by a glossary import, or edited in the term dialog; a new translation clears it) |
+| Other | part of speech, domain, definition, notes, example sentence, target example sentence (filled in, when empty, as you add a translation or change its status on *Terms & translations*; set by a glossary import or edited in the term dialog; editing the translation into another word clears it) |
 | Languages | The project's pair (source term in `src_lang`, translation in `tgt_lang`), set by the server, never chosen per entry |
 
 - Every status except `candidate` needs a translation.
@@ -62,7 +62,7 @@ Two views, *By source term* (default) and *By translation*.
 | Shared translations | A line under the row names the other concepts that have it (*⇄ protezione also: protección*). |
 | Order | *Sort by*: *Hits* (most first, default), *Term*, *Last change*. |
 
-- *All* / *To settle (n)* and *{settled} of {total} settled* sit in the toolbar, with *Search terms* (source terms and translations) and the filters *Status*, *Domain*, *Part of speech* and *Modified since* (*Clear filters* resets them). A concept stays when any of its pairs matches the search and any of them passes the filters; *By translation* lists the translations of the concepts kept.
+- *All* / *To settle (n)* and *{settled} of {total} settled* sit in the toolbar, with *Search terms* (source terms and translations) and the filters *Status*, *Domain*, *Part of speech* and *Modified since* (*Clear filters* resets them). A concept stays when any of its pairs matches the search and any of them passes the filters (*Status* is that of its translation in the concept; a term still without a translation counts only in a concept that has none); *By translation* lists the translations of the concepts kept.
 - *+ Term* (the term dialog), *Import glossary…* and *Export* are on the line below.
 - 200 rows are shown at first; *Show more* adds 200.
 - The view, the filters, the order and what is open are in the address (`#/termbase?concept=12`). An old `#/translations?concept=12` address opens the same entry.
@@ -93,7 +93,7 @@ Closed until you click a row; *Close* or Esc closes it. On a narrow screen (belo
 - **Removing**: × moves the pairs with that translation to the Trash, except the last pair of a source term: that one is emptied instead, so the term stays.
 - **Matching**: a translation is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and one with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
 - **Lines**: the first 20 concordance lines of the chosen translation, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
-- **Evidence**: adding a translation or changing its status here stores the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and, when it is found, one **target example sentence** (replacing the stored one). The table always shows live numbers; the stored evidence is never exported. Bulk changes and the term dialog do not measure. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
+- **Evidence**: adding a translation or changing its status here stores the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and, when there is none yet and one is found, a **target example sentence** (one already stored is never replaced). The table always shows live numbers; the stored evidence is never exported. Bulk changes and the term dialog do not measure. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
 - **Rejected translations**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
 - The target example sentence is *Target example* in the term dialog and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
 
@@ -147,7 +147,7 @@ After a join there is one row, with the translations pooled and the hits added u
 
 ## Export
 
-*Terms & translations → Export* (the current project's termbase; the filters do not apply) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries. Every source term of a concept comes with every translation of it.
+*Terms & translations → Export* (the current project's termbase; the filters do not apply) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries. Every source term of a concept comes with every translation of it, each with the strongest status that translation has in the concept (the status filter applies to that one).
 
 | Format | Notes |
 |---|---|

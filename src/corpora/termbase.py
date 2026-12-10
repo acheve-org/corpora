@@ -231,8 +231,9 @@ def list_terms(conn, project: str = "", statuses: tuple[str, ...] = (), q: str =
 
 def concept_rows(rows: list[dict]) -> list[dict]:
     """Every source term of a concept with every translation of it, sorted by the two. A stored pair is returned as
-    it is; a missing one is made of a row of the source term and, for the translation, of the row with the strongest
-    status. A concept without translations keeps its rows; otherwise rows without one are dropped."""
+    it is, but for its status; a missing one is made of a row of the source term and, for the translation, of the row
+    with the strongest status. Every pair has the strongest status of its translation in the concept. A concept
+    without translations keeps its rows; otherwise rows without one are dropped."""
     concepts: dict[tuple, list[dict]] = {}
     for r in rows:
         key = (r["project_id"], r["src_lang"], r["tgt_lang"], r["concept_id"] or r["src_term"].lower())
@@ -252,8 +253,9 @@ def concept_rows(rows: list[dict]) -> list[dict]:
         stored = {(r["src_term"].lower(), r["tgt_term"].lower()): r for r in members}
         for src, source in sources.items():
             for tgt, translation in translations.items():
-                out.append(stored.get((src, tgt))
-                           or {**source, **{k: translation[k] for k in _TRANSLATION_FIELDS if k in translation}})
+                pair = (stored.get((src, tgt))
+                        or {**source, **{k: translation[k] for k in _TRANSLATION_FIELDS if k in translation}})
+                out.append({**pair, "status": translation["status"]})
     return sorted(out, key=lambda r: (r["src_term"].lower(), r["tgt_term"].lower()))
 
 
