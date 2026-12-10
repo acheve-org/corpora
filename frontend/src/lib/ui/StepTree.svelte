@@ -25,7 +25,6 @@
     'source-dropped': 'nav.dropped',
     'target-dropped': 'nav.dropped',
     entries: 'nav.termbase',
-    translations: 'nav.translations',
   };
 
   const sourceId = $derived(sideCorpusId('source'));
@@ -47,7 +46,7 @@
 
   /** What an area holds, shown after its name; null for nothing to show. */
   function count(area: AreaId): string | null {
-    if (area === 'translations') {
+    if (area === 'entries') {
       const { settled, total } = progressStore;
       return total ? `${fmt(settled)}/${fmt(total)}` : null;
     }

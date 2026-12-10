@@ -49,7 +49,6 @@
       case 'target-dropped':
         return { name: t('where.target-dropped'), of: languageName(tgt) };
       case 'entries':
-      case 'translations':
         return { name: t('tree.termbase'), of: pair, screen };
     }
   }

@@ -35,7 +35,7 @@ describe('nav model', () => {
     expect(stepOf('sources-read', 'target')).toBe('termbase');
     expect(stepOf('candidates', 'source')).toBe('termbase');
     expect(stepOf('keyness', 'target')).toBe('termbase');
-    expect(stepOf('translations', null)).toBe('termbase');
+    expect(stepOf('termbase', null)).toBe('termbase');
     expect(stepOf('check', 'target')).toBe('validate');
     expect(stepOf('validate', 'source')).toBe('validate');
     expect(stepOf('overview', null)).toBe('project');
@@ -45,11 +45,11 @@ describe('nav model', () => {
   it('stepTabs lists that side\'s tools, then the shared ones, on step 3', () => {
     expect(stepTabs('termbase', 'target', false)).toEqual([
       'sources', 'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'dropped', 'termbase', 'translations',
+      'candidates', 'dropped', 'termbase',
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
       'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'dropped', 'termbase', 'translations',
+      'dropped', 'termbase',
     ]);
   });
 
@@ -66,7 +66,7 @@ describe('nav model', () => {
   });
 
   it('the tool lists and the sided screens', () => {
-    expect(SHARED_TOOLS).toEqual(['termbase', 'translations']);
+    expect(SHARED_TOOLS).toEqual(['termbase']);
     expect(SOURCE_TOOLS).toContain('equivalents');
     expect(TARGET_TOOLS).toContain('lookup');
     expect(new Set(SIDED_SCREENS)).toEqual(
@@ -80,7 +80,7 @@ describe('nav model', () => {
     expect(AREA_GROUPS).toEqual([
       { id: 'source', areas: ['source-analysis', 'source-dropped'] },
       { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
-      { id: 'termbase', areas: ['entries', 'translations'] },
+      { id: 'termbase', areas: ['entries'] },
     ]);
   });
 
@@ -91,7 +91,6 @@ describe('nav model', () => {
     expect(areaOf('sources', 'source')).toBeNull();
     expect(areaOf('candidates', 'target')).toBe('target-terms');
     expect(areaOf('termbase', 'target')).toBe('entries');
-    expect(areaOf('translations', 'source')).toBe('translations');
     expect(areaOf('validate', 'source')).toBeNull();
     expect(areaOf('dropped', 'source')).toBe('source-dropped');
     expect(areaOf('dropped', 'target')).toBe('target-dropped');

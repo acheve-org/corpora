@@ -153,6 +153,17 @@ describe('the concept panel: translations', () => {
     const lines = calls.find((c) => c.path === '/api/corpora/2/concordance')!;
     expect([lines.params.get('q'), lines.params.get('unit'), lines.params.get('limit')]).toEqual(['protezione', 'lemma', '20']);
     expect(panel()).not.toHaveTextContent('Saved:');
+    expect(within(panel()).getByText(/^Domain: far more frequent here than in general .+ \(base corpus\)/)).toBeInTheDocument();
+    expect([...status('protezione').options].map((o) => o.value))
+      .toEqual(['candidate', 'approved', 'admitted', 'forbidden', 'superseded']);
+  });
+
+  it('shows a translation held by several rows once, and one the target texts lack as not found', async () => {
+    rows = [row(3, 11, 'seguro', 'riparo'), row(7, 11, 'cierre', 'Riparo')];
+    await mount(11);
+    await waitFor(() => expect(within(rowOf('riparo')).getByText('Not found in the target documents')).toBeInTheDocument());
+    expect(compareCalls()[0].body).toEqual({ candidates: ['riparo'] });
+    expect(within(table()).getAllByRole('row')).toHaveLength(2);
   });
 
   it('shows the lines of the translation clicked, with a way to all of them on the Target side', async () => {
@@ -205,6 +216,8 @@ describe('the concept panel: translations', () => {
       ['DELETE', '/api/projects/7/translations/11/candidates/8'],
     ]);
     expect(compareCalls()[1].body).toEqual({ candidates: ['assicurazioni'] });
+    // A removal can unsettle the concept: the totals, and with them the job's progress, are read again.
+    expect(calls.filter((c) => c.path === '/api/projects/7/translations')).toHaveLength(2);
   });
 
   it('edits the row of a translation in the term dialog', async () => {

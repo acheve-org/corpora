@@ -12,7 +12,7 @@
 
   const ctx = $derived(workingContext());
   const onProjects = $derived(route.screen === 'projects');
-  // Step 3's progress: how many termbase entries are settled (the Translations worklist totals).
+  // Step 3's progress: how many termbase entries are settled (the worklist totals).
   const showProgress = $derived(
     progressStore.loaded && progressStore.total > 0 && stepOf(route.screen, sideOfRoute(route.params)) === 'termbase',
   );

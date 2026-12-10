@@ -123,7 +123,7 @@ describe('the row actions of an analysis table', () => {
     await fireEvent.click(addButton());
     await waitFor(() =>
       expect(say).toHaveBeenCalledWith('Term added to the termbase.', 'ok', {
-        label: 'Translate now', href: '#/translations?concept=4',
+        label: 'Translate now', href: '#/termbase?concept=4',
       }),
     );
   });

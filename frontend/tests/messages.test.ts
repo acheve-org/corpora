@@ -68,7 +68,7 @@ describe('messages fade', () => {
   });
 
   it('carries an action; a message with an action does not fade until the next one replaces it', () => {
-    const action = { label: 'Translate now', href: '#/translations?concept=5' };
+    const action = { label: 'Translate now', href: '#/termbase?concept=5' };
     messages.say('Term added', 'ok', action);
     expect(messages.current).toEqual({ text: 'Term added', kind: 'ok', action });
     vi.advanceTimersByTime(MESSAGE_FADE_MS * 5);

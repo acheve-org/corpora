@@ -85,21 +85,21 @@ describe('CandidateForDialog', () => {
     expect(entries()[0]).toHaveTextContent('hamaca');
   });
 
-  it('chooses the entry last opened on the bench by default, when it is in the list', async () => {
+  it('chooses the entry last opened by default, when it is in the list', async () => {
     setLastBenchConcept(3);
     await openFor();
     await waitFor(() => expect(entry('clavo')).toHaveAttribute('aria-pressed', 'true'));
     expect(candidateFor.chosen).toBe(3);
   });
 
-  it('chooses nothing when the last bench entry is not in the list; Add waits for a choice', async () => {
+  it('chooses nothing when the last opened entry is not in the list; Add waits for a choice', async () => {
     setLastBenchConcept(99);
     await openFor();
     expect(candidateFor.chosen).toBeNull();
     expect(within(dialog()).getByRole('button', { name: 'Add' })).toBeDisabled();
   });
 
-  it('Add posts the word as a candidate of the chosen entry, then says so with Open on the bench', async () => {
+  it('Add posts the word as a candidate of the chosen entry, then says so with Open the term', async () => {
     await openFor();
     await fireEvent.click(entry('cuerda'));
     await fireEvent.click(within(dialog()).getByRole('button', { name: 'Add' }));
@@ -110,7 +110,7 @@ describe('CandidateForDialog', () => {
     expect(messages.current).toMatchObject({
       text: '“portaledge” added as a candidate for “cuerda”',
       kind: 'ok',
-      action: { label: 'Open on the bench', href: '#/translations?concept=2' },
+      action: { label: 'Open the term', href: '#/termbase?concept=2' },
     });
     // The counts changed: progress reloads.
     await waitFor(() => expect(calls.some((c) => c.path === '/api/projects/7/translations/progress')).toBe(true));

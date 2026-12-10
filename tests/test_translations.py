@@ -303,7 +303,7 @@ def test_source_hits_find_elided_hyphenated_and_alphanumeric_terms(client):
     assert hits == {"punto d'ancoraggio": 2, "big-wall": 1, "7c": 1}
 
 
-# --------------------------------------------------------------------------- candidates and save
+# --------------------------------------------------------------------------- candidates
 def bench(client, project_id, concept_id) -> dict:
     r = client.get(f"/api/projects/{project_id}/translations/{concept_id}")
     assert r.status_code == 200, r.text
@@ -314,9 +314,9 @@ def add_candidate(client, project_id, concept_id, text):
     return client.post(f"/api/projects/{project_id}/translations/{concept_id}/candidates", json={"candidate": text})
 
 
-def save(client, project_id, concept_id, statuses, filter="open"):
-    return client.post(f"/api/projects/{project_id}/translations/{concept_id}/save",
-                       json={"statuses": statuses, "filter": filter})
+def set_status(client, project_id, concept_id, term_id, status):
+    return client.patch(f"/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}",
+                        json={"status": status})
 
 
 def rows_of(client, project_id) -> list[dict]:
@@ -418,15 +418,16 @@ def test_source_synonym_rows_are_untouched(client):
     assert [c["id"] for c in bench(client, p["id"], concept)["candidates"]] == [added["id"]]
 
 
-def test_save_writes_status_evidence_and_target_example(client):
+def test_set_status_writes_status_evidence_and_target_example(client):
     p = target_project(client)
     concept = term(client, p["id"], "mosquetón")["concept_id"]
     found = add_candidate(client, p["id"], concept, "moschettone").json()
     missing = add_candidate(client, p["id"], concept, "tenda pensile").json()
 
-    r = save(client, p["id"], concept, {str(found["id"]): "approved"})
+    for row, status in ((found, "approved"), (missing, "candidate")):
+        r = set_status(client, p["id"], concept, row["id"], status)
+        assert r.status_code == 200, r.text
 
-    assert r.status_code == 200, r.text
     found, missing = bench(client, p["id"], concept)["candidates"]
     assert found["status"] == "approved" and missing["status"] == "candidate"
     assert set(found["evidence"]) == {"hits", "docs", "total_docs", "per_million", "domain", "measured"}
@@ -437,17 +438,19 @@ def test_save_writes_status_evidence_and_target_example(client):
     assert missing["evidence"]["domain"] == "not found" and missing["tgt_context"] == ""
 
 
-def test_save_keeps_the_target_example_when_not_found(client):
+def test_set_status_keeps_the_target_example_when_not_found(client):
     p = make_project(client)
     concept = term(client, p["id"], "hamaca", tgt_term="amaca", tgt_context="Una amaca tra due alberi.")["concept_id"]
 
-    assert save(client, p["id"], concept, {}).status_code == 200
+    [row] = rows_of(client, p["id"])
+
+    assert set_status(client, p["id"], concept, row["id"], "candidate").status_code == 200
 
     [c] = bench(client, p["id"], concept)["candidates"]
     assert c["tgt_context"] == "Una amaca tra due alberi." and c["evidence"]["hits"] == 0
 
 
-def test_saved_approved_translation_is_in_the_termbase_on_the_target_side(client):
+def test_approved_translation_is_in_the_termbase_on_the_target_side(client):
     p = target_project(client)
     concept = term(client, p["id"], "mosquetón")["concept_id"]
     found = add_candidate(client, p["id"], concept, "moschettone").json()
@@ -455,49 +458,34 @@ def test_saved_approved_translation_is_in_the_termbase_on_the_target_side(client
                                  json={"terms": ["moschettone"]}).json()[0]["in_termbase"]
     assert status() == "candidate"
 
-    assert save(client, p["id"], concept, {str(found["id"]): "approved"}).status_code == 200
+    assert set_status(client, p["id"], concept, found["id"], "approved").status_code == 200
 
     assert status() == "approved"
 
 
-def test_save_refuses_a_foreign_term_id(client):
+def test_set_status_refuses_a_foreign_term_id(client):
     p = make_project(client)
     concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
     synonym = term(client, p["id"], "chinchorro", concept_id=concept)
     other = make_project(client)
     foreign = term(client, other["id"], "vela", tgt_term="vela")
-    [own] = [r for r in rows_of(client, p["id"]) if r["tgt_term"]]
 
     for bad in (foreign["id"], synonym["id"]):
-        r = save(client, p["id"], concept, {str(own["id"]): "approved", str(bad): "approved"})
-        assert r.status_code == 400, r.text
+        r = set_status(client, p["id"], concept, bad, "approved")
+        assert r.status_code == 404, r.text
 
     assert {r["status"] for r in rows_of(client, p["id"])} == {"candidate"}
     assert all(r["evidence"] == "" for r in rows_of(client, p["id"]))
     assert rows_of(client, other["id"])[0]["status"] == "candidate"
-    assert save(client, p["id"], concept, {str(own["id"]): "settled"}).status_code == 400
 
 
-def test_save_returns_next_open_entry(client):
-    p = make_project(client)
-    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
-    hamaca = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]          # 3 hits
-    term(client, p["id"], "reunión", tgt_term="riunione", status="approved")           # 1 hit, settled
-    ancla = term(client, p["id"], "ancla")["concept_id"]                                # 0 hits
-    [own] = [r for r in rows_of(client, p["id"]) if r["concept_id"] == hamaca]
-
-    assert save(client, p["id"], hamaca, {str(own["id"]): "approved"}).json() == {"next": ancla}
-    assert save(client, p["id"], ancla, {}).json() == {"next": None}
-    reunion = worklist(client, p["id"], filter="all")["items"][1]["concept_id"]
-    assert save(client, p["id"], hamaca, {}, filter="all").json() == {"next": reunion}
-
-
-def test_save_on_trashed_project_is_404(client):
+def test_set_status_on_trashed_project_is_404(client):
     p = make_project(client)
     concept = term(client, p["id"], "hamaca", tgt_term="amaca")["concept_id"]
+    [row] = rows_of(client, p["id"])
     assert client.delete(f"/api/projects/{p['id']}").status_code == 204
 
-    assert save(client, p["id"], concept, {}).status_code == 404
+    assert set_status(client, p["id"], concept, row["id"], "approved").status_code == 404
     assert client.get(f"/api/projects/{p['id']}/translations/{concept}").status_code == 404
     assert add_candidate(client, p["id"], concept, "branda").status_code == 404
 
@@ -568,24 +556,24 @@ def test_adding_a_candidate_taken_in_another_concept_is_409(client):
     assert [x["tgt_term"] for x in rows_of(client, p["id"]) if x["concept_id"] == concept] == [""]
 
 
-def test_a_second_save_within_the_second_shows_in_the_target_termbase(client):
+def test_a_second_status_within_the_second_shows_in_the_target_termbase(client):
     p = target_project(client)
     concept = term(client, p["id"], "mosquetón")["concept_id"]
     found = add_candidate(client, p["id"], concept, "moschettone").json()
     status = lambda: client.post(f"/api/corpora/{p['target_corpus_id']}/term-status",  # noqa: E731
                                  json={"terms": ["moschettone"]}).json()[0]["in_termbase"]
 
-    assert save(client, p["id"], concept, {str(found["id"]): "approved"}).status_code == 200
+    assert set_status(client, p["id"], concept, found["id"], "approved").status_code == 200
     assert status() == "approved"
-    assert save(client, p["id"], concept, {str(found["id"]): "admitted"}).status_code == 200
+    assert set_status(client, p["id"], concept, found["id"], "admitted").status_code == 200
     assert status() == "admitted"
 
 
 def measured(client, p) -> tuple[int, dict]:
-    """A concept whose one translation, *moschettone*, was saved with its evidence and target example."""
+    """A concept whose one translation, *moschettone*, was stored with its evidence and target example."""
     concept = term(client, p["id"], "mosquetón")["concept_id"]
     row = add_candidate(client, p["id"], concept, "moschettone").json()
-    assert save(client, p["id"], concept, {}).status_code == 200
+    assert set_status(client, p["id"], concept, row["id"], "candidate").status_code == 200
     [c] = bench(client, p["id"], concept)["candidates"]
     assert c["evidence"]["hits"] == 4 and c["tgt_context"]
     return concept, row
@@ -623,11 +611,6 @@ def test_changing_only_the_case_of_the_translation_keeps_its_evidence(client):
 
 
 # --------------------------------------------------------------------------- every action saves at once
-def set_status(client, project_id, concept_id, term_id, status):
-    return client.patch(f"/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}",
-                        json={"status": status})
-
-
 def test_adding_a_candidate_stores_its_evidence(client):
     p = target_project(client)
     concept = term(client, p["id"], "mosquetón")["concept_id"]

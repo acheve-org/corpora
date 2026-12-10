@@ -51,7 +51,7 @@ function remember(screen: ScreenId, params: Record<string, string>): void {
   const step = stepOf(screen, side);
   if (!allStepTabs(step, side).includes(screen)) return; // the extras (Add documents, Read) are not tabs
   lastScreen[step] = { screen, params };
-  // Only a side tool sets the side: a shared tool (Termbase, Translations) covers both, so a `side` in its URL
+  // Only a side tool sets the side: a shared tool (the termbase) covers both, so a `side` in its URL
   // is ignored here, and the last side stays the one of the last side tool opened.
   if (step === 'termbase' && toolsOf(side).includes(screen)) {
     memory.side = side;
@@ -61,7 +61,7 @@ function remember(screen: ScreenId, params: Record<string, string>): void {
 
 remember(initial.screen, initial.params);
 
-// Params that name something of one project (an entry on the bench, a document): another project has none of them.
+// Params that name something of one project (a termbase concept, a document): another project has none of them.
 const PROJECT_IDS = ['concept', 'doc', 'translation'];
 
 const withoutIds = (params: Record<string, string>): Record<string, string> =>
@@ -153,7 +153,7 @@ export const screenHref = (screen: ScreenId): string => hrefFor(screen, lastPara
 /**
  * The rail link of a step: its last screen, with the params that screen was last shown with. Step 2 is always on the
  * Source side, and step 3's side tools on the side last used there, so the link lands on a definite side; a shared
- * tool (Termbase, Translations) carries none.
+ * tool (the termbase) carries none.
  */
 export function stepHref(step: StepId): string {
   const { screen, params } = lastScreen[step];
@@ -193,8 +193,6 @@ export function areaHref(area: AreaId): string {
       return tabHref('dropped', 'target');
     case 'entries':
       return screenHref('termbase');
-    case 'translations':
-      return screenHref('translations');
   }
 }
 

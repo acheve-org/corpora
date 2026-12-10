@@ -54,7 +54,7 @@ export async function pickProject(page: Page, name: string): Promise<void> {
 
 /**
  * A link of step 3's tree in the rail, by its group and name: a group's heading may go on with its language
- * (`Source · es`), a link's name with its count (`Documents 3`, `Translations 1/2`).
+ * (`Source · es`), a link's name with its count (`Documents 3`, `Terms & translations 1/2`).
  */
 export const area = (page: Page, group: 'Source' | 'Target' | 'Termbase', name: string) =>
   page.getByRole('navigation', { name: 'Main navigation' })
@@ -113,8 +113,7 @@ const STEP_OF: Record<string, string> = {
   Equivalents: 'Terminology',
   'Segment lookup': 'Terminology',
   'Target terms': 'Terminology',
-  Entries: 'Terminology',
-  Translations: 'Terminology',
+  'Terms & translations': 'Terminology',
   Validate: 'Validate',
   'Check text': 'Validate',
   Languages: 'Settings',
@@ -129,8 +128,7 @@ const SINGLE = new Set(['Project', 'Texts']);
 const AREAS: Record<string, ['Target' | 'Termbase', string]> = {
   Documents: ['Target', 'Documents'],
   'Target terms': ['Target', 'Terms'],
-  Entries: ['Termbase', 'Entries'],
-  Translations: ['Termbase', 'Translations'],
+  'Terms & translations': ['Termbase', 'Terms & translations'],
 };
 
 /** Clicks a screen's tab in the step's tab strip (through More when folded). */

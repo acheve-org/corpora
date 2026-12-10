@@ -635,7 +635,7 @@ describe('Translate now', () => {
     projectStore.list = [];
   });
 
-  it('saving a new term says Translate now, linking to the bench on its concept; an edit has no action', async () => {
+  it('saving a new term says Translate now, linking to its panel; an edit has no action', async () => {
     projectStore.list = [project({ id: 7 })];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
@@ -653,7 +653,7 @@ describe('Translate now', () => {
     await waitFor(() => expect(messages.current?.kind).toBe('ok'));
     expect(messages.current).toMatchObject({
       text: 'Term added to the termbase.',
-      action: { label: 'Translate now', href: '#/translations?concept=42' },
+      action: { label: 'Translate now', href: '#/termbase?concept=42' },
     });
 
     messages.clear();

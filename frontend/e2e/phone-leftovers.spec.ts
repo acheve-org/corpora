@@ -125,8 +125,8 @@ test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page
   expect(await mainLeft()).toBe(56); // the page column stays
   expect(await noHorizontalScroll(page)).toBe(true);
   // The tree is taller than the window: the nav scrolls to its last link.
-  await area(page, 'Termbase', 'Translations').scrollIntoViewIfNeeded();
-  await expect(area(page, 'Termbase', 'Translations')).toBeInViewport({ ratio: 1 });
+  await area(page, 'Termbase', 'Terms & translations').scrollIntoViewIfNeeded();
+  await expect(area(page, 'Termbase', 'Terms & translations')).toBeInViewport({ ratio: 1 });
   await expect(menu).toBeInViewport({ ratio: 1 });
   await useMenu();
   await expect(group).toBeVisible(); // Escape closed the Menu only
@@ -140,8 +140,8 @@ test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page
   await expect(group).toHaveCount(0);
 
   await step3.click();
-  await area(page, 'Termbase', 'Entries').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Entries' })).toBeVisible();
+  await area(page, 'Termbase', 'Terms & translations').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms & translations' })).toBeVisible();
   await expect(group).toHaveCount(0);
   expect(await width()).toBe(56);
 

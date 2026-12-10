@@ -19,7 +19,7 @@ export const candidateFor = $state<{ open: boolean; word: string; chosen: number
 /** Fired on `window` after the picker added a word as a candidate (`detail: { word, concept }`), so lists can update. */
 export const CANDIDATE_ADDED = 'candidate-added';
 
-/** The entry last opened on the Translations bench in this session: the picker's default choice. */
+/** The entry last opened in the termbase in this session: the picker's default choice. */
 export let lastBenchConcept: number | null = null;
 
 export function setLastBenchConcept(id: number): void {
@@ -58,8 +58,8 @@ export async function addToChosen(entry: string): Promise<boolean> {
   candidateFor.open = false;
   window.dispatchEvent(new CustomEvent(CANDIDATE_ADDED, { detail: { word, concept } }));
   messages.say(t('cf.added', { word, entry }), 'ok', {
-    label: t('cf.openBench'),
-    href: hrefFor('translations', { concept: String(concept) }),
+    label: t('cf.openTerm'),
+    href: hrefFor('termbase', { concept: String(concept) }),
   });
   void reloadProgress(); // the entry's candidate count changed
   return true;

@@ -35,7 +35,7 @@ export const SOURCE_TOOLS: readonly ScreenId[] = [...ANALYSIS_TOOLS, 'dropped'];
 export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...ANALYSIS_TOOLS, 'candidates', 'dropped'];
 
 /** Step 3's screens that cover both sides. */
-export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];
+export const SHARED_TOOLS: readonly ScreenId[] = ['termbase'];
 
 /** Screens shown for one side of the project. */
 export const SIDED_SCREENS: readonly ScreenId[] = [
@@ -45,7 +45,7 @@ export const SIDED_SCREENS: readonly ScreenId[] = [
 /** A place in step 3: what the rail's tree links to. */
 export type AreaId =
   | 'source-analysis' | 'source-dropped' | 'target-documents' | 'target-analysis' | 'target-terms' | 'target-dropped'
-  | 'entries' | 'translations';
+  | 'entries';
 
 export type GroupId = 'source' | 'target' | 'termbase';
 
@@ -53,7 +53,7 @@ export type GroupId = 'source' | 'target' | 'termbase';
 export const AREA_GROUPS: readonly { id: GroupId; areas: readonly AreaId[] }[] = [
   { id: 'source', areas: ['source-analysis', 'source-dropped'] },
   { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
-  { id: 'termbase', areas: ['entries', 'translations'] },
+  { id: 'termbase', areas: ['entries'] },
 ];
 
 /** The screens of the steps other than step 3. */
@@ -116,7 +116,6 @@ export function analysisTools(aligned: boolean): ScreenId[] {
 /** The step-3 area a screen shows on a side; null for a screen that is in none (another step, Source candidates). */
 export function areaOf(screen: ScreenId, side: Side): AreaId | null {
   if (screen === 'termbase') return 'entries';
-  if (screen === 'translations') return 'translations';
   if (ANALYSIS_TOOLS.includes(screen)) return side === 'target' ? 'target-analysis' : 'source-analysis';
   if (screen === 'dropped') return side === 'target' ? 'target-dropped' : 'source-dropped';
   if (side !== 'target') return null;

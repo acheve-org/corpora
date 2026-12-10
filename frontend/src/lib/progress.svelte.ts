@@ -7,7 +7,7 @@ import { loadProgress } from './translations.svelte';
 import type { SavedValidation, Worklist } from './types';
 
 /**
- * How far the working project's job has got: the termbase entries settled (the Translations worklist totals) and the
+ * How far the working project's job has got: the termbase entries settled (the worklist totals) and the
  * newest saved validation. Feeds the rail's step marks, the step-3 progress in the header and the overview.
  */
 export const progressStore = $state<{
@@ -60,7 +60,7 @@ export async function reloadProgress(): Promise<void> {
   }
 }
 
-/** A screen loaded the worklist (the Termbase, the Translations bench): its totals are the latest (no request needed). */
+/** A screen loaded the worklist (the Termbase): its totals are the latest (no request needed). */
 export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>): void {
   if (project !== projectId()) return;
   totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)

@@ -10,7 +10,7 @@ import type {
   Worklist,
 } from './types';
 
-/** The Translations bench: a project's termbase entries to settle, and their candidates compared in the Target corpus. */
+/** The server's side of a project's termbase concepts: their translations, measured in the Target corpus, and synonyms. */
 
 export type WorkFilter = 'open' | 'all';
 
@@ -87,10 +87,6 @@ export const separateTerm = (project: number, concept: number, srcTerm: string) 
 /** Undoes a join, given its `undo` rows. */
 export const restoreConcepts = (project: number, rows: JoinResult['undo']) =>
   post<void>(`${base(project)}/restore`, { rows });
-
-/** Stores the statuses (and the evidence, measured again); answers the next entry under `filter`. */
-export const saveEntry = (project: number, concept: number, statuses: Record<number, string>, filter: WorkFilter) =>
-  post<{ next: number | null }>(`${base(project)}/${concept}/save`, { statuses, filter });
 
 /** The first lines of a candidate in the Target corpus (its counted query, read on lemmas). */
 export const candidateLines = (targetCorpus: number, query: string) =>

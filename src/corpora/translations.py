@@ -1,4 +1,4 @@
-"""The Translations bench: a project's termbase concepts as a worklist, most frequent in the Source corpus first,
+"""A project's termbase concepts as a worklist, most frequent in the Source corpus first,
 and its candidate translations compared in the Target corpus.
 
 A concept is the rows of the project's termbase sharing `concept_id`; it is *settled* once one of its translations is
@@ -18,8 +18,8 @@ _MAX_EVIDENCE = 2000            # characters of stored evidence read back; more 
 
 
 class TranslationError(ValueError):
-    """A request the bench cannot honour (status is the HTTP code to answer with; code, when set, names the refusal
-    so the interface can say it in its own language)."""
+    """A request the termbase page cannot honour (status is the HTTP code to answer with; code, when set, names the
+    refusal so the interface can say it in its own language)."""
 
     def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
@@ -327,30 +327,6 @@ def set_status(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, 
     same = [c for c in rows if c["tgt_term"].lower() == row["tgt_term"].lower()]
     _store(conn, project, same, {c["id"]: status for c in same})
     return candidates(conn, project, concept_id)
-
-
-Filter = Literal["open", "all"]
-
-
-def save(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, statuses: dict[int, str],
-         filter: Filter) -> dict:
-    """Measures every candidate of the concept again and stores its status from `statuses`, its evidence and its
-    target example (see `_store`). `statuses` may name only candidates of this concept. Returns the next entry of the
-    worklist under `filter`, after this one."""
-    rows = candidates(conn, project, concept_id)
-    ids = {c["id"] for c in rows}
-    if any(term_id not in ids for term_id in statuses):
-        raise TranslationError("Only the candidates of this entry can be saved")
-    _check_statuses(statuses.values())
-    _store(conn, project, rows, statuses)
-    return {"next": _next(conn, project, concept_id, filter)}
-
-
-def _next(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, filter: Filter) -> int | None:
-    """The concept after `concept_id` in the worklist order that `filter` keeps (this one may have left it)."""
-    order = worklist(conn, project, "all")["items"]
-    at = next(i for i, item in enumerate(order) if item["concept_id"] == concept_id)
-    return next((item["concept_id"] for item in order[at + 1:] if filter == "all" or not item["settled"]), None)
 
 
 # --------------------------------------------------------------------------- synonyms

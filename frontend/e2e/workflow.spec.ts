@@ -40,8 +40,8 @@ test('translator workflow', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  await openScreen(page, 'Entries');
-  await expect(page.getByRole('row', { name: /wind farm/ })).toBeVisible();
+  await openScreen(page, 'Terms & translations');
+  await expect(page.getByRole('row', { name: TERM })).toContainText('wind farm');
 
   await openScreen(page, 'Concordance');
   // Leaving the screen drops the search: run it again to get the CSV link.

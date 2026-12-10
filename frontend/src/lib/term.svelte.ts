@@ -257,7 +257,7 @@ const termSaved = (src_term: string) =>
 const translateNow = (concept: number | null | undefined): MessageAction | undefined =>
   concept == null
     ? undefined
-    : { label: t('term.translateNow'), href: hrefFor('translations', { concept: String(concept) }) };
+    : { label: t('term.translateNow'), href: hrefFor('termbase', { concept: String(concept) }) };
 
 type Saved = { id: number; concept_id: number | null };
 

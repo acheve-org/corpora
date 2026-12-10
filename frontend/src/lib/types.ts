@@ -506,7 +506,7 @@ export interface DocBlocks {
   total: number;
 }
 
-// ── Translations bench ──
+// ── Translations of the termbase ──
 
 /** What names a termbase concept on the bench: its first source term and the others. */
 export interface TranslationHeader {
@@ -517,7 +517,7 @@ export interface TranslationHeader {
   src_gender: string;
 }
 
-/** A row of the Translations worklist: a concept, its hits in the Source corpus and how far it is. */
+/** A row of the worklist: a concept, its hits in the Source corpus and how far it is. */
 export interface WorklistItem extends TranslationHeader {
   source_hits: number;
   source_docs: number;

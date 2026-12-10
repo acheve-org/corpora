@@ -280,7 +280,7 @@ describe('Validate: the report', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(within(termTable()).getByText('vía')).toBeInTheDocument();
     const link = within(termTable()).getByRole('link', { name: 'not settled' });
-    expect(link).toHaveAttribute('href', '#/translations?concept=14');
+    expect(link).toHaveAttribute('href', '#/termbase?concept=14');
   });
 
   it('shows the source count, the approved count (0 in danger colour), the variants and the flag', async () => {

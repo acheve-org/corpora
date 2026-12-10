@@ -344,7 +344,7 @@ def delete_project(project_id: int):
 
 @app.get("/api/projects/{project_id}/translations")
 def translations_worklist(project_id: int, filter: Literal["open", "all"] = "open"):
-    """The Translations bench worklist: the project's concepts ("open": the unsettled ones), most frequent in the
+    """The termbase worklist: the project's concepts ("open": the unsettled ones), most frequent in the
     Source corpus first, with how many are settled."""
     with db.session() as conn:
         return translations.worklist(conn, _project(conn, project_id), filter)
@@ -371,7 +371,7 @@ def translations_compare(project_id: int, body: CompareIn):
 
 @contextmanager
 def _bench() -> Iterator[sqlite3.Connection]:
-    """A session for the Translations bench, its refusals answered with their status (and, when they have one, their
+    """A session for the concept routes, its refusals answered with their status (and, when they have one, their
     code: `{"message", "code"}`)."""
     try:
         with db.session() as conn:
@@ -382,7 +382,7 @@ def _bench() -> Iterator[sqlite3.Connection]:
 
 @app.get("/api/projects/{project_id}/translations/{concept_id}")
 def translations_entry(project_id: int, concept_id: int):
-    """One entry of the bench: its header (source terms, source frequency, an example) and its candidates."""
+    """One concept: its header (source terms, source frequency, an example) and its candidates."""
     with _bench() as conn:
         project = _project(conn, project_id)
         return {"entry": translations.entry(conn, project, concept_id),
@@ -417,19 +417,6 @@ def translations_set_status(project_id: int, concept_id: int, term_id: int, body
     with _bench() as conn:
         project = _project(conn, project_id)
         return {"candidates": translations.set_status(conn, project, concept_id, term_id, body.status)}
-
-
-class SaveIn(BaseModel):
-    statuses: dict[int, str] = Field(default_factory=dict, max_length=1000)
-    filter: Literal["open", "all"] = "open"
-
-
-@app.post("/api/projects/{project_id}/translations/{concept_id}/save")
-def translations_save(project_id: int, concept_id: int, body: SaveIn):
-    """Measures the entry's candidates again and stores their statuses, evidence and target examples in one
-    transaction; returns the next entry of the worklist under `filter`."""
-    with _bench() as conn:
-        return translations.save(conn, _project(conn, project_id), concept_id, body.statuses, body.filter)
 
 
 ConceptNumber = Annotated[int, Field(ge=1, le=2**53)]
@@ -1997,7 +1984,7 @@ def update_term(term_id: int, body: TermPatch):
             raise _term_error(exc) from exc
         renamed = "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower()
         if renamed:
-            # another word: the bench's measure and the target example were of the old one
+            # another word: the stored measure and the target example were of the old one
             changes["evidence"] = ""
             changes.setdefault("tgt_context", "")
         if changes:

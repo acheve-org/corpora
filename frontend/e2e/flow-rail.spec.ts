@@ -44,14 +44,14 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await termDialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(termDialog).toBeHidden();
 
-  // Translate now (in the status line) opens the bench on the new entry.
+  // Translate now (in the status line) opens the termbase on the new term.
   const status = page.getByRole('status', { name: 'Status' });
   await expect(status).toContainText('Term added to the termbase.');
   await status.getByRole('link', { name: 'Translate now' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Translations' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms & translations' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
 
-  // From the bench: the Concordance, then the same tool on the Target side.
+  // From the termbase: the Concordance, then the same tool on the Target side.
   await openScreen(page, 'Concordance');
   await openScreen(page, 'Concordance', 'target');
   await expect(page).toHaveURL(/side=target/);
@@ -59,7 +59,7 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL(/q=portaledge/);
 
-  // Add as candidate for…: the default is the entry last opened on the bench.
+  // Add as candidate for…: the default is the term last opened.
   await page.getByRole('button', { name: 'Add as candidate for…' }).first().click();
   const picker = page.getByRole('dialog', { name: 'Add “portaledge” as a candidate for…' });
   await expect(picker.getByRole('button', { name: /^hamaca/ })).toHaveAttribute('aria-pressed', 'true');
@@ -67,8 +67,8 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await expect(picker).toBeHidden();
   await expect(status).toContainText('“portaledge” added as a candidate for “hamaca”');
 
-  // Open on the bench: portaledge is a candidate of hamaca.
-  await status.getByRole('link', { name: 'Open on the bench' }).click();
+  // Open the term: portaledge is a candidate of hamaca.
+  await status.getByRole('link', { name: 'Open the term' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove portaledge' })).toBeVisible();
 
