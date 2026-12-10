@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../src/lib/router.svelte';
 import {
-  BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, fitTabs, stepOf, stepTabs,
-  toolOnSide,
+  ANALYSIS_TOOLS, AREA_GROUPS, BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS,
+  analysisTools, areaOf, fitTabs, stepOf, stepTabs, toolOnSide,
 } from '../src/lib/nav';
 
 describe('nav model', () => {
@@ -80,6 +80,40 @@ describe('nav model', () => {
     expect(toolOnSide('sources', 'source')).toBe('frequency');
     expect(toolOnSide('candidates', 'source')).toBe('frequency');
     expect(toolOnSide('candidates', 'target')).toBe('candidates');
+  });
+
+  it('AREA_GROUPS lists the areas of step 3 by side, in the tree\'s order', () => {
+    expect(AREA_GROUPS).toEqual([
+      { id: 'source', areas: ['source-analysis'] },
+      { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms'] },
+      { id: 'termbase', areas: ['entries', 'translations'] },
+    ]);
+  });
+
+  it('areaOf names the place in step 3', () => {
+    expect(areaOf('keyness', 'source')).toBe('source-analysis');
+    expect(areaOf('keyness', 'target')).toBe('target-analysis');
+    expect(areaOf('sources-read', 'target')).toBe('target-documents');
+    expect(areaOf('sources', 'source')).toBeNull();
+    expect(areaOf('candidates', 'target')).toBe('target-terms');
+    expect(areaOf('termbase', 'target')).toBe('entries');
+    expect(areaOf('translations', 'source')).toBe('translations');
+    expect(areaOf('validate', 'source')).toBeNull();
+  });
+
+  it('areaOf: the Source side has no terms area, and Add documents belongs to Documents', () => {
+    expect(areaOf('candidates', 'source')).toBeNull();
+    expect(areaOf('sources-add', 'target')).toBe('target-documents');
+  });
+
+  it('analysisTools lists the tools of an analysis area, hidden ones left out', () => {
+    expect(ANALYSIS_TOOLS).not.toContain('candidates');
+    expect(ANALYSIS_TOOLS).toContain('equivalents');
+    const shown = [
+      'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
+    ];
+    expect(analysisTools(false)).toEqual(shown);
+    expect(analysisTools(true)).toEqual(shown);
   });
 
   it('the extras of Sources link back to it', () => {

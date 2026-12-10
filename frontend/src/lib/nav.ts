@@ -22,16 +22,17 @@ export const STEPS: readonly Step[] = [
   { id: 'settings', label: 'nav.step.settings', bottom: true },
 ];
 
-const EXPLORE: readonly ScreenId[] = [
+/** The tools of an *Analysis* area, the same on both sides (hidden and aligned-only ones included). */
+export const ANALYSIS_TOOLS: readonly ScreenId[] = [
   'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
   'equivalents', 'lookup',
 ];
 
 /** Step 3's tools on the Source side (the texts to translate). */
-export const SOURCE_TOOLS: readonly ScreenId[] = EXPLORE;
+export const SOURCE_TOOLS: readonly ScreenId[] = ANALYSIS_TOOLS;
 
 /** Step 3's tools on the Target side: its documents first (the Sources screen for that side), *Target terms* last. */
-export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...EXPLORE, 'candidates'];
+export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...ANALYSIS_TOOLS, 'candidates'];
 
 /** Step 3's screens that cover both sides. */
 export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];
@@ -39,6 +40,19 @@ export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];
 /** Screens shown for one side of the project. */
 export const SIDED_SCREENS: readonly ScreenId[] = [
   ...new Set<ScreenId>([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
+];
+
+/** A place in step 3: what the rail's tree links to. */
+export type AreaId =
+  | 'source-analysis' | 'target-documents' | 'target-analysis' | 'target-terms' | 'entries' | 'translations';
+
+export type GroupId = 'source' | 'target' | 'termbase';
+
+/** Step 3's areas, grouped by side, in the tree's order. */
+export const AREA_GROUPS: readonly { id: GroupId; areas: readonly AreaId[] }[] = [
+  { id: 'source', areas: ['source-analysis'] },
+  { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms'] },
+  { id: 'termbase', areas: ['entries', 'translations'] },
 ];
 
 /** The screens of the steps other than step 3. */
@@ -85,9 +99,27 @@ export function allStepTabs(step: StepId, side: Side): readonly ScreenId[] {
   return FIXED_TABS[step];
 }
 
+const shown = (tabs: readonly ScreenId[], aligned: boolean): ScreenId[] =>
+  tabs.filter((t) => !HIDDEN_TABS.includes(t) && (aligned || !ALIGNED_ONLY.includes(t)));
+
 /** The tabs a step shows on a side: hidden and (for a corpus that is not aligned) aligned-only screens left out. */
 export function stepTabs(step: StepId, side: Side, aligned: boolean): ScreenId[] {
-  return allStepTabs(step, side).filter((t) => !HIDDEN_TABS.includes(t) && (aligned || !ALIGNED_ONLY.includes(t)));
+  return shown(allStepTabs(step, side), aligned);
+}
+
+/** The tools an *Analysis* area lists: as `stepTabs`, hidden and aligned-only screens left out. */
+export function analysisTools(aligned: boolean): ScreenId[] {
+  return shown(ANALYSIS_TOOLS, aligned);
+}
+
+/** The step-3 area a screen shows on a side; null for a screen that is in none (another step, Source candidates). */
+export function areaOf(screen: ScreenId, side: Side): AreaId | null {
+  if (screen === 'termbase') return 'entries';
+  if (screen === 'translations') return 'translations';
+  if (ANALYSIS_TOOLS.includes(screen)) return side === 'target' ? 'target-analysis' : 'source-analysis';
+  if (side !== 'target') return null;
+  if (screen === 'candidates') return 'target-terms';
+  return SOURCES_PAGES.includes(screen) ? 'target-documents' : null;
 }
 
 /** The same tool on another side if that side has it, otherwise that side's first tool. */

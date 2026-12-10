@@ -310,6 +310,51 @@ describe('sideHref and lastSide', () => {
   });
 });
 
+describe('areaHref', () => {
+  beforeEach(() => {
+    location.hash = '';
+  });
+
+  it('areaHref: defaults, then each side remembers its own analysis tool', async () => {
+    const { go, areaHref } = await load();
+    expect(areaHref('source-analysis')).toBe('#/frequency?side=source');
+    expect(areaHref('target-analysis')).toBe('#/frequency?side=target');
+    expect(areaHref('target-documents')).toBe('#/sources?side=target');
+    expect(areaHref('target-terms')).toBe('#/candidates?side=target');
+    expect(areaHref('entries')).toBe('#/termbase');
+    go('concordance', { side: 'target', q: 'sosta' });
+    go('ngrams', { side: 'source' });
+    go('sources', { side: 'target' });
+    expect(areaHref('target-analysis')).toBe('#/concordance?side=target&q=sosta');
+    expect(areaHref('source-analysis')).toBe('#/ngrams?side=source');
+  });
+
+  it('brings the other areas back with the options they were left with', async () => {
+    const { go, areaHref } = await load();
+    go('sources', { side: 'target', sort: 'title' });
+    go('translations', { filter: 'all' });
+    go('sources', { side: 'source' });
+    expect(areaHref('translations')).toBe('#/translations?filter=all');
+    // Documents was last shown on the Source side: its options stay there.
+    expect(areaHref('target-documents')).toBe('#/sources?side=target');
+  });
+
+  it('a project change drops the ids of a remembered analysis tool', async () => {
+    const { go, areaHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    const corpus = (id: number, project: number) => ({
+      id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role: 'source' as const, docs: 1, tokens: 1,
+    });
+    corpusStore.list = [corpus(1, 7), corpus(3, 8)];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    go('concordance', { side: 'source', q: 'casa', doc: '12' });
+    go('validate');
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 1 } }));
+    expect(areaHref('source-analysis')).toBe('#/concordance?side=source&q=casa');
+    corpusStore.list = [];
+  });
+});
+
 describe('the side in the URL', () => {
   beforeEach(() => {
     location.hash = '';

@@ -1,4 +1,7 @@
-import { SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, allStepTabs, stepOf, toolOnSide, type StepId } from './nav';
+import {
+  ANALYSIS_TOOLS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, allStepTabs, stepOf, toolOnSide,
+  type AreaId, type StepId,
+} from './nav';
 import { hrefFor, parse, type ScreenId } from './routes';
 import { CORPUS_CHANGED, corpusStore, followRoute } from './corpus.svelte';
 import { sideOf } from './projects.svelte';
@@ -39,6 +42,11 @@ const lastTool = $state<Record<Side, Visit>>({
   source: { screen: 'frequency', params: {} },
   target: { screen: 'sources', params: {} },
 });
+// Each side's last analysis tool: unlike `lastTool`, Documents and Target terms don't replace it.
+const lastAnalysis = $state<Record<Side, Visit>>({
+  source: { screen: 'frequency', params: {} },
+  target: { screen: 'frequency', params: {} },
+});
 const memory = $state<{ side: Side }>({ side: 'source' });
 
 function remember(screen: ScreenId, params: Record<string, string>): void {
@@ -52,6 +60,7 @@ function remember(screen: ScreenId, params: Record<string, string>): void {
   if (step === 'termbase' && toolsOf(side).includes(screen)) {
     lastTool[side] = { screen, params };
     memory.side = side;
+    if (ANALYSIS_TOOLS.includes(screen)) lastAnalysis[side] = { screen, params };
   }
 }
 
@@ -80,7 +89,8 @@ function forgetProjectIds(e: Event): void {
   lastProject = project;
   if (previous === undefined || previous === project) return;
   for (const key of Object.keys(lastParams) as ScreenId[]) lastParams[key] = withoutIds(lastParams[key] ?? {});
-  for (const v of [...Object.values(lastScreen), ...Object.values(lastTool)]) v.params = withoutIds(v.params);
+  const visits = [lastScreen, lastTool, lastAnalysis].flatMap((record) => Object.values(record));
+  for (const v of visits) v.params = withoutIds(v.params);
 }
 
 window.addEventListener(CORPUS_CHANGED, forgetProjectIds);
@@ -165,6 +175,28 @@ export function tabHref(screen: ScreenId, side: Side): string {
   if (!SIDED_SCREENS.includes(screen)) return screenHref(screen);
   const last = lastParams[screen] ?? {};
   return hrefFor(screen, sideOfRoute(last) === side ? { ...last, side } : { side });
+}
+
+/** The link of a step-3 area: an *Analysis* area opens the tool last used on its side, as it was left. */
+export function areaHref(area: AreaId): string {
+  const analysis = (side: Side): string => {
+    const { screen, params } = lastAnalysis[side];
+    return hrefFor(screen, { ...params, side });
+  };
+  switch (area) {
+    case 'source-analysis':
+      return analysis('source');
+    case 'target-analysis':
+      return analysis('target');
+    case 'target-documents':
+      return tabHref('sources', 'target');
+    case 'target-terms':
+      return tabHref('candidates', 'target');
+    case 'entries':
+      return screenHref('termbase');
+    case 'translations':
+      return screenHref('translations');
+  }
 }
 
 /** The side the current page is on, as params: for links between a side's pages (Sources, Add documents, Read). */
