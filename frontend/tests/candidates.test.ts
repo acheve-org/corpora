@@ -5,14 +5,14 @@ import DroppedLink from '../src/lib/ui/DroppedLink.svelte';
 import ReviewActions from '../src/lib/ui/ReviewActions.svelte';
 import {
   accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, STOPLIST_CHANGED,
-  syncBasket, visible,
+  syncBasket, visible, waitingCount,
 } from '../src/lib/candidates.svelte';
-import { addToChosen, candidateFor } from '../src/lib/candidateFor.svelte';
+import { CANDIDATE_ADDED, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { setLang, t } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
-import { termStore } from '../src/lib/term.svelte';
+import { TERM_SAVED, termStore } from '../src/lib/term.svelte';
 import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
@@ -81,6 +81,13 @@ describe('the Candidates table', () => {
     expect(sendToCandidates([entry('plazo'), entry('Plazo'), entry('fianza')])).toBe(2);
     expect(sendToCandidates([entry('plazo')])).toBe(0);
     expect(JSON.parse(localStorage.getItem('corpora.candidates.5.es') ?? '[]')).toHaveLength(2);
+  });
+
+  it('counts only unused words', () => {
+    corpusStore.currentId = 2;
+    sendToCandidates([entry('Imbracatura'), entry('rinvio')]);
+    expect(waitingCount(5, 'it', [])).toBe(2);
+    expect(waitingCount(5, 'it', ['imbracatura'])).toBe(1);
   });
 
   it('accept on the Target side opens Add as candidate for… with the word, and creates no term', async () => {
@@ -235,26 +242,43 @@ describe('the Candidates screen', () => {
     sendToCandidates([entry]);
     render(Candidates);
     expect(await screen.findByRole('button', { name: 'Drop' })).toBeInTheDocument();
-    const acc = screen.getByRole('button', { name: 'Accept' });
+    const acc = screen.getByRole('button', { name: 'Use for…' });
     expect(acc.title).toContain('candidate translation of a termbase entry (one at a time)');
     await fireEvent.click(acc);
     await waitFor(() => expect(candidateFor).toMatchObject({ open: true, word: 'plazo' }));
     candidateFor.open = false;
   });
 
-  it('on the Target side has no Translation column, and a word added through the picker leaves the basket', async () => {
+  it('keeps a word added through the picker, and links what it is used for', async () => {
+    const term = (id: number, concept_id: number, src_term: string, tgt_term: string) => ({
+      id, concept_id, src_term, tgt_term, status: 'candidate',
+    });
+    let terms: unknown[] = [];
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (path: string) => {
+      asked.push(path);
+      const body = path.startsWith('/api/terms') ? terms : [];
+      return { ok: true, status: 200, statusText: 'ok', json: async () => body };
+    });
     corpusStore.currentId = 2;
     syncBasket();
-    sendToCandidates([entry, { ...entry, item: 'cuerda' }]);
+    sendToCandidates([{ ...entry, item: 'Imbracatura' }]);
     render(Candidates);
-    expect(await screen.findAllByRole('button', { name: 'Accept' })).toHaveLength(2);
+    expect(await screen.findByRole('columnheader', { name: /Used for/ })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Translation' })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Translation' })).toBeNull();
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Accept' })[0]);
-    expect(candidateFor.open).toBe(true);
-    candidateFor.chosen = 3;
-    expect(await addToChosen('hamaca')).toBe(true);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1));
-    expect(basket.items.map((c) => c.item)).toEqual(['cuerda']);
+    expect(screen.queryByRole('link', { name: 'arnés' })).toBeNull();
+
+    terms = [term(1, 3, 'arnés', 'imbracatura'), term(2, 4, 'cinturón', 'imbracatura'), term(3, 3, 'arneses', '')];
+    window.dispatchEvent(new CustomEvent(CANDIDATE_ADDED, { detail: { word: 'Imbracatura', concept: 3 } }));
+
+    expect(await screen.findByRole('link', { name: 'arnés' })).toHaveAttribute('href', '#/termbase?concept=3');
+    expect(screen.getByRole('link', { name: 'cinturón' })).toHaveAttribute('href', '#/termbase?concept=4');
+    expect(screen.getByRole('link', { name: 'Imbracatura' })).toBeInTheDocument(); // still listed
+    expect(basket.items.map((c) => c.item)).toEqual(['Imbracatura']);
+    expect(asked).toContain('/api/terms?project=5&limit=20000');
+
+    terms = [];
+    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'arnés' })).toBeNull());
   });
 });

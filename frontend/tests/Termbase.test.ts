@@ -137,6 +137,7 @@ describe('Termbase: the list', () => {
     expect([listCalls()[0].params.get('project'), listCalls()[0].params.get('limit')]).toEqual(['7', '20000']);
     expect(calls.find((c) => c.path === '/api/projects/7/translations')!.params.get('filter')).toBe('all');
     expect(progressStore).toMatchObject({ settled: 2, total: 4, loaded: true });
+    expect(progressStore.used).toContain('abitazione');
     expect(screen.getByText('2 of 4 settled')).toBeInTheDocument();
   });
 

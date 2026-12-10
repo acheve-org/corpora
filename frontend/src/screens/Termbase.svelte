@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { get, qs } from '../lib/api';
-  import { byTranslation, filterConcepts, groupConcepts, sharedWith, sortConcepts, type SortKey } from '../lib/concepts';
+  import { byTranslation, filterConcepts, groupConcepts, sharedWith, sortConcepts, type SortKey, TERM_LIMIT } from '../lib/concepts';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -26,8 +26,6 @@
   import { viewport } from '../lib/viewport.svelte';
   import TermImport from './TermImport.svelte';
 
-  /** The most entries the server lists at once; filtering and sorting happen here. */
-  const LIMIT = 20000;
   const SORTS: SortKey[] = ['hits', 'term', 'updated'];
 
   // The view, the filters, the order and what is open live in the address.
@@ -108,13 +106,13 @@
     const n = ++seq;
     try {
       const [found, worklist] = await Promise.all([
-        get<Term[]>('/api/terms', { project: pid, limit: LIMIT }),
+        get<Term[]>('/api/terms', { project: pid, limit: TERM_LIMIT }),
         loadWorklist(pid, 'all'),
       ]);
       if (n !== seq || pid !== projectId) return;
       rows = found;
       hits = new Map(worklist.items.map((i) => [i.concept_id, { hits: i.source_hits, docs: i.source_docs }]));
-      noteWorklist(pid, worklist);
+      noteWorklist(pid, worklist, found.map((r) => r.tgt_term).filter(Boolean));
       termStore.domains = domains;
       const ids = new Set(concepts.map((c) => c.id));
       for (const id of [...checked]) if (!ids.has(id)) checked.delete(id);

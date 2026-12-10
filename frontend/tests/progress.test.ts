@@ -79,14 +79,14 @@ describe('stepDone', () => {
 describe('reloadProgress', () => {
   it('reads the progress counts (no worklist search) and the newest saved validation', async () => {
     const f = api({
-      '/api/projects/7/translations/progress': { settled: 41, total: 57 },
+      '/api/projects/7/translations/progress': { settled: 41, total: 57, used: ['imbracatura'] },
       '/api/corpora/1/reports': [
         { id: 9, title: 'b', created: '2026-11-29 10:00:00', summary: { missing: 2 } },
         { id: 8, title: 'a', created: '2026-11-20 10:00:00', summary: { missing: 5 } },
       ],
     });
     await reloadProgress();
-    expect(progressStore).toMatchObject({ settled: 41, total: 57, loaded: true });
+    expect(progressStore).toMatchObject({ settled: 41, total: 57, used: ['imbracatura'], loaded: true });
     expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 2 } });
     expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/corpora/1/reports?kind=validation');
     expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/projects/7/translations/progress');
@@ -187,17 +187,17 @@ describe('noteWorklist', () => {
       return { ok: true, status: 200, statusText: 'OK', json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }] };
     }));
     const loading = reloadProgress();
-    noteWorklist(7, { settled: 5, total: 9 });
+    noteWorklist(7, { settled: 5, total: 9 }, ['rinvio']);
     release();
     await loading;
-    expect(progressStore).toMatchObject({ settled: 5, total: 9, loaded: true });
+    expect(progressStore).toMatchObject({ settled: 5, total: 9, used: ['rinvio'], loaded: true });
     expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 1 } });
   });
 
   it('takes the bench totals for the working project only', () => {
-    noteWorklist(8, { settled: 9, total: 9 });
+    noteWorklist(8, { settled: 9, total: 9 }, []);
     expect(progressStore.loaded).toBe(false);
-    noteWorklist(7, { settled: 3, total: 9 });
+    noteWorklist(7, { settled: 3, total: 9 }, []);
     expect(progressStore).toMatchObject({ settled: 3, total: 9, loaded: true });
   });
 });

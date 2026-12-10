@@ -94,7 +94,7 @@ test('at 1280x800 every row button on the Target side is in view without scrolli
   await openScreen(page, 'Target terms', 'target');
   for (const code of ['EN', 'ES', 'IT'] as const) {
     await setInterfaceLanguage(page, code);
-    // Accept, Drop, Remove.
+    // Use for…, Drop, Remove.
     await expectRowButtonsInView(page.getByRole('grid'), 3);
   }
 });

@@ -57,7 +57,7 @@
     if (!project) return null;
     if (area === 'target-documents') return fmt(project.target_docs);
     if (area !== 'target-terms') return null;
-    const waiting = waitingCount(project.id, project.tgt_lang);
+    const waiting = waitingCount(project.id, project.tgt_lang, progressStore.used);
     return waiting ? fmt(waiting) : null;
   }
 

@@ -36,6 +36,7 @@ afterEach(() => {
   projectStore.list = [];
   progressStore.settled = 0;
   progressStore.total = 0;
+  progressStore.used = [];
   localStorage.clear();
 });
 
@@ -121,6 +122,17 @@ describe('StepTree', () => {
     await tick();
     expect(group('Target · it').getByRole('link', { name: 'Terms 1' })).toBeInTheDocument();
     removeCandidates(['a']);
+    await tick();
+    expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
+  });
+
+  it('counts only the words not used as a translation yet', async () => {
+    localStorage.setItem('corpora.candidates.7.it', JSON.stringify([candidate('Imbracatura'), candidate('rinvio')]));
+    progressStore.used = ['imbracatura'];
+    go('termbase');
+    render(StepTree);
+    expect(group('Target · it').getByRole('link', { name: 'Terms 1' })).toBeInTheDocument();
+    progressStore.used = ['imbracatura', 'rinvio'];
     await tick();
     expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
   });

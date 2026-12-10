@@ -13,16 +13,19 @@ import type { SavedValidation, Worklist } from './types';
 export const progressStore = $state<{
   settled: number;
   total: number;
+  /** The project's translations: a word of *Target terms* among them is no longer waiting. */
+  used: string[];
   lastValidation: { saved: string; summary: Record<string, number> } | null;
   /** True once the totals are the working project's. */
   loaded: boolean;
-}>({ settled: 0, total: 0, lastValidation: null, loaded: false });
+}>({ settled: 0, total: 0, used: [], lastValidation: null, loaded: false });
 
 const projectId = (): number | null => corpusStore.current?.project_id ?? null;
 
 function clear(): void {
   progressStore.settled = 0;
   progressStore.total = 0;
+  progressStore.used = [];
   progressStore.lastValidation = null;
   progressStore.loaded = false;
 }
@@ -52,6 +55,7 @@ export async function reloadProgress(): Promise<void> {
     if (totalsAt === totalsSeq) {
       progressStore.settled = list.settled;
       progressStore.total = list.total;
+      progressStore.used = list.used ?? [];
     }
     progressStore.lastValidation = last ? { saved: last.created, summary: last.summary } : null;
     progressStore.loaded = true;
@@ -60,12 +64,13 @@ export async function reloadProgress(): Promise<void> {
   }
 }
 
-/** A screen loaded the worklist (the Termbase): its totals are the latest (no request needed). */
-export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>): void {
+/** A screen loaded the worklist and the entries (the Termbase): its totals and translations are the latest (no request needed). */
+export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>, used: string[]): void {
   if (project !== projectId()) return;
   totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)
   progressStore.settled = list.settled;
   progressStore.total = list.total;
+  progressStore.used = used;
   progressStore.loaded = true;
 }
 

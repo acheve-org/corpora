@@ -1,3 +1,4 @@
+import { SvelteSet } from 'svelte/reactivity';
 import { post } from './api';
 import { openCandidateFor } from './candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore, termAction } from './corpus.svelte';
@@ -105,8 +106,11 @@ export function targetWords(project: number, lang: string): Candidate[] {
   return load(keyFor(project, lang));
 }
 
-/** How many words wait there. */
-export const waitingCount = (project: number, lang: string): number => targetWords(project, lang).length;
+/** How many words wait there: those not in `used`, the project's translations (any case). */
+export function waitingCount(project: number, lang: string, used: string[]): number {
+  const taken = new SvelteSet(used.map(normTerm));
+  return targetWords(project, lang).filter((w) => !taken.has(normTerm(w.item))).length;
+}
 
 export const basket = $state<{ key: string; items: Candidate[] }>({ key: '', items: [] });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { get } from '../lib/api';
   import {
     accept,
     basket,
@@ -17,11 +18,14 @@
     visible,
   } from '../lib/candidates.svelte';
   import { CANDIDATE_ADDED } from '../lib/candidateFor.svelte';
+  import { byTranslation, type Concept, groupConcepts, TERM_LIMIT } from '../lib/concepts';
   import { CORPUS_CHANGED, corpusStore, termAction } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
+  import { messages } from '../lib/messages.svelte';
   import { hrefFor, sideParams } from '../lib/router.svelte';
   import { registerShortcut, withKeys } from '../lib/shortcuts.svelte';
   import { TERM_SAVED } from '../lib/term.svelte';
+  import type { Term } from '../lib/types';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
@@ -31,15 +35,24 @@
   import ReviewStatus from '../lib/ui/ReviewStatus.svelte';
   import WordLink from '../lib/ui/WordLink.svelte';
 
-  type Row = Candidate & Flagged;
+  /** `usedFor`: the concepts the word already translates. */
+  type Row = Candidate & Flagged & { usedFor: Concept[] };
 
   // The server's flags of the basket's terms (in termbase, dropped), refreshed on every change.
   let flags = $state.raw<Record<string, Flagged>>({});
+  // The project's concepts by translation, refreshed with the flags.
+  let uses = $state.raw(new Map<string, Concept[]>());
+  let seq = 0;
   let selected = $state.raw<Row | null>(null);
   let filter = $state('');
 
   const rows = $derived<Row[]>(
-    basket.items.map((c) => ({ ...c, in_termbase: flags[normTerm(c.item)]?.in_termbase ?? '', dropped: flags[normTerm(c.item)]?.dropped ?? false })),
+    basket.items.map((c) => ({
+      ...c,
+      in_termbase: flags[normTerm(c.item)]?.in_termbase ?? '',
+      dropped: flags[normTerm(c.item)]?.dropped ?? false,
+      usedFor: uses.get(normTerm(c.item)) ?? [],
+    })),
   );
   const shown = $derived(visible(rows));
 
@@ -47,6 +60,8 @@
     { key: '_status', label: t('cand.col.status'), sortable: false, width: '13rem',
       value: (r) => (isDropped(r) ? 'dropped' : inTermbase(r) ? 'in termbase' : 'candidate') },
     { key: 'item', label: t('cand.col.term'), width: 'minmax(12rem, 2fr)' },
+    { key: 'usedFor', label: t('cand.col.used'), width: 'minmax(10rem, 2fr)',
+      value: (r) => r.usedFor.map((c) => c.terms[0]).join(', ') },
     { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
     { key: 'score', label: t('cand.col.score'), num: true, width: '11rem',
       value: (r) => (r.score === null ? '' : t('cand.measure', { measure: r.measure, score: r.score })),
@@ -57,11 +72,31 @@
     { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem', pin: 'end' },
   ]);
 
+  async function loadUses(project: number): Promise<Map<string, Concept[]>> {
+    try {
+      const terms = await get<Term[]>('/api/terms', { project, limit: TERM_LIMIT });
+      return new Map(
+        byTranslation(groupConcepts(terms, new Map())).map((r) => [normTerm(r.term), r.uses.map((u) => u.concept)]),
+      );
+    } catch (err) {
+      messages.say(err instanceof Error ? err.message : String(err), 'err');
+      return new Map();
+    }
+  }
+
   async function refresh(): Promise<void> {
+    const n = ++seq;
     syncBasket();
+    const project = corpusStore.current?.project_id ?? null;
     if (corpusStore.currentId === null) return;
-    const f = await flagsFor(basket.items.map((c) => c.item));
-    flags = Object.fromEntries(f.map((x, i) => [normTerm(basket.items[i]?.item ?? x.item), x]));
+    const words = basket.items.map((c) => c.item);
+    const [f, found] = await Promise.all([
+      flagsFor(words),
+      project === null || !words.length ? new Map<string, Concept[]>() : loadUses(project),
+    ]);
+    if (n !== seq) return;
+    flags = Object.fromEntries(f.map((x, i) => [normTerm(words[i] ?? x.item), x]));
+    uses = found;
   }
 
   onMount(() => {
@@ -69,16 +104,10 @@
     const again = () => void refresh();
     const onCorpus = () => {
       flags = {};
+      uses = new Map();
       void refresh();
     };
-    // An accepted word leaves the basket once the picker has added it.
-    const onAdded = (e: Event) => {
-      const word = (e as CustomEvent<{ word: string }>).detail?.word;
-      if (!word) return;
-      removeCandidates([word]);
-      void refresh();
-    };
-    window.addEventListener(CANDIDATE_ADDED, onAdded);
+    window.addEventListener(CANDIDATE_ADDED, again);
     window.addEventListener(TERM_SAVED, again);
     window.addEventListener(STOPLIST_CHANGED, again);
     window.addEventListener(CORPUS_CHANGED, onCorpus);
@@ -109,7 +138,7 @@
     ];
     return () => {
       offs.forEach((f) => f());
-      window.removeEventListener(CANDIDATE_ADDED, onAdded);
+      window.removeEventListener(CANDIDATE_ADDED, again);
       window.removeEventListener(TERM_SAVED, again);
       window.removeEventListener(STOPLIST_CHANGED, again);
       window.removeEventListener(CORPUS_CHANGED, onCorpus);
@@ -122,6 +151,9 @@
     <ReviewStatus row={row} />
   {:else if col.key === 'item'}
     <WordLink word={row.item} unit={row.item.includes(' ') ? 'form' : 'lemma'} />
+  {:else if col.key === 'usedFor'}
+    {#each row.usedFor as concept, i (concept.id)}{#if i},
+      {/if}<a href={hrefFor('termbase', { concept: String(concept.id) })}>{concept.terms[0]}</a>{/each}
   {:else if col.key === '_actions'}
     <span class="actions">
       {#if termAction() === 'candidate'}

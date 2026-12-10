@@ -46,6 +46,9 @@ const STATUS_ORDER = ['approved', 'forbidden', 'admitted', 'superseded', 'candid
 
 const stronger = (a: string, b: string) => (STATUS_ORDER.indexOf(b) < STATUS_ORDER.indexOf(a) ? b : a);
 
+/** The most entries the server lists at once: filtering and sorting happen here. */
+export const TERM_LIMIT = 20000;
+
 function toConcept(id: number, rows: Term[], found?: { hits: number; docs: number }): Concept {
   const terms = new Map<string, string>();
   const translations = new Map<string, Translation>();
