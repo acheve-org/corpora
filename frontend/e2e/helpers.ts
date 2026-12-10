@@ -52,22 +52,26 @@ export async function pickProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 }
 
-/** Step 3's Source / Target switch, at the start of its tab row. */
-export const sideSwitch = (page: Page) => page.getByRole('group', { name: 'Section screens' }).getByRole('group', { name: 'Side' });
+/**
+ * A link of step 3's tree in the rail, by its group and name: a group's heading may go on with its language
+ * (`Source · es`), a link's name with its count (`Documents 3`, `Translations 1/2`).
+ */
+export const area = (page: Page, group: 'Source' | 'Target' | 'Termbase', name: string) =>
+  page.getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('group', { name: new RegExp(`^${group}( ·|$)`) })
+    .getByRole('link', { name: new RegExp(`^${name}( \\d|$)`) });
+
+const GROUP = { source: 'Source', target: 'Target' } as const;
 
 /**
- * Switches side with step 3's switch (`Source · es` / `Target · it`), opening step 3 first when another step is shown.
- * It keeps the tool open when the other side has it (otherwise that side's first tool: Documents on Target, Frequency
- * list on Source).
+ * Opens a side's *Analysis* in step 3's tree (opening step 3 first when another step is shown): it shows the tool last
+ * used on that side, so open a tool by name with `openScreen(page, tool, side)`.
  */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
-  if (!(await sideSwitch(page).isVisible())) {
-    await railStep(page, 'Termbase').click();
-    await expect(sideSwitch(page)).toBeVisible();
-  }
-  const link = sideSwitch(page).getByRole('link', { name: side === 'source' ? /^Source · / : /^Target · / });
-  await link.click();
-  await expect(link).toHaveAttribute('aria-current', 'page');
+  const analysis = area(page, GROUP[side], 'Analysis');
+  if (!(await analysis.isVisible())) await railStep(page, 'Terminology').click();
+  await analysis.click();
+  await expect(page).toHaveURL(new RegExp(`side=${side}`));
 }
 
 /**
@@ -82,7 +86,7 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
   // Step 2's documents are named Sources; step 3's Target documents, Documents.
   await expect(page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
-  if (side === 'target') await expect(sideSwitch(page).getByRole('link', { name: /^Target · / })).toHaveAttribute('aria-current', 'page');
+  if (side === 'target') await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
   return name;
 }
 
@@ -97,19 +101,20 @@ export const railStep = (page: Page, step: string) =>
 const STEP_OF: Record<string, string> = {
   Overview: 'Project',
   Sources: 'Texts',
-  Concordance: 'Termbase',
-  Collocations: 'Termbase',
-  'N-grams': 'Termbase',
-  'Frequency list': 'Termbase',
-  'Dispersion plot': 'Termbase',
-  Keyness: 'Termbase',
-  'Word cloud': 'Termbase',
-  'Related terms': 'Termbase',
-  Equivalents: 'Termbase',
-  'Segment lookup': 'Termbase',
-  Candidates: 'Termbase',
-  Termbase: 'Termbase',
-  Translations: 'Termbase',
+  Documents: 'Terminology',
+  Concordance: 'Terminology',
+  Collocations: 'Terminology',
+  'N-grams': 'Terminology',
+  'Frequency list': 'Terminology',
+  'Dispersion plot': 'Terminology',
+  Keyness: 'Terminology',
+  'Word cloud': 'Terminology',
+  'Related terms': 'Terminology',
+  Equivalents: 'Terminology',
+  'Segment lookup': 'Terminology',
+  'Target terms': 'Terminology',
+  Entries: 'Terminology',
+  Translations: 'Terminology',
   Validate: 'Validate',
   'Check text': 'Validate',
   Languages: 'Settings',
@@ -120,15 +125,16 @@ const STEP_OF: Record<string, string> = {
 /** Single-screen steps have no tab strip. */
 const SINGLE = new Set(['Project', 'Texts']);
 
-/** Opens a screen by its display name: the rail step first, then its tab (through More when folded). */
-export async function openScreen(page: Page, name: string): Promise<void> {
-  const step = STEP_OF[name];
-  if (!step) throw new Error(`Unknown screen: ${name}`);
-  await railStep(page, step).click();
-  if (SINGLE.has(step)) {
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    return;
-  }
+/** Step 3's areas that are one screen each; any other screen of step 3 is a tool of a side's *Analysis*. */
+const AREAS: Record<string, ['Target' | 'Termbase', string]> = {
+  Documents: ['Target', 'Documents'],
+  'Target terms': ['Target', 'Terms'],
+  Entries: ['Termbase', 'Entries'],
+  Translations: ['Termbase', 'Translations'],
+};
+
+/** Clicks a screen's tab in the step's tab strip (through More when folded). */
+async function openTab(page: Page, name: string): Promise<void> {
   const strip = page.getByRole('group', { name: 'Section screens' });
   await expect(strip).toBeVisible();
   const tab = strip.getByRole('link', { name, exact: true });
@@ -141,8 +147,28 @@ export async function openScreen(page: Page, name: string): Promise<void> {
     await expect(tab).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
   await tab.click();
+}
+
+/**
+ * Opens a screen by its display name: the rail step first, then its tab, or in step 3 its link in the tree (`side` says
+ * which *Analysis* a tool is opened in).
+ */
+export async function openScreen(page: Page, name: string, side: Side = 'source'): Promise<void> {
+  const step = STEP_OF[name];
+  if (!step) throw new Error(`Unknown screen: ${name}`);
+  await railStep(page, step).click();
+  if (step === 'Terminology') {
+    if (AREAS[name]) {
+      await area(page, ...AREAS[name]).click();
+    } else {
+      await chooseSide(page, side);
+      await area(page, GROUP[side], name).click();
+    }
+  } else if (!SINGLE.has(step)) {
+    await openTab(page, name);
+  }
   // The route changes after the click: wait for it, or the next step may act on the screen being left.
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
 const LANG_BUTTON = { EN: 'English', ES: 'Español', IT: 'Italiano' } as const;

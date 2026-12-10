@@ -13,7 +13,7 @@ export interface Step {
   bottom?: boolean;
 }
 
-/** The rail: the four steps of the translation job, then Settings (short labels: they must fit the 56px rail). */
+/** The rail: the four steps of the translation job, then Settings. */
 export const STEPS: readonly Step[] = [
   { id: 'project', label: 'nav.step.project', n: 1 },
   { id: 'texts', label: 'nav.step.texts', n: 2 },
@@ -120,13 +120,6 @@ export function areaOf(screen: ScreenId, side: Side): AreaId | null {
   if (side !== 'target') return null;
   if (screen === 'candidates') return 'target-terms';
   return SOURCES_PAGES.includes(screen) ? 'target-documents' : null;
-}
-
-/** The same tool on another side if that side has it, otherwise that side's first tool. */
-export function toolOnSide(screen: ScreenId, side: Side): ScreenId {
-  const tools = side === 'target' ? TARGET_TOOLS : SOURCE_TOOLS;
-  if (tools.includes(screen)) return screen;
-  return side === 'target' ? 'sources' : 'frequency';
 }
 
 /**

@@ -38,21 +38,21 @@ const tabNames = () =>
   within(screen.getByRole('group', { name: 'Section screens' })).getAllByRole('link').map((a) => a.textContent?.trim());
 
 describe('PageHeader', () => {
-  it('shows the context band, a hidden title and tabs on Concordance', async () => {
+  it('shows the context band, a hidden title and no tab row on Concordance', async () => {
     go('concordance');
     render(PageHeader);
     await tick();
     expect(screen.getByRole('group', { name: 'Working in' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Concordance' })).toHaveClass('sr-only');
-    expect(screen.getByRole('group', { name: 'Section screens' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Section screens' })).toBeNull();
   });
 
   it.each([
     ['concordance', 'Concordance', 'Explore'],
     ['projects', 'Projects', 'Settings'],
     ['languages', 'Languages', 'Settings'],
-    ['termbase', 'Termbase', 'Terms'],
+    ['termbase', 'Entries', 'Terminology'],
     ['sources', 'Sources', 'Texts'],
     ['overview', 'Overview', 'Project'],
   ] as const)('on %s has one hidden h1 and no step label', async (id, title, area) => {
@@ -94,15 +94,6 @@ describe('PageHeader', () => {
     await tick();
     expect(screen.getByRole('heading', { level: 1, name: 'Check text' })).toBeInTheDocument();
     expect(tabNames()).toEqual(['Validate', 'Check text']);
-  });
-
-  it('hides the aligned tabs for now, even for an aligned corpus', async () => {
-    corpusStore.aligned = true;
-    go('concordance');
-    render(PageHeader);
-    await tick();
-    expect(screen.queryByRole('link', { name: 'Equivalents' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Segment lookup' })).toBeNull();
   });
 
   it('follows the interface language', async () => {

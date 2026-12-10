@@ -1,78 +1,37 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t, locale } from '../i18n';
-  import { lastSide, route, sideOfRoute, tabHref } from '../router.svelte';
+  import { route, screenHref } from '../router.svelte';
   import { corpusStore } from '../corpus.svelte';
-  import { projectOf } from '../projects.svelte';
-  import { SHARED_TOOLS, fitTabs, stepTabs, type StepId } from '../nav';
+  import { fitTabs, stepTabs, type StepId } from '../nav';
   import { dismiss } from './dismiss';
-  import SideSwitch from './SideSwitch.svelte';
 
   let { step }: { step: StepId } = $props();
 
-  // Step 3 is one row: the side switch, that side's tools, a divider, then the shared tools (never folded).
-  const step3 = $derived(step === 'termbase');
-  // A shared tool has no side of its own: the row keeps the tools of the side last used.
-  const side = $derived(step3 && SHARED_TOOLS.includes(route.screen) ? lastSide() : sideOfRoute(route.params));
-  const tabs = $derived(stepTabs(step, side, corpusStore.aligned));
+  // Step 3 has no tab row: its areas and tools are the tree in the rail. The other steps are the same on both sides.
+  const tabs = $derived(step === 'termbase' ? [] : stepTabs(step, 'source', corpusStore.aligned));
   const active = $derived(tabs.indexOf(route.screen));
-  const pinned = $derived(step3 ? tabs.flatMap((tab, i) => (SHARED_TOOLS.includes(tab) ? [i] : [])) : []);
-  const hasSwitch = $derived(step3 && projectOf(corpusStore.current) !== null);
 
   let strip: HTMLElement | undefined = $state(); // the tab row: no padding, so clientWidth is the usable width
   let measure: HTMLElement | undefined = $state();
   let moreProbe: HTMLElement | undefined = $state();
-  let dividerProbe: HTMLElement | undefined = $state();
-  let switchBox: HTMLElement | undefined = $state();
   let moreBtn: HTMLButtonElement | null = $state(null);
   let widths = $state<number[]>([]);
   let moreWidth = $state(0);
-  let dividerWidth = $state(0);
-  let switchWidth = $state(0);
   let available = $state(0);
   let open = $state(false);
 
-  // How the room is shared out on step 3. Worked example, a 310px row at 360px with the switch at 180, the divider at
-  // 17, More at 58, Termbase 91 + Translations 107 (pinned) and Concordance (active) at 114:
-  // - inline, the tabs would get 310 - 17 - 180 = 113, less than pinned + More + active = 370, so the switch stacks;
-  // - stacked, they get 310 - 17 = 293: fitTabs keeps the pinned tabs and the active one, folds the rest under More,
-  //   and the line (370 > 293) shrinks its tabs with an ellipsis rather than scroll sideways.
-  // At 1280px (row 1200) the inline room is 1003: no stacking, and the tools fill it before More.
-  const sum = (ix: number[]) => ix.reduce((total, i) => total + (widths[i] ?? 0), 0);
-  // The switch and the divider are not tabs: their room comes off the row's width before the tabs are fitted.
-  const inlineRoom = $derived(available - (pinned.length ? dividerWidth : 0) - (hasSwitch ? switchWidth : 0));
-  // When the switch leaves no room for the shared tools, More and the active tab, it takes a row of its own.
-  const stacked = $derived(
-    hasSwitch &&
-      widths.length === tabs.length &&
-      sum(tabs.map((_, i) => i)) > inlineRoom &&
-      sum(pinned) + moreWidth + (active >= 0 && !pinned.includes(active) ? widths[active] : 0) > inlineRoom,
-  );
-  const room = $derived(stacked ? available - (pinned.length ? dividerWidth : 0) : inlineRoom);
-
   const shown = $derived(
-    widths.length === tabs.length ? fitTabs(widths, room, active, moreWidth, pinned) : tabs.map((_, i) => i),
+    widths.length === tabs.length ? fitTabs(widths, available, active, moreWidth, []) : tabs.map((_, i) => i),
   );
   const folded = $derived(tabs.map((_, i) => i).filter((i) => !shown.includes(i)));
-  const shownTools = $derived(shown.filter((i) => !pinned.includes(i)));
-  const shownShared = $derived(shown.filter((i) => pinned.includes(i)));
 
-  /** A tab's name: in step 3 the documents screen is the Target side's *Documents* (step 2 keeps *Sources*). */
-  const label = (screen: string): string => t(step3 && screen === 'sources' ? 'nav.documents' : 'nav.' + screen);
-
-  /** An element's width with its side margins (the switch and the divider). */
-  function outer(el: HTMLElement | undefined): number {
-    if (!el) return 0;
-    const cs = getComputedStyle(el);
-    return el.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
-  }
+  const label = (screen: string): string => t('nav.' + screen);
 
   function remeasure() {
     if (!measure) return;
     widths = Array.from(measure.querySelectorAll<HTMLElement>('[data-tab]')).map((el) => el.offsetWidth);
     moreWidth = moreProbe?.offsetWidth ?? 0;
-    dividerWidth = outer(dividerProbe);
-    switchWidth = outer(switchBox);
     available = strip?.clientWidth ?? 0;
   }
 
@@ -87,13 +46,10 @@
     return () => ro.disconnect();
   });
 
-  // Tab names change with the language, the tab list with the corpus and the side (both sides have as many tools, so
-  // it is the tabs themselves that count, not their number), and the switch comes and goes with the project: measure
-  // again once the DOM has caught up.
+  // Tab names change with the language and the tab list with the step: measure again once the DOM has caught up.
   $effect(() => {
     void locale.code;
     void tabs.join(',');
-    void hasSwitch;
     if (!measure) return;
     tick().then(remeasure);
   });
@@ -116,7 +72,7 @@
   <a
     class="tab"
     class:active={route.screen === tabs[i]}
-    href={tabHref(tabs[i], side)}
+    href={screenHref(tabs[i])}
     title={label(tabs[i])}
     aria-current={route.screen === tabs[i] ? 'page' : undefined}>{label(tabs[i])}</a
   >
@@ -129,41 +85,34 @@
         <span class="tab" data-tab>{label(tab)}</span>
       {/each}
       <span class="tab more" bind:this={moreProbe}>{t('nav.more')}</span>
-      <span class="divider" bind:this={dividerProbe}></span>
     </div>
-    <div class="strip" class:stacked role="group" aria-label={t('nav.tabs')} bind:this={strip}>
-      {#if hasSwitch}<div class="side" bind:this={switchBox}><SideSwitch /></div>{/if}
-      <!-- One line of tabs: part of the row, or a line of its own under a stacked switch (where they shrink, not wrap). -->
-      <div class="tabs">
-        {#each shownTools as i (tabs[i])}{@render tab(i)}{/each}
-        {#if folded.length}
-          <div class="morewrap">
-            <button
-              type="button"
-              class="tab more"
-              aria-expanded={open}
-              bind:this={moreBtn}
-              onclick={() => (open = !open)}>{t('nav.more')}</button
-            >
-            {#if open}
-              <div class="pop" use:dismiss={{ close: () => (open = false), trigger: moreBtn }}>
-                {#each folded as i (tabs[i])}
-                  <a
-                    href={tabHref(tabs[i], side)}
-                    aria-current={route.screen === tabs[i] ? 'page' : undefined}
-                    onclick={() => {
-                      open = false;
-                      refocus = true;
-                    }}>{label(tabs[i])}</a
-                  >
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/if}
-        {#if shownShared.length}<span class="divider" aria-hidden="true"></span>{/if}
-        {#each shownShared as i (tabs[i])}{@render tab(i)}{/each}
-      </div>
+    <div class="strip" role="group" aria-label={t('nav.tabs')} bind:this={strip}>
+      {#each shown as i (tabs[i])}{@render tab(i)}{/each}
+      {#if folded.length}
+        <div class="morewrap">
+          <button
+            type="button"
+            class="tab more"
+            aria-expanded={open}
+            bind:this={moreBtn}
+            onclick={() => (open = !open)}>{t('nav.more')}</button
+          >
+          {#if open}
+            <div class="pop" use:dismiss={{ close: () => (open = false), trigger: moreBtn }}>
+              {#each folded as i (tabs[i])}
+                <a
+                  href={screenHref(tabs[i])}
+                  aria-current={route.screen === tabs[i] ? 'page' : undefined}
+                  onclick={() => {
+                    open = false;
+                    refocus = true;
+                  }}>{label(tabs[i])}</a
+                >
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -204,7 +153,7 @@
     cursor: pointer;
   }
   /* A lone active tab wider than the row shrinks (the strip itself must not clip the More popover). */
-  .tabs > .tab {
+  .strip > .tab {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -216,38 +165,6 @@
     color: var(--fg);
     font-weight: 600;
     border-bottom-color: var(--accent);
-  }
-  /* Step 3's side switch opens the row, centred on it; on a narrow row it takes a line of its own. */
-  .side {
-    flex: none;
-    align-self: center;
-    margin-right: var(--s-3);
-  }
-  .tabs {
-    display: contents;
-  }
-  .strip.stacked {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .strip.stacked > .side {
-    align-self: flex-start;
-    margin-right: 0;
-    padding-top: var(--s-2);
-  }
-  .strip.stacked > .tabs {
-    display: flex;
-    align-items: flex-end;
-    min-width: 0;
-  }
-  /* Between the side's tools and the shared ones. */
-  .divider {
-    flex: none;
-    align-self: stretch;
-    display: inline-block;
-    width: 1px;
-    margin: var(--s-2) var(--s-2);
-    background: var(--line);
   }
   /* Same box as a sibling tab: a flex item with no line box of its own, so the button gets no baseline gap. */
   .morewrap {

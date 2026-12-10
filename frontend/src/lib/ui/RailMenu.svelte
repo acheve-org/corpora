@@ -52,14 +52,14 @@
   .menu {
     position: relative;
   }
+  /* The same row shape as a step of the rail, its icon in line with theirs. */
   .trigger {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: var(--s-2);
     width: 100%;
     height: auto;
-    padding: var(--s-2) 0;
+    padding: var(--s-2) var(--s-3) var(--s-2) calc(var(--s-3) + 18px + var(--s-2));
     color: var(--rail-muted);
     background: transparent;
     border: 0;
@@ -70,10 +70,6 @@
   .trigger[aria-expanded='true'] {
     color: var(--rail-fg);
     background: var(--rail-hover);
-  }
-  .label {
-    font-size: 11px; /* literal: label must fit the fixed 56px rail */
-    line-height: 1.2;
   }
   button:focus-visible {
     outline-color: var(--rail-accent);

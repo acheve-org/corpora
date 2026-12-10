@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../src/lib/router.svelte';
 import {
   ANALYSIS_TOOLS, AREA_GROUPS, BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS,
-  analysisTools, areaOf, fitTabs, stepOf, stepTabs, toolOnSide,
+  analysisTools, areaOf, fitTabs, stepOf, stepTabs,
 } from '../src/lib/nav';
 
 describe('nav model', () => {
@@ -73,13 +73,6 @@ describe('nav model', () => {
       new Set([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
     );
     expect(SIDED_SCREENS).not.toContain('termbase');
-  });
-
-  it('toolOnSide keeps a tool the other side has, otherwise falls back', () => {
-    expect(toolOnSide('concordance', 'target')).toBe('concordance');
-    expect(toolOnSide('sources', 'source')).toBe('frequency');
-    expect(toolOnSide('candidates', 'source')).toBe('frequency');
-    expect(toolOnSide('candidates', 'target')).toBe('candidates');
   });
 
   it('AREA_GROUPS lists the areas of step 3 by side, in the tree\'s order', () => {

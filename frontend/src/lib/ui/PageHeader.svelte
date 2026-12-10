@@ -10,7 +10,7 @@
 
   const stepId = $derived(stepOf(route.screen, sideOfRoute(route.params)));
   const back = $derived(BACK_LINKS[route.screen]);
-  // The documents screen is the Target side's *Documents* in step 3 (as its tab); step 2 keeps *Sources*.
+  // The documents screen is the Target side's *Documents* in step 3 (as in the rail's tree); step 2 keeps *Sources*.
   const title = $derived(
     route.screen === 'sources' && stepId === 'termbase' ? 'nav.documents' : 'nav.' + route.screen,
   );
@@ -28,7 +28,7 @@
 <header class="head">
   <ContextHeader>{#if showScope}<ScopeControl />{/if}</ContextHeader>
   <h1 class="sr-only">{t(title)}</h1>
-  <!-- The back link takes the place of the tabs: the extras (Add documents, Read) are not tabs of their step. -->
+  <!-- The back link takes the place of the tabs: the extras (Add documents, Read) are not screens of their own. -->
   {#if back}
     <div class="backrow">
       <a href={hrefFor(back, sideParams())}>← {t('src.backToDocuments')}</a>

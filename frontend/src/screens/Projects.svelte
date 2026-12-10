@@ -291,7 +291,7 @@
             >
           </button>
           <section class="card" aria-labelledby="{uid}-tb">
-            <span class="ctitle" id="{uid}-tb">{t('nav.termbase')}</span>
+            <span class="ctitle" id="{uid}-tb">{t('tree.termbase')}</span>
             <span class="cfig">{count(p.terms, 'tb.count', 'tb.count1')}</span>
             <span class="cmeta">
               {count(p.terms_approved, 'proj.approved', 'proj.approved1')} · {count(p.terms_candidate, 'proj.candidates', 'proj.candidates1')}

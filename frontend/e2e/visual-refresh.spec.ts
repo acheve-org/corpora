@@ -68,13 +68,13 @@ test('stacked Projects: choosing a project shows its panel and Back returns focu
 });
 
 test('the More tab has the geometry of its sibling tabs and its popover opens right under it', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 800 });
+  await page.setViewportSize({ width: 360, height: 800 });
   await startProject(page, 'More');
-  await openScreen(page, 'Concordance'); // Explore has ten tabs: More shows at this width
+  await openScreen(page, 'Languages'); // Settings' three tabs do not fit this width: More shows
   const strip = page.getByRole('group', { name: 'Section screens' });
   const more = strip.getByRole('button', { name: 'More' });
   await expect(more).toBeVisible();
-  const sibling = strip.getByRole('link', { name: 'Concordance', exact: true });
+  const sibling = strip.getByRole('link', { name: 'Languages', exact: true });
 
   const m = (await more.boundingBox())!;
   const s = (await sibling.boundingBox())!;
@@ -103,7 +103,7 @@ for (const [scheme, accent] of [
 test('no screen scrolls sideways at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await corpusWithText(page);
-  for (const name of ['Sources', 'Concordance', 'Termbase', 'Validate', 'Projects', 'Languages']) {
+  for (const name of ['Sources', 'Concordance', 'Entries', 'Validate', 'Projects', 'Languages']) {
     await openScreen(page, name);
     expect(await noHorizontalScroll(page), name).toBe(true);
   }

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { chooseSide, createProject, escapeRegExp, openScreen, pickProject, railStep, sideSwitch, unique } from './helpers';
+import { area, createProject, escapeRegExp, openScreen, pickProject, railStep, unique } from './helpers';
 
 // Words chosen to lemmatise predictably with the small (sm) spaCy models the e2e run uses: "hamaca" (es_core_news_sm)
 // and "portaledge" (it_core_news_sm) keep their written forms as lemmas in these sentences, so a lemma search finds them.
@@ -53,8 +53,7 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
 
   // From the bench: the Concordance, then the same tool on the Target side.
   await openScreen(page, 'Concordance');
-  await chooseSide(page, 'target');
-  await expect(page.getByRole('heading', { level: 1, name: 'Concordance' })).toBeVisible();
+  await openScreen(page, 'Concordance', 'target');
   await expect(page).toHaveURL(/side=target/);
   await page.getByLabel('Word or phrase').fill('portaledge');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -76,7 +75,7 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   // The overview counts it: one entry, none settled, one target document (singular forms).
   await openScreen(page, 'Overview');
   const steps = page.getByRole('list', { name: 'The steps of the job' });
-  await expect(steps.getByRole('listitem', { name: 'Termbase' })).toContainText('1 entry, 0 settled · 1 target document');
+  await expect(steps.getByRole('listitem', { name: 'Terminology' })).toContainText('1 entry, 0 settled · 1 target document');
 });
 
 test('a side switch starts the Concordance empty; Back brings the Source search back', async ({ page }) => {
@@ -99,16 +98,18 @@ test('a side switch starts the Concordance empty; Back brings the Source search 
   await expect(page.getByText(/hits ·/)).toBeVisible();
 
   // The other side is another language: neither the query nor the results come along.
-  await chooseSide(page, 'target');
+  await openScreen(page, 'Concordance', 'target');
   await expect(page).toHaveURL(/#\/concordance\?side=target$/);
   await expect(page.getByLabel('Word or phrase')).toHaveValue('');
   await expect(page.getByText(/hits ·/)).toHaveCount(0);
 
-  // Back: the Source search is restored and run again, on the Source side.
+  // Back (past the Target side's Analysis, then to the Source side): the search is restored and run again.
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/frequency\?side=target$/);
   await page.goBack();
   await expect(page).toHaveURL(/side=source/);
   await expect(page.getByLabel('Word or phrase')).toHaveValue('hamaca');
   await expect(page.getByText(/hits ·/)).toBeVisible();
   await expect(page.getByRole('grid').getByText('hamaca').first()).toBeVisible();
-  await expect(sideSwitch(page).getByRole('link', { name: /^Source · / })).toHaveAttribute('aria-current', 'page');
+  await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
 });

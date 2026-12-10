@@ -21,7 +21,8 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); /* the rail scrolls inside the window, it does not stretch the row */
     height: 100vh;
   }
   .main {

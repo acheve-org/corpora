@@ -78,18 +78,31 @@ export const dropTerms = (items: string[]) => setDropped(items, true);
 export const restoreTerms = (items: string[]) => setDropped(items, false);
 
 // ------------------------------------------------------------------ Target terms (kept in the browser)
+const keyFor = (project: number | null, lang: string): string => `corpora.candidates.${project ?? 'none'}.${lang}`;
+
 const storageKey = (): string => {
   const c = corpusStore.current;
-  return c ? `corpora.candidates.${c.project_id ?? 'none'}.${c.lang}` : '';
+  return c ? keyFor(c.project_id, c.lang) : '';
 };
 
-function load(): Candidate[] {
+/** The words kept under a key: none when storage is unavailable or what it holds is not a list. */
+function load(key: string): Candidate[] {
   try {
-    const raw = storageKey() ? localStorage.getItem(storageKey()) : null;
-    return raw ? (JSON.parse(raw) as Candidate[]) : [];
+    const raw = key ? localStorage.getItem(key) : null;
+    const items: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(items) ? (items as Candidate[]) : [];
   } catch {
     return [];
   }
+}
+
+// Bumped on every write: storage itself is not reactive.
+const writes = $state({ count: 0 });
+
+/** How many words wait in a project's *Target terms* for a language, whichever corpus is current (reactive). */
+export function waitingCount(project: number, lang: string): number {
+  void writes.count;
+  return load(keyFor(project, lang)).length;
 }
 
 export const basket = $state<{ key: string; items: Candidate[] }>({ key: '', items: [] });
@@ -98,7 +111,7 @@ export const basket = $state<{ key: string; items: Candidate[] }>({ key: '', ite
 export function syncBasket(): void {
   if (basket.key === storageKey()) return;
   basket.key = storageKey();
-  basket.items = load();
+  basket.items = load(basket.key);
 }
 
 function persist(): void {
@@ -107,6 +120,7 @@ function persist(): void {
   } catch {
     // storage unavailable or full: the table still works for this visit
   }
+  writes.count++;
 }
 
 export function sendToCandidates(entries: Candidate[]): number {

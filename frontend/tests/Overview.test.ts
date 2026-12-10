@@ -65,7 +65,7 @@ describe('Overview', () => {
   it('loads fresh counts when opened', async () => {
     projectStore.list = [];
     render(Overview);
-    await waitFor(() => expect(row('Termbase')).toHaveTextContent('57 entries, 41 settled · 12 target documents'));
+    await waitFor(() => expect(row('Terminology')).toHaveTextContent('57 entries, 41 settled · 12 target documents'));
     expect(row('Texts')).toHaveTextContent('3 documents to translate');
   });
 
@@ -74,7 +74,7 @@ describe('Overview', () => {
     render(Overview);
     expect(row('Project')).toHaveTextContent('Big wall guide · es → it');
     expect(row('Texts')).toHaveTextContent('3 documents to translate · 18,400 words');
-    expect(row('Termbase')).toHaveTextContent('57 entries, 41 settled · 12 target documents');
+    expect(row('Terminology')).toHaveTextContent('57 entries, 41 settled · 12 target documents');
     expect(row('Validate')).toHaveTextContent('No saved validation yet');
   });
 
@@ -125,7 +125,7 @@ describe('Overview', () => {
     render(Overview);
     expect(within(row('Project')).getByText('done')).toHaveClass('sr-only');
     expect(within(row('Texts')).getByText('done')).toBeInTheDocument();
-    expect(within(row('Termbase')).queryByText('done')).toBeNull();
+    expect(within(row('Terminology')).queryByText('done')).toBeNull();
     expect(within(row('Validate')).queryByText('done')).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe('Overview', () => {
     render(Overview);
     expect(within(row('Project')).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '#/projects');
     expect(within(row('Texts')).getByRole('link', { name: 'Add' })).toHaveAttribute('href', '#/sources/add?side=source');
-    expect(within(row('Termbase')).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '#/frequency?side=target');
+    expect(within(row('Terminology')).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '#/frequency?side=target');
     expect(within(row('Validate')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '#/validate');
   });
 

@@ -259,54 +259,20 @@ describe('after the working project is deleted', () => {
   });
 });
 
-describe('sideHref and lastSide', () => {
+describe('lastSide', () => {
   beforeEach(() => {
     location.hash = '';
   });
 
-  it('starts on Frequency for Source and Documents for Target', async () => {
-    const { sideHref, lastSide } = await load();
-    expect(sideHref('source')).toBe('#/frequency?side=source');
-    expect(sideHref('target')).toBe('#/sources?side=target');
+  it('starts on Source, then follows the side tool last opened', async () => {
+    const { lastSide } = await load();
     expect(lastSide()).toBe('source');
-  });
-
-  it('keeps the current tool when switching side', async () => {
-    const { sideHref, lastSide } = await load();
     location.hash = '#/concordance?side=target';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('target');
     location.hash = '#/frequency?side=source';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('source');
-    expect(sideHref('target')).toBe('#/frequency?side=target');
-  });
-
-  it('opens that side\'s last tool from the step-2 documents', async () => {
-    const { go, sideHref } = await load();
-    location.hash = '#/concordance?side=target';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    go('sources', { side: 'source' });
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-    go('sources');
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-  });
-
-  it('does not carry the query to the other side', async () => {
-    const { go, sideHref } = await load();
-    go('concordance', { q: 'casa', side: 'source' });
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-  });
-
-  it('opens that side\'s last tool from a shared tool', async () => {
-    const { go, sideHref } = await load();
-    location.hash = '#/concordance?side=target';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    location.hash = '#/frequency?side=source';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    go('translations');
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-    expect(sideHref('source')).toBe('#/frequency?side=source');
   });
 });
 

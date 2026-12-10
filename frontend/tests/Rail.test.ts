@@ -24,7 +24,7 @@ describe('Rail', () => {
     render(Rail);
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Termbase', 'Validate', 'Settings']);
+    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Terminology', 'Validate', 'Settings']);
     expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual([
       '1', '2', '3', '4', null,
     ]);
@@ -33,7 +33,7 @@ describe('Rail', () => {
 
   it('every rail entry has an accessible name and a visible label', () => {
     render(Rail);
-    for (const name of ['Project', 'Texts', 'Termbase', 'Validate', 'Settings']) {
+    for (const name of ['Project', 'Texts', 'Terminology', 'Validate', 'Settings']) {
       const link = screen.getByRole('link', { name });
       expect(link.querySelector('.label')?.textContent?.trim()).toBe(name);
       expect(link).toHaveAttribute('title', name);
@@ -42,18 +42,30 @@ describe('Rail', () => {
     expect(screen.getByRole('button', { name: 'Menu' }).textContent?.trim()).toBe('Menu');
   });
 
-  it('uses short step labels that fit the rail in Spanish and Italian', async () => {
+  it('names step 3 Terminology, in every language', async () => {
     render(Rail);
+    const step3 = () => screen.getAllByRole('link')[2];
+    expect(step3()).toHaveAttribute('title', 'Terminology');
     setLang('es');
     await tick();
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
-      'Proyecto', 'Textos', 'Términos', 'Validar', 'Ajustes',
-    ]);
+    expect(step3()).toHaveAttribute('title', 'Terminología');
     setLang('it');
     await tick();
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('title'))).toEqual([
-      'Progetto', 'Testi', 'Termini', 'Convalida', 'Opzioni',
-    ]);
+    expect(step3()).toHaveAttribute('title', 'Terminologia');
+  });
+
+  it('shows the tree under step 3 only while step 3 is open', async () => {
+    go('sources');
+    render(Rail);
+    expect(screen.queryByRole('group', { name: 'Termbase' })).toBeNull();
+    go('termbase');
+    await tick();
+    const tree = screen.getByRole('group', { name: 'Termbase' });
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(nav).toContainElement(tree);
+    const step3 = screen.getByRole('link', { name: 'Terminology' });
+    expect(step3.compareDocumentPosition(tree) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tree.compareDocumentPosition(screen.getByRole('link', { name: 'Validate' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('does not keep reloading language names for a code the API lacks', async () => {
@@ -74,32 +86,37 @@ describe('Rail', () => {
     vi.unstubAllGlobals();
   });
 
-  it('marks only the active step with aria-current', () => {
-    route.screen = 'keyness';
+  const steps = () => screen.getAllByRole('link').filter((a) => a.hasAttribute('title'));
+  const activeSteps = () => steps().filter((a) => a.hasAttribute('aria-current'));
+
+  it('marks only the active step, and step 3 as the branch holding the current page', () => {
+    go('keyness');
     render(Rail);
-    const current = screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
-    expect(current).toHaveLength(1);
-    expect(current[0]).toHaveAttribute('title', 'Termbase');
+    expect(activeSteps()).toHaveLength(1);
+    expect(activeSteps()[0]).toHaveAttribute('title', 'Terminology');
+    expect(activeSteps()[0]).toHaveAttribute('aria-current', 'true');
+    const pages = screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
+    expect(pages.map((a) => a.textContent?.trim())).toEqual(['Keyness']);
   });
 
-  it('files the documents under Texts on the Source side and under Termbase on the Target side', async () => {
+  it('files the documents under Texts on the Source side and under Terminology on the Target side', async () => {
     go('sources');
     render(Rail);
-    const active = () => screen.getAllByRole('link').find((a) => a.getAttribute('aria-current') === 'page');
-    expect(active()).toHaveAttribute('title', 'Texts');
+    expect(activeSteps()[0]).toHaveAttribute('title', 'Texts');
+    expect(activeSteps()[0]).toHaveAttribute('aria-current', 'page');
     go('sources', { side: 'target' });
     await tick();
-    expect(active()).toHaveAttribute('title', 'Termbase');
+    expect(activeSteps()[0]).toHaveAttribute('title', 'Terminology');
     go('check');
     await tick();
-    expect(active()).toHaveAttribute('title', 'Validate');
+    expect(activeSteps()[0]).toHaveAttribute('title', 'Validate');
   });
 
   it('a step links to its last used screen with its last search', () => {
     go('concordance', { q: 'x' });
     go('validate');
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/concordance?q=x&side=source');
+    expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/concordance?q=x&side=source');
     expect(screen.getByRole('link', { name: 'Validate' })).toHaveAttribute('href', '#/validate');
     expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '#/overview');
     expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources?side=source');
@@ -111,7 +128,7 @@ describe('Rail', () => {
     go('validate');
     corpusStore.aligned = false;
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/frequency?side=source');
+    expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/frequency?side=source');
   });
 
   it('the first visible tab keeps the side step 3 was last on', () => {
@@ -119,7 +136,7 @@ describe('Rail', () => {
     go('validate');
     corpusStore.aligned = false;
     render(Rail);
-    expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/sources?side=target');
+    expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
   it('an old Source candidates address lands on Entries', async () => {
@@ -161,11 +178,11 @@ describe('Rail', () => {
       const step2 = screen.getByRole('link', { name: 'Texts' });
       expect(step2.querySelector('[data-step-done]')).toBeNull();
       expect(step2.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
-      const bar = within(screen.getByRole('link', { name: /^Termbase/ })).getByRole('progressbar');
+      const bar = within(screen.getByRole('link', { name: /^Terminology/ })).getByRole('progressbar');
       expect(bar).toHaveAttribute('aria-valuenow', '41');
       expect(bar).toHaveAttribute('aria-valuemax', '57');
       expect(bar).toHaveAccessibleName('41 of 57 settled');
-      expect(screen.getByRole('link', { name: /^Termbase/ })).toHaveAccessibleName('Termbase 41 of 57 settled');
+      expect(screen.getByRole('link', { name: /^Terminology/ })).toHaveAccessibleName('Terminology 41 of 57 settled');
       expect(step1).toHaveAccessibleName('Project done');
     });
 
@@ -177,7 +194,7 @@ describe('Rail', () => {
       progressStore.total = 57;
       progressStore.loaded = true;
       render(Rail);
-      const step3 = screen.getByRole('link', { name: /^Termbase/ });
+      const step3 = screen.getByRole('link', { name: /^Terminology/ });
       expect(step3.querySelector('[data-step-done]')).not.toBeNull();
       expect(within(step3).queryByRole('progressbar')).toBeNull();
     });
