@@ -259,54 +259,65 @@ describe('after the working project is deleted', () => {
   });
 });
 
-describe('sideHref and lastSide', () => {
+describe('lastSide', () => {
   beforeEach(() => {
     location.hash = '';
   });
 
-  it('starts on Frequency for Source and Documents for Target', async () => {
-    const { sideHref, lastSide } = await load();
-    expect(sideHref('source')).toBe('#/frequency?side=source');
-    expect(sideHref('target')).toBe('#/sources?side=target');
+  it('starts on Source, then follows the side tool last opened', async () => {
+    const { lastSide } = await load();
     expect(lastSide()).toBe('source');
-  });
-
-  it('keeps the current tool when switching side', async () => {
-    const { sideHref, lastSide } = await load();
     location.hash = '#/concordance?side=target';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('target');
     location.hash = '#/frequency?side=source';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(lastSide()).toBe('source');
-    expect(sideHref('target')).toBe('#/frequency?side=target');
+  });
+});
+
+describe('areaHref', () => {
+  beforeEach(() => {
+    location.hash = '';
   });
 
-  it('opens that side\'s last tool from the step-2 documents', async () => {
-    const { go, sideHref } = await load();
-    location.hash = '#/concordance?side=target';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  it('areaHref: defaults, then each side remembers its own analysis tool', async () => {
+    const { go, areaHref } = await load();
+    expect(areaHref('source-analysis')).toBe('#/frequency?side=source');
+    expect(areaHref('target-analysis')).toBe('#/frequency?side=target');
+    expect(areaHref('target-documents')).toBe('#/sources?side=target');
+    expect(areaHref('target-terms')).toBe('#/candidates?side=target');
+    expect(areaHref('entries')).toBe('#/termbase');
+    go('concordance', { side: 'target', q: 'sosta' });
+    go('ngrams', { side: 'source' });
+    go('sources', { side: 'target' });
+    expect(areaHref('target-analysis')).toBe('#/concordance?side=target&q=sosta');
+    expect(areaHref('source-analysis')).toBe('#/ngrams?side=source');
+  });
+
+  it('brings the other areas back with the options they were left with', async () => {
+    const { go, areaHref } = await load();
+    go('sources', { side: 'target', sort: 'title' });
+    go('translations', { filter: 'all' });
     go('sources', { side: 'source' });
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-    go('sources');
-    expect(sideHref('target')).toBe('#/concordance?side=target');
+    expect(areaHref('translations')).toBe('#/translations?filter=all');
+    // Documents was last shown on the Source side: its options stay there.
+    expect(areaHref('target-documents')).toBe('#/sources?side=target');
   });
 
-  it('does not carry the query to the other side', async () => {
-    const { go, sideHref } = await load();
-    go('concordance', { q: 'casa', side: 'source' });
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-  });
-
-  it('opens that side\'s last tool from a shared tool', async () => {
-    const { go, sideHref } = await load();
-    location.hash = '#/concordance?side=target';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    location.hash = '#/frequency?side=source';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    go('translations');
-    expect(sideHref('target')).toBe('#/concordance?side=target');
-    expect(sideHref('source')).toBe('#/frequency?side=source');
+  it('a project change drops the ids of a remembered analysis tool', async () => {
+    const { go, areaHref } = await load();
+    const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
+    const corpus = (id: number, project: number) => ({
+      id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role: 'source' as const, docs: 1, tokens: 1,
+    });
+    corpusStore.list = [corpus(1, 7), corpus(3, 8)];
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
+    go('concordance', { side: 'source', q: 'casa', doc: '12' });
+    go('validate');
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 1 } }));
+    expect(areaHref('source-analysis')).toBe('#/concordance?side=source&q=casa');
+    corpusStore.list = [];
   });
 });
 

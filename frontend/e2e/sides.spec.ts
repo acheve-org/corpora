@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseSide, escapeRegExp, openScreen, pasteText, sideSwitch, unique } from './helpers';
+import { area, escapeRegExp, openScreen, pasteText, unique } from './helpers';
 
 const context = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Working in' });
 
@@ -29,14 +29,13 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await expect(context(page)).toContainText(name);
   await expect(context(page)).toContainText('es → it');
   await openScreen(page, 'Concordance');
-  await expect(sideSwitch(page).getByRole('link', { name: 'Source · es' })).toHaveAttribute('aria-current', 'page');
+  await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(/side=source/);
 
   // On the Target side, add a reference document: the same tool on the other side, then its documents.
-  await chooseSide(page, 'target');
-  await expect(page.getByRole('heading', { level: 1, name: 'Concordance' })).toBeVisible();
+  await openScreen(page, 'Concordance', 'target');
   await expect(page).toHaveURL(/#\/concordance\?side=target$/);
-  await page.getByRole('group', { name: 'Section screens' }).getByRole('link', { name: 'Documents', exact: true }).click();
+  await area(page, 'Target', 'Documents').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   const title = unique('Riferimento');
   await pasteText(page, 'Il parco eolico produce energia pulita. Il parco eolico della sierra è nuovo.', {
@@ -47,7 +46,7 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
 
   // A reload keeps the side and its document.
   await page.reload();
-  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');
+  await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toBeVisible();
   // The Source side does not have it: step 2 is always the Source side.
   await openScreen(page, 'Sources');
@@ -74,7 +73,7 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await expect(confirm).toBeHidden();
   await expect(page.getByText('Project moved to the Trash.')).toBeVisible();
   await expect(context(page)).toContainText('No project selected');
-  await expect(sideSwitch(page)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Source · es' })).toHaveCount(0);
 
   await openScreen(page, 'Backup and Trash');
   await expect(page.getByRole('row').filter({ hasText: name })).toHaveCount(1);

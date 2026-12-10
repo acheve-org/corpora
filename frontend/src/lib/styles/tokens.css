@@ -26,6 +26,8 @@
   --status-approved: #166534;
   --status-forbidden: #b42318;
 
+  --area-target: #a8432c; /* coral as text: the Target side's name and band */
+
   /* Rail: dark in every theme. */
   --rail-bg: #12302e;
   --rail-fg: #e4e7ec;
@@ -33,6 +35,7 @@
   --rail-hover: #2d3445;
   --rail-accent: #5fd1c4;
   --rail-accent-2: #f08a73; /* the coral half of the logo */
+  --rail-accent-3: #f3c25c; /* amber: the termbase's group in step 3's tree */
 
   --s-1: 4px;
   --s-2: 8px;
@@ -86,6 +89,7 @@
   --status-candidate: #f3c25c;
   --status-approved: #7fd99a;
   --status-forbidden: #ff9a90;
+  --area-target: #f08a73;
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.5); /* a light shadow vanishes on a dark page */
 
   color-scheme: dark;
@@ -119,6 +123,7 @@
     --status-candidate: #f3c25c;
     --status-approved: #7fd99a;
     --status-forbidden: #ff9a90;
+    --area-target: #f08a73;
     --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.5); /* a light shadow vanishes on a dark page */
 
     color-scheme: dark;

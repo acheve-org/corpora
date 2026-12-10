@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../src/lib/router.svelte';
 import {
-  BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, fitTabs, stepOf, stepTabs,
-  toolOnSide,
+  ANALYSIS_TOOLS, AREA_GROUPS, BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS,
+  analysisTools, areaOf, fitTabs, stepOf, stepTabs,
 } from '../src/lib/nav';
 
 describe('nav model', () => {
@@ -49,7 +49,7 @@ describe('nav model', () => {
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
       'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'termbase', 'translations',
+      'termbase', 'translations',
     ]);
   });
 
@@ -75,10 +75,38 @@ describe('nav model', () => {
     expect(SIDED_SCREENS).not.toContain('termbase');
   });
 
-  it('toolOnSide keeps a tool the other side has, otherwise falls back', () => {
-    expect(toolOnSide('concordance', 'target')).toBe('concordance');
-    expect(toolOnSide('sources', 'source')).toBe('frequency');
-    expect(toolOnSide('candidates', 'source')).toBe('candidates');
+  it('AREA_GROUPS lists the areas of step 3 by side, in the tree\'s order', () => {
+    expect(AREA_GROUPS).toEqual([
+      { id: 'source', areas: ['source-analysis'] },
+      { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms'] },
+      { id: 'termbase', areas: ['entries', 'translations'] },
+    ]);
+  });
+
+  it('areaOf names the place in step 3', () => {
+    expect(areaOf('keyness', 'source')).toBe('source-analysis');
+    expect(areaOf('keyness', 'target')).toBe('target-analysis');
+    expect(areaOf('sources-read', 'target')).toBe('target-documents');
+    expect(areaOf('sources', 'source')).toBeNull();
+    expect(areaOf('candidates', 'target')).toBe('target-terms');
+    expect(areaOf('termbase', 'target')).toBe('entries');
+    expect(areaOf('translations', 'source')).toBe('translations');
+    expect(areaOf('validate', 'source')).toBeNull();
+  });
+
+  it('areaOf: the Source side has no terms area, and Add documents belongs to Documents', () => {
+    expect(areaOf('candidates', 'source')).toBeNull();
+    expect(areaOf('sources-add', 'target')).toBe('target-documents');
+  });
+
+  it('analysisTools lists the tools of an analysis area, hidden ones left out', () => {
+    expect(ANALYSIS_TOOLS).not.toContain('candidates');
+    expect(ANALYSIS_TOOLS).toContain('equivalents');
+    const shown = [
+      'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
+    ];
+    expect(analysisTools(false)).toEqual(shown);
+    expect(analysisTools(true)).toEqual(shown);
   });
 
   it('the extras of Sources link back to it', () => {

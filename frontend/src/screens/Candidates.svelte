@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { get } from '../lib/api';
   import {
     accept,
     basket,
@@ -13,7 +12,6 @@
     normTerm,
     removeCandidates,
     restoreTerms,
-    setTranslation,
     STOPLIST_CHANGED,
     syncBasket,
     visible,
@@ -26,6 +24,7 @@
   import { TERM_SAVED } from '../lib/term.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
+  import DroppedWords from '../lib/ui/DroppedWords.svelte';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
   import LinkButton from '../lib/ui/LinkButton.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
@@ -37,7 +36,6 @@
 
   // The server's flags of the basket's terms (in termbase, dropped), refreshed on every change.
   let flags = $state.raw<Record<string, Flagged>>({});
-  let stop = $state.raw<{ term: string; created: string }[]>([]);
   let selected = $state.raw<Row | null>(null);
   let filter = $state('');
 
@@ -47,7 +45,7 @@
   const shown = $derived(visible(rows));
 
   const columns = $derived<Column<Row>[]>([
-    { key: '_status', label: t('cand.col.status'), sortable: false, width: '9rem',
+    { key: '_status', label: t('cand.col.status'), sortable: false, width: '13rem',
       value: (r) => (isDropped(r) ? 'dropped' : inTermbase(r) ? 'in termbase' : 'candidate') },
     { key: 'item', label: t('cand.col.term'), width: 'minmax(12rem, 2fr)' },
     { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
@@ -57,30 +55,14 @@
     { key: 'freq', label: t('ex.col.freq'), num: true },
     { key: 'origin', label: t('cand.col.origin'), width: '7rem' },
     { key: 'example', label: t('cand.col.example'), width: 'minmax(14rem, 3fr)' },
-    // On the Target side Accept adds the word itself as a translation: no translation to type.
-    ...(termAction() === 'candidate'
-      ? []
-      : [{ key: 'translation', label: t('cand.col.translation'), sortable: false, width: 'minmax(10rem, 1.5fr)' }]),
-    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem' },
+    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem', pin: 'end' },
   ]);
 
   async function refresh(): Promise<void> {
     syncBasket();
-    const id = corpusStore.currentId;
-    if (id === null) return;
-    const [f, s] = await Promise.all([
-      flagsFor(basket.items.map((c) => c.item)),
-      get<{ term: string; created: string }[]>(`/api/corpora/${id}/rejections`).catch(() => []),
-    ]);
+    if (corpusStore.currentId === null) return;
+    const f = await flagsFor(basket.items.map((c) => c.item));
     flags = Object.fromEntries(f.map((x, i) => [normTerm(basket.items[i]?.item ?? x.item), x]));
-    stop = s;
-  }
-
-  async function doAccept(c: Row): Promise<void> {
-    if (await accept(c)) {
-      removeCandidates([c.item]);
-      await refresh();
-    }
   }
 
   onMount(() => {
@@ -90,7 +72,7 @@
       flags = {};
       void refresh();
     };
-    // On the Target side an accepted word leaves the basket once the picker has added it (as a saved term does on Source).
+    // An accepted word leaves the basket once the picker has added it.
     const onAdded = (e: Event) => {
       const word = (e as CustomEvent<{ word: string }>).detail?.word;
       if (!word) return;
@@ -109,8 +91,8 @@
           return t('shortcuts.accept');
         },
         scope: 'table',
-        when: () => selected !== null && termAction() !== null && !document.querySelector('dialog[open]'),
-        run: () => selected && void doAccept(selected),
+        when: () => selected !== null && termAction() === 'candidate' && !document.querySelector('dialog[open]'),
+        run: () => selected && accept(selected),
       }),
       registerShortcut({
         id: 'cand-drop',
@@ -141,22 +123,13 @@
     <ReviewStatus row={row} />
   {:else if col.key === 'item'}
     <WordLink word={row.item} unit={row.item.includes(' ') ? 'form' : 'lemma'} />
-  {:else if col.key === 'translation'}
-    <input
-      class="tr"
-      value={row.translation}
-      aria-label={t('cand.col.translation')}
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={(e) => e.stopPropagation()}
-      oninput={(e) => setTranslation(row.item, e.currentTarget.value)}
-    />
   {:else if col.key === '_actions'}
     <span class="actions">
-      {#if termAction()}
+      {#if termAction() === 'candidate'}
         <button
           type="button"
-          title={withKeys(t(termAction() === 'candidate' ? 'cand.acceptTargetHint' : 'cand.acceptHint'), 'cand-accept')}
-          onclick={(e) => { e.stopPropagation(); void doAccept(row); }}>{t('cand.accept')}</button
+          title={withKeys(t('cand.acceptTargetHint'), 'cand-accept')}
+          onclick={(e) => { e.stopPropagation(); accept(row); }}>{t('cand.accept')}</button
         >
       {/if}
       {#if isDropped(row)}
@@ -206,22 +179,7 @@
         {/snippet}
       </EmptyCard>
     {/if}
-    <details class="stop" open={stop.length > 0}>
-      <summary>{t('cand.stoplist', { n: stop.length })}</summary>
-      <p class="note">{t('cand.stoplistHint')}</p>
-      {#if stop.length}
-        <ul>
-          {#each stop as s (s.term)}
-            <li>
-              <span>{s.term}</span>
-              <button type="button" onclick={() => restoreTerms([s.term])}>{t('cand.restore')}</button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="note">{t('cand.stoplistEmpty')}</p>
-      {/if}
-    </details>
+    <DroppedWords />
   {/if}
 </div>
 
@@ -259,26 +217,6 @@
     flex-direction: column;
     flex: 1;
     min-height: 12rem;
-  }
-  .stop {
-    padding: var(--s-2) var(--s-3);
-    border-top: 1px solid var(--line);
-  }
-  .stop ul {
-    margin: 0;
-    padding: 0 var(--s-3);
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-  }
-  .stop li {
-    display: inline-flex;
-    gap: var(--s-1);
-    align-items: center;
-  }
-  .tr {
-    width: 100%;
   }
   .actions {
     display: inline-flex;

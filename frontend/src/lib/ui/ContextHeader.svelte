@@ -3,12 +3,12 @@
   import { corpusStore } from '../corpus.svelte';
   import { languageName, workingContext } from '../context.svelte';
   import { fmt, t } from '../i18n';
-  import { stepOf } from '../nav';
+  import { stepOf, type GroupId } from '../nav';
   import { progressStore } from '../progress.svelte';
   import { route, screenHref, sideOfRoute } from '../router.svelte';
   import NavIcon from './NavIcon.svelte';
 
-  let { children }: { children?: Snippet } = $props();
+  let { group, children }: { group?: GroupId; children?: Snippet } = $props();
 
   const ctx = $derived(workingContext());
   const onProjects = $derived(route.screen === 'projects');
@@ -18,7 +18,7 @@
   );
 </script>
 
-<div class="band">
+<div class="band" data-group={group}>
   <div class="working" role="group" aria-label={t('ctx.working')}>
     {#if ctx?.project}
       {@const p = ctx.project}
@@ -69,6 +69,20 @@
     background: var(--panel);
     border-bottom: 1px solid var(--line);
     min-width: 0;
+  }
+  /* Step 3: the top edge takes the colour of the side (the padding makes room, so the band keeps its height). */
+  .band[data-group] {
+    padding-top: 9px;
+    border-top: 3px solid;
+  }
+  .band[data-group='source'] {
+    border-top-color: var(--accent);
+  }
+  .band[data-group='target'] {
+    border-top-color: var(--area-target);
+  }
+  .band[data-group='termbase'] {
+    border-top-color: var(--status-candidate);
   }
   .working {
     display: flex;

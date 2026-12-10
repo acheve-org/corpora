@@ -5,13 +5,28 @@
   import { dismiss } from './dismiss';
   import NavIcon from './NavIcon.svelte';
 
+  /** `collapsed`: the 56px rail. `over`: the full rail open over a narrow page, with no room beside it. */
+  let { collapsed = false, over = false }: { collapsed?: boolean; over?: boolean } = $props();
+
   const modes: ThemeMode[] = ['auto', 'light', 'dark'];
 
   let open = $state(false);
   let trigger = $state<HTMLButtonElement | null>(null);
+
+  /** Over the page, Escape closes the popover and leaves the rail open: it stops here, before both listen. */
+  function escapeFirst(node: HTMLElement) {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !open || !over) return;
+      e.stopPropagation();
+      open = false;
+      trigger?.focus();
+    };
+    node.addEventListener('keydown', onKey);
+    return { destroy: () => node.removeEventListener('keydown', onKey) };
+  }
 </script>
 
-<div class="menu">
+<div class="menu" class:collapsed class:over use:escapeFirst>
   <button
     type="button"
     class="trigger"
@@ -52,14 +67,14 @@
   .menu {
     position: relative;
   }
+  /* The same row shape as a step of the rail, its icon in line with theirs. */
   .trigger {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: var(--s-2);
     width: 100%;
     height: auto;
-    padding: var(--s-2) 0;
+    padding: var(--s-2) var(--s-3) var(--s-2) calc(var(--s-3) + 18px + var(--s-2));
     color: var(--rail-muted);
     background: transparent;
     border: 0;
@@ -71,7 +86,12 @@
     color: var(--rail-fg);
     background: var(--rail-hover);
   }
-  .label {
+  .collapsed .trigger {
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--s-2) 0;
+  }
+  .collapsed .label {
     font-size: 11px; /* literal: label must fit the fixed 56px rail */
     line-height: 1.2;
   }
@@ -93,6 +113,13 @@
     border: 1px solid var(--rail-hover);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-pop);
+  }
+  /* Inside the rail, above the trigger. */
+  .over .popover {
+    left: var(--s-1);
+    right: var(--s-1);
+    bottom: 100%;
+    min-width: 0;
   }
   .set {
     display: flex;

@@ -103,11 +103,11 @@ ATTR   := lemma | form (or word) | pos
 
 ## Related terms
 
-*Termbase > Related terms* (step 3): `GET /api/corpora/{id}/related?q=<lemma>`.
+*Terminology > Analysis > Related terms* (step 3, either side): `GET /api/corpora/{id}/related?q=<lemma>`.
 
 - Suggests words used in similar contexts (synonyms, sister terms, sometimes antonyms or same-field words).
 - Statistical drafting aid, labelled as such. Not a thesaurus.
-- Adds nothing to the termbase; *+ Term* opens the usual dialog.
+- Adds nothing to the termbase; *+ Term* opens the usual dialog (on the Target side: *Candidate for…*, which opens *Add as candidate for…*).
 
 | Source | How it works | Notes |
 |---|---|---|

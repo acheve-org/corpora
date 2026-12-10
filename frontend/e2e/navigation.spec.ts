@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openScreen, pickProject, railStep, startProject } from './helpers';
+import { area, openScreen, pickProject, railStep, startProject } from './helpers';
 
 const rail = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main navigation' });
 const strip = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Section screens' });
@@ -14,7 +14,7 @@ test('steps remember their last screen', async ({ page }) => {
   await openScreen(page, 'Check text');
   await expect(title(page)).toHaveText('Check text');
 
-  await railStep(page, 'Termbase').click();
+  await railStep(page, 'Terminology').click();
   await expect(title(page)).toHaveText('Keyness');
   await railStep(page, 'Validate').click();
   await expect(title(page)).toHaveText('Check text');
@@ -35,16 +35,20 @@ test('the gear opens Projects and Open switches project', async ({ page }) => {
   await expect(context).not.toContainText(second);
 });
 
-test('on a 390px wide screen nothing scrolls sideways and the active tab is visible', async ({ page }) => {
+test('on a 390px wide screen nothing scrolls sideways and the current tool is visible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   const long = await startProject(page, 'Narrow '.padEnd(70, 'longname'));
   expect(long.length).toBeGreaterThanOrEqual(80);
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(long);
   await openScreen(page, 'Related terms');
   await expect(title(page)).toHaveText('Related terms');
-  await expect(strip(page).getByRole('link', { name: 'Related terms', exact: true })).toBeVisible();
-  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  expect(fits).toBe(true);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(await fits()).toBe(true);
+  // Below 900px the tree is in the rail that step 3 opens over the page.
+  await railStep(page, 'Terminology').click();
+  await expect(area(page, 'Source', 'Related terms')).toBeVisible();
+  await expect(area(page, 'Source', 'Related terms')).toHaveAttribute('aria-current', 'page');
+  expect(await fits()).toBe(true);
 });
 
 test('Settings shows Languages, Projects, then Backup and Trash', async ({ page }) => {

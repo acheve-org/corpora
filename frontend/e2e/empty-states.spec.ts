@@ -57,7 +57,7 @@ test('Concordance: no hits under a filter offers to clear it and search again', 
 test('Termbase: an empty termbase offers the glossary import', async ({ page }) => {
   await page.goto('/');
   await startProject(page, 'Terms');
-  await openScreen(page, 'Termbase');
+  await openScreen(page, 'Entries');
   await page.getByRole('button', { name: 'Import a glossary', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Import a glossary' })).toBeVisible();
 });
@@ -66,7 +66,7 @@ test('Guided card fits a phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
   await startProject(page, 'Phone');
-  await openScreen(page, 'Termbase');
+  await openScreen(page, 'Entries');
   await expect(page.getByRole('button', { name: 'Import a glossary', exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);

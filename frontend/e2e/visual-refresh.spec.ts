@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, escapeRegExp, startProject, openScreen, pasteText, unique } from './helpers';
+import { createProject, escapeRegExp, setInterfaceLanguage, startProject, openScreen, pasteText, unique } from './helpers';
 
 const TEXT = 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.';
 
@@ -68,13 +68,13 @@ test('stacked Projects: choosing a project shows its panel and Back returns focu
 });
 
 test('the More tab has the geometry of its sibling tabs and its popover opens right under it', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 800 });
+  await page.setViewportSize({ width: 360, height: 800 });
   await startProject(page, 'More');
-  await openScreen(page, 'Concordance'); // Explore has ten tabs: More shows at this width
+  await openScreen(page, 'Languages'); // Settings' three tabs do not fit this width: More shows
   const strip = page.getByRole('group', { name: 'Section screens' });
   const more = strip.getByRole('button', { name: 'More' });
   await expect(more).toBeVisible();
-  const sibling = strip.getByRole('link', { name: 'Concordance', exact: true });
+  const sibling = strip.getByRole('link', { name: 'Languages', exact: true });
 
   const m = (await more.boundingBox())!;
   const s = (await sibling.boundingBox())!;
@@ -103,11 +103,33 @@ for (const [scheme, accent] of [
 test('no screen scrolls sideways at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await corpusWithText(page);
-  for (const name of ['Sources', 'Concordance', 'Termbase', 'Validate', 'Projects', 'Languages']) {
+  for (const name of ['Sources', 'Concordance', 'Entries', 'Validate', 'Projects', 'Languages']) {
     await openScreen(page, name);
     expect(await noHorizontalScroll(page), name).toBe(true);
   }
   await searchConcordance(page);
   await expect(page.getByRole('listbox', { name: 'Hit list' }).getByRole('option').first()).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test('the In termbase badge fits its column in Spanish and Italian', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await corpusWithText(page);
+  await openScreen(page, 'Frequency list');
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await page.getByRole('row', { name: /parque/ }).getByRole('button', { name: '+ Term' }).click();
+  const badge = page.locator('.badge.intb').first();
+  // The interface uses the system font, and Linux's is wider than macOS's.
+  await page.addStyleTag({ content: '.badge.intb { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+  for (const [code, label] of [['ES', 'En la base terminológica'], ['IT', 'Nella base terminologica']] as const) {
+    await setInterfaceLanguage(page, code);
+    await expect(badge).toHaveText(label);
+    // Room to spare, not a bare fit: widths differ by a few pixels between platforms.
+    const spare = await badge.evaluate((el) => {
+      const cell = el.closest('[role=gridcell]') as HTMLElement;
+      const pad = getComputedStyle(cell);
+      return cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width;
+    });
+    expect(spare, code).toBeGreaterThanOrEqual(16);
+  }
 });

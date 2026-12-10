@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Candidates from '../src/screens/Candidates.svelte';
+import DroppedWords from '../src/lib/ui/DroppedWords.svelte';
+import ReviewActions from '../src/lib/ui/ReviewActions.svelte';
 import {
-  accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, syncBasket, visible,
+  accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, STOPLIST_CHANGED,
+  syncBasket, visible,
 } from '../src/lib/candidates.svelte';
 import { addToChosen, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
+import { setLang, t } from '../src/lib/i18n';
+import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
 import type { Corpus } from '../src/lib/types';
@@ -61,9 +66,8 @@ describe('candidate flags', () => {
     expect(isDropped(r)).toBe(false);
   });
 
-  it('a term saved from the dialog counts as in the termbase', () => {
-    termStore.draft.src_term = 'Fianza';
-    window.dispatchEvent(new CustomEvent('term-saved'));
+  it('a saved term counts as in the termbase', () => {
+    window.dispatchEvent(new CustomEvent('term-saved', { detail: { src_term: 'Fianza' } }));
     expect(inTermbase(row('fianza'))).toBe('candidate');
   });
 });
@@ -79,38 +83,134 @@ describe('the Candidates table', () => {
     expect(JSON.parse(localStorage.getItem('corpora.candidates.5.es') ?? '[]')).toHaveLength(2);
   });
 
-  it('accept saves directly when a translation is typed', async () => {
-    sendToCandidates([entry('plazo')]);
-    const c = { ...basket.items[0], translation: 'termine' };
-    expect(await accept(c)).toBe(true);
-    expect(calls[0].path).toBe('/api/terms');
-    expect(calls[0].body).toMatchObject({
-      project_id: 5, src_term: 'plazo', tgt_term: 'termine', status: 'approved', origin: 'keyness',
-    });
-    expect(calls[0].body).not.toHaveProperty('src_lang');
-    expect(inTermbase(row('plazo'))).toBe('candidate');
-  });
-
   it('accept on the Target side opens Add as candidate for… with the word, and creates no term', async () => {
     corpusStore.currentId = 2;
     sendToCandidates([entry('termine')]);
-    expect(await accept({ ...basket.items[0], translation: 'plazo' })).toBe(false);
+    accept(basket.items[0]);
     expect(candidateFor).toMatchObject({ open: true, word: 'termine' });
-    candidateFor.open = false;
-    expect(await accept(basket.items[0])).toBe(false);
-    expect(candidateFor.open).toBe(true);
     candidateFor.open = false;
     expect(calls.some((c) => c.path === '/api/terms')).toBe(false);
     expect(termStore.open).toBe(false);
   });
+});
 
-  it('accept without a translation opens the prefilled add-term dialog', async () => {
-    sendToCandidates([entry('plazo')]);
-    expect(await accept(basket.items[0])).toBe(false);
-    expect(calls.some((c) => c.path === '/api/terms')).toBe(false); // nothing saved
-    expect(termStore.open).toBe(true);
-    expect(termStore.draft.src_term).toBe('plazo');
+describe('the row actions of an analysis table', () => {
+  const props = { item: 'anclaje', pos: 'NOUN', origin: 'frequency', flags: { item: 'anclaje' } };
+  const addButton = () => screen.getByRole('button', { name: '+ Term' });
+  const terms = () => calls.filter((c) => c.path === '/api/terms');
+  const names = () => screen.getAllByRole('button').map((b) => b.textContent?.trim());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('+ Term on the Source side saves a candidate entry with no translation, without a dialog', async () => {
     termStore.open = false;
+    render(ReviewActions, props);
+    await fireEvent.click(addButton());
+    await waitFor(() => expect(terms()).toHaveLength(1));
+    expect(terms()[0].body).toMatchObject({
+      project_id: 5, src_term: 'anclaje', tgt_term: '', status: 'candidate', pos: 'noun', origin: 'frequency',
+    });
+    expect(termStore.open).toBe(false);
+    await waitFor(() => expect(inTermbase({ item: 'anclaje' })).toBe('candidate'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull());
+  });
+
+  it('says the term was saved and offers to translate it', async () => {
+    vi.stubGlobal('fetch', async () => ({
+      ok: true, status: 200, statusText: 'ok', json: async () => ({ id: 9, concept_id: 4 }),
+    }));
+    const say = vi.spyOn(messages, 'say');
+    render(ReviewActions, props);
+    await fireEvent.click(addButton());
+    await waitFor(() =>
+      expect(say).toHaveBeenCalledWith('Term added to the termbase.', 'ok', {
+        label: 'Translate now', href: '#/translations?concept=4',
+      }),
+    );
+  });
+
+  it('two quick clicks save one entry', async () => {
+    render(ReviewActions, props);
+    const button = addButton();
+    await Promise.all([fireEvent.click(button), fireEvent.click(button)]);
+    await waitFor(() => expect(inTermbase({ item: 'anclaje' })).toBe('candidate'));
+    expect(terms()).toHaveLength(1);
+  });
+
+  it('a word already in the termbase has no + Term', () => {
+    render(ReviewActions, { ...props, flags: { item: 'anclaje', in_termbase: 'approved' } });
+    expect(screen.queryByRole('button', { name: '+ Term' })).toBeNull();
+  });
+
+  it('a refusal is said and the row is not marked', async () => {
+    vi.stubGlobal('fetch', async (path: string) => {
+      calls.push({ path, body: undefined });
+      return { ok: false, status: 409, statusText: 'Conflict', json: async () => ({ detail: 'already there' }) };
+    });
+    const say = vi.spyOn(messages, 'say');
+    render(ReviewActions, props);
+    await fireEvent.click(addButton());
+    await waitFor(() => expect(say).toHaveBeenCalledWith('already there', 'err'));
+    expect(terms()).toHaveLength(1);
+    expect(inTermbase({ item: 'anclaje' })).toBe('');
+    expect(addButton()).toBeInTheDocument();
+  });
+
+  it('the Source side has no → Terms button', () => {
+    render(ReviewActions, props);
+    expect(names()).toEqual(['+ Term', 'Drop']);
+  });
+
+  it('the Target side has Add as candidate for…, → Terms and Drop', () => {
+    corpusStore.currentId = 2;
+    render(ReviewActions, props);
+    // Short on the row; the candidate button is named in full, and the tooltips say what each does.
+    expect(names()).toEqual(['Candidate for…', '→ Terms', 'Drop']);
+    expect(screen.getByRole('button', { name: 'Add as candidate for…' })).toHaveAttribute('title', 'Add as candidate for…');
+    expect(screen.getByRole('button', { name: '→ Terms' })).toHaveAttribute(
+      'title',
+      'Keep this word in Target terms to review it later',
+    );
+  });
+
+  it.each(['en', 'es', 'it'] as const)('%s: each button name contains the text it shows (label in name)', (lang) => {
+    corpusStore.currentId = 2;
+    setLang(lang);
+    try {
+      render(ReviewActions, props);
+      for (const button of screen.getAllByRole('button')) {
+        const shown = button.textContent!.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        expect(button).toHaveAccessibleName(new RegExp(shown, 'i'));
+      }
+      // The empty Target terms page names the button as the rows show it.
+      expect(t('cand.emptyHint')).toContain(t('cand.sendShort'));
+    } finally {
+      setLang('en');
+    }
+  });
+});
+
+describe('the dropped words', () => {
+  it('are listed closed, and reloaded when the stop list or the corpus changes', async () => {
+    let words = [{ term: 'plazo', created: '' }];
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return { ok: true, status: 200, statusText: 'ok', json: async () => (init?.body ? {} : words) };
+    });
+    const { container } = render(DroppedWords);
+    expect(await screen.findByText('Dropped words (1)')).toBeInTheDocument();
+    expect(container.querySelector('details')).not.toHaveAttribute('open');
+    expect(calls[0].path).toBe('/api/corpora/1/rejections');
+    words = [];
+    await fireEvent.click(screen.getByRole('button', { name: 'Restore', hidden: true }));
+    expect(await screen.findByText('Dropped words (0)')).toBeInTheDocument();
+    words = [{ term: 'fianza', created: '' }, { term: 'obra', created: '' }];
+    window.dispatchEvent(new CustomEvent(STOPLIST_CHANGED));
+    expect(await screen.findByText('Dropped words (2)')).toBeInTheDocument();
+    words = [];
+    corpusStore.currentId = 2;
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
+    expect(await screen.findByText('Dropped words (0)')).toBeInTheDocument();
+    expect(calls.at(-1)!.path).toBe('/api/corpora/2/rejections');
   });
 });
 
@@ -122,12 +222,6 @@ describe('the Candidates screen', () => {
     });
   });
   const entry = { item: 'plazo', pos: 'NOUN', origin: 'keyness', measure: 'log-likelihood', score: 12, freq: 3, example: '' };
-
-  it('offers Accept on the Source side', async () => {
-    sendToCandidates([entry]);
-    render(Candidates);
-    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
-  });
 
   it('on the Target side Accept adds the word as a candidate for an entry (one at a time), and Drop stays', async () => {
     corpusStore.currentId = 2;
@@ -156,11 +250,5 @@ describe('the Candidates screen', () => {
     expect(await addToChosen('hamaca')).toBe(true);
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1));
     expect(basket.items.map((c) => c.item)).toEqual(['cuerda']);
-  });
-
-  it('on the Source side keeps the Translation column', async () => {
-    sendToCandidates([entry]);
-    render(Candidates);
-    expect(await screen.findByRole('textbox', { name: 'Translation' })).toBeInTheDocument();
   });
 });

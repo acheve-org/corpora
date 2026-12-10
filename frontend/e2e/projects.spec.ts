@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProject, escapeRegExp, newProject, unique, openScreen, sideSwitch } from './helpers';
+import { area, createProject, escapeRegExp, newProject, unique, openScreen } from './helpers';
 
 const context = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Working in' });
 const list = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Projects' });
@@ -36,8 +36,9 @@ test('a project made with the New project dialog opens on step 2 and shows its n
   await expect(bar).toContainText('es → it');
   // Step 3 opens on the Source side.
   await openScreen(page, 'Concordance');
-  await expect(sideSwitch(page).getByRole('link', { name: 'Source · es' })).toHaveAttribute('aria-current', 'page');
-  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('group', { name: 'Source · es' })).toBeVisible();
+  await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
+  await expect(area(page, 'Target', 'Concordance')).toHaveCount(0);
 });
 
 test('switching: opening another project changes the context', async ({ page }) => {
@@ -60,7 +61,8 @@ test('switching: opening another project changes the context', async ({ page }) 
   await expect(context(page).getByText(a, { exact: true })).toHaveCount(0);
   // Opening a project starts on its Source side.
   await openScreen(page, 'Concordance');
-  await expect(sideSwitch(page).getByRole('link', { name: 'Source · it' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('group', { name: 'Source · it' })).toBeVisible();
+  await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
 });
 
 test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s documents', async ({ page }) => {
@@ -75,7 +77,8 @@ test('the project panel shows the Source, Target and Termbase cards; a side card
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   await expect(context(page)).toContainText(name);
   await expect(page).toHaveURL(/#\/sources\?side=target$/);
-  await expect(sideSwitch(page).getByRole('link', { name: 'Target · it' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('group', { name: 'Target · it' })).toBeVisible();
+  await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
 });
 
 test('the notes of a project are saved when the field loses focus', async ({ page }) => {

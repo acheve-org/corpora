@@ -2,11 +2,11 @@
 
 ## Adding terms
 
-- **+ Term** next to any row of *Frequency*, *Collocations*, *N-grams*, *Keyness*.
-- *+ Term* button beside the concordance search.
-- Select a concordance hit, press **Ctrl/Cmd+E**. Selected text in the hit becomes the term (or the translation, if in the target segment).
+- **+ Term** next to a row of *Frequency*, *Collocations*, *N-grams* or *Keyness* adds the word in one click, with no dialog: status `candidate`, no translation. The row then reads *In termbase*, the status line offers *Translate now*, and a refusal shows there.
+- *+ Term* beside the concordance search, and in *Related terms*, opens the term dialog.
+- Select a concordance hit, press **Ctrl/Cmd+E** (dialog). Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
-- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* ([interface.md](interface.md#across-the-sides)).
+- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* (*Candidate for…* on a table row; [interface.md](interface.md#across-the-sides)).
 - **Same lemma**: while you type the source term, the dialog lists entries whose term has the same lemmas (*pared* for *paredes*; phrases compare word by word). With a different translation, saving adds it to that entry's concept as a synonym; with the same translation (any case) it is a duplicate and is refused. A single word not in its base form gets a *Use "pared"* button. What you type is never rewritten. API: `GET /api/terms/lemma-matches?project_id=&src_term=`.
 
 ## Entries
@@ -21,7 +21,7 @@ An entry is a (source term, translation) pair.
 
 - Every status except `candidate` needs a translation.
 - **Scope**: every entry belongs to a project and takes the project's direction (`es → it`), so no entry can be written the wrong way round. There is no general termbase shared by all projects: each project has its own (creating an entry needs `project_id`). Deleting a project moves its termbase to the Trash with it; restoring the project brings it back.
-- **Termbase screen**: always the current project's termbase; list, sort by any column, search, filter (status, domain, part of speech, modification date), edit status and translation in the table, bulk-apply status or domain, bulk delete.
+- ***Entries* screen** (*Termbase* in step 3's tree): always the current project's termbase; list, sort by any column, search, filter (status, domain, part of speech, modification date), edit status and translation in the table, bulk-apply status or domain, bulk delete.
 
 ## Concepts, synonyms, gender, number
 
@@ -32,16 +32,16 @@ An entry is a (source term, translation) pair.
 
 ## Reviewing candidates
 
-Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
+Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides.
 
 | Control | Behaviour |
 |---|---|
 | **In termbase** badge | Single words match by lemma, phrases by word forms. Any status counts. |
 | *Only not in termbase* | Hides terms already present. |
 | **Drop** | Adds to the project's stop list (per project and language, case-insensitive: a project has one per side). Hidden in that project only. |
-| *Show dropped*, **Restore** | Undo, here or in the stop list at the foot of *Candidates*. |
-| **→ Candidates** | Keeps the term in *Candidates* (stored in this browser, per project and language). |
-| **Accept** (in *Candidates*) | With a translation typed: saves as `approved`. Without: opens the pre-filled dialog. |
+| *Show dropped*, **Restore** | Undo, here or in *Dropped words (n)*, a closed section under each table and under *Target terms*. |
+| **→ Terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
+| **Accept** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). |
 
 ## Translations
 
@@ -66,11 +66,11 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 - **Save and next** measures every candidate again on the server and stores, in one step, each status, the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and one **target example sentence**; then it opens the next entry. *Skip* moves on without saving the statuses (the candidates are already saved); after the last entry both go back to the first one left.
 - **Evidence ages**: the numbers are those of the day they were measured (*Saved: N hits on date* under the candidate) and are shown only on the bench, never exported. Add target documents and save again to refresh them. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
 - **Rejected candidates**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
-- The target example sentence shows as *Target example* in the Termbase detail strip and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
+- The target example sentence shows as *Target example* in the *Entries* detail strip and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
 
 ## Importing a glossary
 
-*Termbase → Import glossary*: `.xlsx`, `.csv`/`.tsv` (map columns, header row optional), `.tbx` (2008 and 2019; XML entities refused). Entries go into the current project (`project_id` is required).
+*Entries → Import glossary*: `.xlsx`, `.csv`/`.tsv` (map columns, header row optional), `.tbx` (2008 and 2019; XML entities refused). Entries go into the current project (`project_id` is required).
 
 | The file carries | Result |
 |---|---|
@@ -87,7 +87,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*.
 
 ## Export
 
-Termbase screen (the current project's entries) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries.
+*Entries* screen (the current project's entries) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries.
 
 | Format | Notes |
 |---|---|

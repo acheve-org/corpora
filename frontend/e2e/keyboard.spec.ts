@@ -37,7 +37,7 @@ test('keyboard layer: slash, help overlay, rebinding, example keys', async ({ pa
   await page.keyboard.press('g');
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();
-  await openScreen(page, 'Termbase');
+  await openScreen(page, 'Entries');
   await page.keyboard.press('/');
   await expect(page.getByLabel('Word or phrase')).toHaveCount(0);
   await page.keyboard.press('g');

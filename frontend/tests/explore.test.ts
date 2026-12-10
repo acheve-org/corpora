@@ -6,6 +6,7 @@ import Frequency from '../src/screens/Frequency.svelte';
 import Keyness from '../src/screens/Keyness.svelte';
 import Ngrams from '../src/screens/Ngrams.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
+import { review } from '../src/lib/candidates.svelte';
 import { candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
@@ -185,15 +186,71 @@ describe('Frequency', () => {
     expect(firstCol()).toEqual(['perro']);
   });
 
-  it('opens the term dialog for a row', async () => {
+  it('+ Term adds the row to the termbase, without a dialog, and the row reads In termbase', async () => {
+    body.terms = { status: 200, body: { id: 1, concept_id: 2 } };
     render(Frequency);
     await click('Show');
     await waitFor(() => expect(bodyRows()).toHaveLength(3));
     await fireEvent.click(screen.getAllByRole('button', { name: '+ Term' })[0]);
-    expect(termStore.open).toBe(true);
-    expect(termStore.draft.src_term).toBe('casa');
-    expect(termStore.draft.pos).toBe('noun');
-    expect(termStore.ctx?.origin).toBe('frequency');
+    await waitFor(() => expect(within(bodyRows()[0]).getByText('In termbase')).toBeInTheDocument());
+    expect(within(bodyRows()[0]).queryByRole('button', { name: '+ Term' })).toBeNull();
+    expect(hits('terms')).toHaveLength(1);
+    expect(termStore.open).toBe(false);
+  });
+
+  /** A listed table with the first row's `+ Term` focused, as after tabbing to it. */
+  async function focusedAddTerm(): Promise<HTMLElement> {
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED)); // forget the terms added by earlier tests
+    body.terms = { status: 200, body: { id: 1, concept_id: 2 } };
+    render(Frequency);
+    await click('Show');
+    await waitFor(() => expect(bodyRows()).toHaveLength(3));
+    const add = within(bodyRows()[0]).getByRole('button', { name: '+ Term' });
+    add.focus();
+    return add;
+  }
+
+  it('after + Term the focus goes to the row Drop button', async () => {
+    await fireEvent.click(await focusedAddTerm());
+    await waitFor(() => expect(within(bodyRows()[0]).getByRole('button', { name: 'Drop' })).toHaveFocus());
+  });
+
+  it('after + Term removes the row, the focus goes to the table', async () => {
+    review.onlyNew = true;
+    try {
+      await fireEvent.click(await focusedAddTerm());
+      await waitFor(() => expect(bodyRows()).toHaveLength(2));
+      await waitFor(() => expect(screen.getByRole('grid')).toHaveFocus());
+    } finally {
+      review.onlyNew = false;
+    }
+  });
+
+  it('after + Term the focus stays where the user has since put it', async () => {
+    const add = await focusedAddTerm();
+    const filter = screen.getByRole('searchbox', { name: 'Filter in results' });
+    const clicked = fireEvent.click(add);
+    filter.focus();
+    await clicked;
+    await waitFor(() => expect(within(bodyRows()[0]).getByText('In termbase')).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 10));
+    expect(filter).toHaveFocus();
+  });
+
+  it('+ Term pressed without taking the focus leaves it alone', async () => {
+    const add = await focusedAddTerm();
+    add.blur();
+    await fireEvent.click(add);
+    await waitFor(() => expect(within(bodyRows()[0]).getByText('In termbase')).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('lists the dropped words under the table', async () => {
+    body.rejections = { status: 200, body: [{ term: 'obra', created: '' }] };
+    render(Frequency);
+    await click('Show');
+    expect(await screen.findByText('Dropped words (1)')).toBeInTheDocument();
   });
 
   it('on the Target side offers Add as candidate for… instead of + Term, and keeps Drop', async () => {

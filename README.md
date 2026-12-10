@@ -12,7 +12,7 @@ Self-hosted tool for translators. A **project** is one translation job, from one
 
 ## Features
 
-- **Projects** with a fixed language pair (e.g. `es → it`) and two sides, Source and Target. The rail follows the job in four steps (Project, Texts, Termbase, Validate), ticked as they are done, with a project overview; step 3 switches between Source and Target in its own tab row, with shortcuts across the sides (*Translate now*, *Add as candidate for…*).
+- **Projects** with a fixed language pair (e.g. `es → it`) and two sides, Source and Target. The rail follows the job in four steps (Project, Texts, Terminology, Validate), ticked as they are done, with a project overview; step 3 is a tree in the rail (Source, Target, Termbase), with shortcuts across the sides (*Translate now*, *Add as candidate for…*).
 - **Documents** from URLs (single, lists, or an index page), uploads (DOCX, PDF with OCR, XLSX/CSV, XLIFF, SRT…) and pasted text, cleaned on import; a reader and a find/replace editor to fix the stored text; tags, text types and dates to filter.
 - **Analyses**: frequency, concordance (KWIC, wildcards, an advanced token query language), collocations, n-grams, keyness, dispersion plot, word cloud, related terms.
 - **Aligned texts** (TMX/XLIFF import, aligning two documents, equivalents, segment lookup) are not available in this version: see [docs/aligned-texts.md](docs/aligned-texts.md).
@@ -45,7 +45,7 @@ Configuration: [Getting started](docs/getting-started.md). Backups: [Operations]
 | [Validate a translation](docs/validate.md) | Checking a translation against its source, the termbase and the Target documents; flags, corpus evidence, saved reports |
 | [Languages](docs/languages.md) | Setting up languages, their models, OCR data and base corpora |
 | [Base corpora](docs/base-corpora.md) | General-language reference corpora and how to build a reliable one |
-| [The interface](docs/interface.md) | Layout, the rail and the four steps, the overview, step 3 and its side switch, first-run checklist, keyboard shortcuts, interface language |
+| [The interface](docs/interface.md) | Layout, the rail and the four steps, the overview, step 3 and its tree, first-run checklist, keyboard shortcuts, interface language |
 | [Accessibility](docs/accessibility.md) | Colour contrast (checked by the test suite), non-colour cues, keyboard and screen readers |
 | [Password and encryption](docs/security.md) | Login, reverse proxy, encrypted backups, what is and is not protected |
 | [Operations](docs/operations.md) | Backup and trash, upgrades, logging, offline model installs, performance, known limitations |
