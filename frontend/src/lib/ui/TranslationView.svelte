@@ -6,6 +6,7 @@
   import { messages } from '../messages.svelte';
   import {
     candidateError,
+    comparable,
     joinConcepts,
     MAX_CANDIDATES,
     removeCandidate,
@@ -47,10 +48,15 @@
 
   let measured = $state.raw<Record<string, CompareRow>>({});
   const measureOf = (key: string): CompareRow | undefined => (Object.hasOwn(measured, key) ? measured[key] : undefined);
-  let asked: Record<string, true> = Object.create(null); // keys measured, or being measured
+  let asked: Record<string, true> = Object.create(null); // keys measured, being measured, or given up
+  let failed = $state.raw<Record<string, true>>({}); // keys of the batches given up
+  let reported = false; // one failure is said, not one per batch
   let round = 0; // another one when the documents changed: earlier answers no longer count
   let running = false;
   let gone = false;
+
+  /** In place of the hits not known: still to come, or never to. */
+  const pending = (r: TranslationRow): string => (!comparable(r.term) || Object.hasOwn(failed, r.key) ? '—' : '…');
 
   $effect(() => {
     void wantedTerms;
@@ -63,7 +69,7 @@
     running = true;
     try {
       while (!gone) {
-        const next = [...new Map(wanted.filter((r) => !asked[r.key]).map((r) => [r.key, r.term]))].slice(0, MAX_CANDIDATES);
+        const next = [...new Map(wanted.filter((r) => !asked[r.key] && comparable(r.term)).map((r) => [r.key, r.term]))].slice(0, MAX_CANDIDATES);
         if (!next.length) break;
         for (const [key] of next) asked[key] = true;
         const n = round;
@@ -79,9 +85,10 @@
           );
         } catch (err) {
           if (n !== round) continue;
-          for (const [key] of next) delete asked[key]; // asked again at the next change
-          if (!gone) messages.say(err instanceof Error ? err.message : String(err), 'err');
-          break;
+          // Given up until the documents change; the rest is still measured.
+          failed = { ...failed, ...Object.fromEntries(next.map(([key]) => [key, true as const])) };
+          if (!gone && !reported) messages.say(err instanceof Error ? err.message : String(err), 'err');
+          reported = true;
         }
       }
     } finally {
@@ -96,6 +103,8 @@
       if (project.id !== mounted) return;
       round++;
       asked = Object.create(null);
+      failed = {};
+      reported = false;
       void measure();
     };
     window.addEventListener(CORPUS_CHANGED, again);
@@ -197,7 +206,7 @@
                 <StatusChip text={u.concept.terms[0]} status={u.translation.status} />
               {/each}
             </td>
-            <td class="num">{m ? fmt(m.hits) : '…'}</td>
+            <td class="num">{m ? fmt(m.hits) : pending(r)}</td>
           </tr>
         {/each}
       </tbody>
@@ -227,7 +236,7 @@
           </div>
           <p class="note">
             {#if !m}
-              …
+              {pending(open)}
             {:else if m.hits === 0}
               {t('tr.notFound')}
             {:else}

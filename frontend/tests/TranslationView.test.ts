@@ -25,6 +25,7 @@ interface Call { method: string; path: string; body?: Record<string, unknown> }
 let calls: Call[];
 let rows: Term[];
 let compareStatus: number;
+let refused: string; // a comparison with this translation fails
 
 const res = (status: number, body: unknown) => ({
   ok: status < 400, status, statusText: 'x', json: async () => body,
@@ -38,6 +39,7 @@ beforeEach(() => {
   calls = [];
   rows = base();
   compareStatus = 200;
+  refused = '';
   corpusStore.list = [1, 2].map((id) => ({
     id, name: `C${id}`, lang: id === 1 ? 'es' : 'it', project_id: 7, is_reference: 0,
     role: id === 1 ? ('source' as const) : ('target' as const), docs: 1, tokens: 10,
@@ -54,6 +56,7 @@ beforeEach(() => {
     if (p === '/api/terms') return res(200, rows);
     if (p === '/api/projects/7/translations') return res(200, { settled: 2, total: 4, items: [] });
     if (p === '/api/projects/7/compare') {
+      if ((body.candidates as string[]).includes(refused)) return res(500, { detail: 'compare broke' });
       return compareStatus < 400
         ? res(200, { rows: (body.candidates as string[]).map(measure) })
         : res(compareStatus, { detail: 'compare broke' });
@@ -170,10 +173,53 @@ describe('Termbase: by translation', () => {
     compareStatus = 500;
     await mountView();
     await waitFor(() => expect(messages.current?.text).toBe('compare broke'));
-    expect(listRow(/protezione/)).toHaveTextContent('…');
+    expect(listRow(/protezione/)).toHaveTextContent('—');
     compareStatus = 200;
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: 1 } }));
     await waitFor(() => expect(listRow(/protezione/)).toHaveTextContent('57'));
+  });
+
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => row(i + 1, i + 1, `s${i}`, `t${String(i).padStart(3, '0')}`));
+  const cells = () => bodyRows().filter((r) => r.querySelector('[data-translation]')).map((r) => r.lastElementChild!.textContent!.trim());
+
+  it('gives up a batch that fails, measures the rest, and says so once', async () => {
+    rows = many(25);
+    refused = 't000';
+    const say = vi.spyOn(messages, 'say');
+    await mountView();
+    await waitFor(() => expect(cells().slice(10)).toEqual(Array(15).fill('57')));
+    expect(cells().slice(0, 10)).toEqual(Array(10).fill('—'));
+    expect(compares().map((c) => c.length)).toEqual([10, 10, 5]);
+    // A later change does not ask for the failed batch again.
+    await openPanel('t012');
+    await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 's' } });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(compares()).toHaveLength(3);
+    expect(say.mock.calls).toEqual([['compare broke', 'err']]);
+    say.mockRestore();
+  });
+
+  it('says the error once when every batch fails', async () => {
+    rows = many(25);
+    compareStatus = 500;
+    const say = vi.spyOn(messages, 'say');
+    await mountView();
+    await waitFor(() => expect(cells()).toEqual(Array(25).fill('—')));
+    expect(compares()).toHaveLength(3);
+    expect(say).toHaveBeenCalledTimes(1);
+    say.mockRestore();
+  });
+
+  it('never asks for a translation over 200 characters, even when it is the open one', async () => {
+    const long = 'a'.repeat(201);
+    const longest = 'b'.repeat(200);
+    rows = [row(1, 1, 'uno', long), row(2, 2, 'dos', longest), row(3, 3, 'tres', 'tre')];
+    await mountView({ translation: long });
+    await waitFor(() => expect(cells().slice(1)).toEqual(['57', '57']));
+    expect(cells()[0]).toBe('—');
+    expect(compares().flat().sort()).toEqual([longest, 'tre']);
+    expect(panelHeading()!.closest('header')).toHaveTextContent('—');
   });
 
   it('shows the hits, the terms served and the lines in the panel', async () => {

@@ -20,6 +20,9 @@ export const TRANSLATION_STATUSES = ['candidate', 'approved', 'admitted', 'forbi
 /** At most this many candidates per entry (the server refuses the next one), and per comparison. */
 export const MAX_CANDIDATES = 10;
 
+/** Whether the server will compare a translation: it refuses a whole request over one longer than 200 characters. */
+export const comparable = (term: string): boolean => [...term].length <= 200;
+
 /** Lines of the selected candidate shown under the table. */
 export const LINES = 20;
 
