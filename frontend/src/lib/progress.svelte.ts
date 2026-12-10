@@ -60,7 +60,7 @@ export async function reloadProgress(): Promise<void> {
   }
 }
 
-/** The Translations bench loaded its worklist: its totals are the latest (no request needed). */
+/** A screen loaded the worklist (the Termbase, the Translations bench): its totals are the latest (no request needed). */
 export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>): void {
   if (project !== projectId()) return;
   totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)

@@ -52,7 +52,7 @@ describe('concept model', () => {
     expect(sortConcepts(cs, 'term')[0].terms[0]).toBe('arnés');
   });
 
-  it('searches both languages in any case and applies every filter to one row', () => {
+  it('searches both languages in any case; the other filters apply to one row, the search apart', () => {
     const cs = groupConcepts(
       [row(1, 1, 'casa', 'dimora', 'approved', { domain: 'Law', pos: 'noun' }), row(2, 1, 'hogar', 'focolare'), row(3, 2, 'pared', 'muro')],
       new Map(),
@@ -64,7 +64,9 @@ describe('concept model', () => {
     expect(ids({ domain: 'law' })).toEqual([1]);
     expect(ids({ pos: 'noun' })).toEqual([1]);
     expect(ids({ since: '2026-01-03' })).toEqual([2]);
-    expect(ids({ status: 'approved', q: 'hogar' })).toEqual([]);
+    expect(ids({ status: 'approved', q: 'hogar' })).toEqual([1]);
+    expect(ids({ status: 'approved', q: 'muro' })).toEqual([]);
+    expect(ids({ status: 'approved', since: '2026-01-02' })).toEqual([]);
     expect(filterConcepts(cs, { ...NONE, domain: 'law' })[0].rows).toHaveLength(2);
   });
 

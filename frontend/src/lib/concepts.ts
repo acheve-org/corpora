@@ -107,17 +107,20 @@ export function sharedWith(concepts: Concept[]): Map<string, number[]> {
   );
 }
 
-/** The concepts with a row that passes every filter; `toSettle` keeps those without an approved translation. */
+/**
+ * The concepts with a row matching the search and a row passing the other filters together (not necessarily the same
+ * row); `toSettle` keeps those without an approved translation.
+ */
 export function filterConcepts(concepts: Concept[], f: Filters): Concept[] {
   const q = f.q.trim().toLowerCase();
   const domain = f.domain.toLowerCase();
+  const found = (r: Term) => !q || r.src_term.toLowerCase().includes(q) || r.tgt_term.toLowerCase().includes(q);
   const matches = (r: Term) =>
-    (!q || r.src_term.toLowerCase().includes(q) || r.tgt_term.toLowerCase().includes(q)) &&
     (!f.status || r.status === f.status) &&
     (!domain || r.domain.toLowerCase() === domain) &&
     (!f.pos || r.pos === f.pos) &&
     (!f.since || (r.updated ?? '') >= f.since);
-  return concepts.filter((c) => !(f.toSettle && c.settled) && c.rows.some(matches));
+  return concepts.filter((c) => !(f.toSettle && c.settled) && c.rows.some(found) && c.rows.some(matches));
 }
 
 /** A sorted copy: most hits first, A to Z by first term, or newest change first; ties go by term. */

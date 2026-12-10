@@ -40,6 +40,7 @@ beforeEach(() => {
     if (p.endsWith('/facets')) return res({ tags: [], text_types: [], date_min: '', date_max: '' });
     if (p.endsWith('/scope')) return res({ filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
     if (p === '/api/terms') return res([]);
+    if (p.endsWith('/translations')) return res({ settled: 0, total: 0, items: [] });
     if (p === '/api/projects') return res(projects);
     if (p === '/api/corpora') return res(corpusStore.list);
     if (p === '/api/languages') return res({ es: 'Spanish' });
