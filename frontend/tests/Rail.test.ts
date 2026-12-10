@@ -1,12 +1,13 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { route, go } from '../src/lib/router.svelte';
 import { setLang } from '../src/lib/i18n';
 import { progressStore } from '../src/lib/progress.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
+import { __setViewportForTests } from '../src/lib/viewport.svelte';
 import { project } from './fixtures';
 
 afterEach(() => {
@@ -153,6 +154,166 @@ describe('Rail', () => {
     render(Rail);
     await tick();
     expect(window.location.hash).toBe('#/candidates?side=target');
+  });
+
+  describe('below 900px', () => {
+    beforeEach(() => __setViewportForTests({ stacked: true }));
+    afterEach(() => __setViewportForTests({ stacked: false }));
+
+    const step3 = () => screen.getByRole('link', { name: 'Terminology' });
+    const tree = () => screen.queryByRole('group', { name: 'Termbase' });
+
+    /** Opens the rail over the page from step 3. */
+    async function open(): Promise<void> {
+      await fireEvent.click(step3());
+      await waitFor(() => expect(tree()).not.toBeNull());
+    }
+
+    it('narrow: no tree until step 3 is chosen', async () => {
+      go('keyness');
+      render(Rail);
+      expect(tree()).toBeNull();
+      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+      await open();
+      expect(step3()).toHaveAttribute('aria-expanded', 'true');
+      // Step 3 again keeps it open.
+      await fireEvent.click(step3());
+      await new Promise((r) => setTimeout(r, 10));
+      expect(tree()).not.toBeNull();
+    });
+
+    it('narrow: the other steps only navigate', async () => {
+      go('keyness');
+      render(Rail);
+      await fireEvent.click(screen.getByRole('link', { name: 'Validate' }));
+      await waitFor(() => expect(route.screen).toBe('validate'));
+      expect(tree()).toBeNull();
+      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('narrow: choosing a tool closes the rail', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      const tool = screen.getByRole('link', { name: 'Collocations' });
+      tool.focus();
+      await fireEvent.click(tool);
+      await waitFor(() => expect(tree()).toBeNull());
+      // The link still navigated: it was not removed before the browser followed it.
+      await waitFor(() => expect(route.screen).toBe('collocations'));
+    });
+
+    it('narrow: an Analysis that opens its branch keeps the rail, so a tool is one opening away', async () => {
+      go('termbase');
+      render(Rail);
+      await open();
+      const source = () => within(screen.getByRole('group', { name: /^Source/ }));
+      await fireEvent.click(source().getByRole('link', { name: 'Analysis' }));
+      await waitFor(() => expect(source().getByRole('link', { name: 'Collocations' })).toBeInTheDocument());
+      await new Promise((r) => setTimeout(r, 10));
+      expect(tree()).not.toBeNull();
+      await fireEvent.click(source().getByRole('link', { name: 'Collocations' }));
+      await waitFor(() => expect(tree()).toBeNull());
+    });
+
+    it('narrow: an Analysis whose branch is already open closes the rail', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      await fireEvent.click(within(screen.getByRole('group', { name: /^Source/ })).getByRole('link', { name: 'Analysis' }));
+      await waitFor(() => expect(tree()).toBeNull());
+    });
+
+    it('narrow: leaving step 3 by the address (Back, Forward) closes the rail', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      go('validate');
+      await tick();
+      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('narrow: step 3 chosen from another step opens the rail', async () => {
+      go('validate');
+      render(Rail);
+      await open();
+      expect(step3()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('narrow: choosing another step closes the rail', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      await fireEvent.click(screen.getByRole('link', { name: 'Texts' }));
+      await waitFor(() => expect(step3()).toHaveAttribute('aria-expanded', 'false'));
+    });
+
+    it('narrow: Escape closes it and focuses step 3', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      screen.getByRole('link', { name: 'Collocations' }).focus();
+      await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(tree()).toBeNull();
+      expect(step3()).toHaveFocus();
+    });
+
+    it('narrow: a click outside closes it, one inside does not', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      await fireEvent.pointerDown(screen.getByRole('navigation', { name: 'Main navigation' }));
+      expect(tree()).not.toBeNull();
+      await fireEvent.pointerDown(document.body);
+      expect(tree()).toBeNull();
+    });
+
+    it('narrow: Escape in the open Menu closes only the Menu', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      const menu = screen.getByRole('button', { name: 'Menu' });
+      menu.focus();
+      await fireEvent.click(menu);
+      await fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(menu).toHaveAttribute('aria-expanded', 'false');
+      expect(menu).toHaveFocus();
+      expect(tree()).not.toBeNull();
+    });
+
+    it('narrow: short labels, full names', async () => {
+      go('keyness');
+      render(Rail);
+      for (const [lang, short, full] of [
+        ['en', 'Terms', 'Terminology'],
+        ['es', 'Términos', 'Terminología'],
+        ['it', 'Termini', 'Terminologia'],
+      ] as const) {
+        setLang(lang);
+        await tick();
+        const link = screen.getByRole('link', { name: full });
+        expect(link).toHaveAttribute('title', full);
+        expect(link.querySelector('.label')?.textContent?.trim()).toBe(short);
+        expect(link.querySelector('.label')).toHaveAttribute('aria-hidden', 'true');
+      }
+      // The full rail shows the full name.
+      setLang('en');
+      await tick();
+      await open();
+      expect(step3().querySelector('.label')?.textContent?.trim()).toBe('Terminology');
+    });
+
+    it('narrow: widening the window forgets the open rail', async () => {
+      go('keyness');
+      render(Rail);
+      await open();
+      __setViewportForTests({ stacked: false });
+      await tick();
+      expect(step3()).not.toHaveAttribute('aria-expanded');
+      __setViewportForTests({ stacked: true });
+      await tick();
+      expect(tree()).toBeNull();
+    });
   });
 
   describe('step marks', () => {

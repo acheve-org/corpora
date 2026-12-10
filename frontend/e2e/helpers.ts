@@ -161,8 +161,12 @@ export async function openScreen(page: Page, name: string, side: Side = 'source'
     if (AREAS[name]) {
       await area(page, ...AREAS[name]).click();
     } else {
-      await chooseSide(page, side);
-      await area(page, GROUP[side], name).click();
+      // Wait for the tree. A tool of an open branch is clicked directly: below 900px, choosing that branch's
+      // *Analysis* again would close the rail.
+      await expect(area(page, GROUP[side], 'Analysis')).toBeVisible();
+      const tool = area(page, GROUP[side], name);
+      if (!(await tool.isVisible())) await chooseSide(page, side);
+      await tool.click();
     }
   } else if (!SINGLE.has(step)) {
     await openTab(page, name);

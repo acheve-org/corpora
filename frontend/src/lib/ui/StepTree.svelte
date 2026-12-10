@@ -59,7 +59,13 @@
         {#each g.areas as area (area)}
           {@const n = count(area)}
           <li>
-            <a href={areaHref(area)} class:open={area === here} aria-current={isPage(area) ? 'page' : undefined}>
+            <!-- `data-opens`: choosing it only shows its tools, so the rail open over a narrow page stays. -->
+            <a
+              href={areaHref(area)}
+              class:open={area === here}
+              aria-current={isPage(area) ? 'page' : undefined}
+              data-opens={isAnalysis(area) && area !== here ? '' : undefined}
+            >
               {t(LABELS[area])} {#if n !== null}<span class="count">{n}</span>{/if}
             </a>
             {#if isAnalysis(area) && area === here}

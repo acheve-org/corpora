@@ -42,9 +42,13 @@ test('on a 390px wide screen nothing scrolls sideways and the current tool is vi
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(long);
   await openScreen(page, 'Related terms');
   await expect(title(page)).toHaveText('Related terms');
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(await fits()).toBe(true);
+  // Below 900px the tree is in the rail that step 3 opens over the page.
+  await railStep(page, 'Terminology').click();
   await expect(area(page, 'Source', 'Related terms')).toBeVisible();
-  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  expect(fits).toBe(true);
+  await expect(area(page, 'Source', 'Related terms')).toHaveAttribute('aria-current', 'page');
+  expect(await fits()).toBe(true);
 });
 
 test('Settings shows Languages, Projects, then Backup and Trash', async ({ page }) => {

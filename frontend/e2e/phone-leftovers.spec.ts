@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { area, newProject, openScreen, pasteText, pickProject, startProject } from './helpers';
+import { area, newProject, openScreen, pasteText, pickProject, railStep, startProject } from './helpers';
 
 const TEXT =
   'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo. ' +
@@ -86,8 +86,73 @@ test('at 390px Projects shows the list first, then the project panel with Back a
   // The Target card opens step 3 on the Target side, on its documents: the page does not scroll sideways.
   await page.getByRole('button', { name: /^Target · Italian/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
+  expect(await noHorizontalScroll(page)).toBe(true);
+  await railStep(page, 'Terminology').click();
   await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
   expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  await startProject(page, 'Rail');
+
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const rail = page.locator('aside', { has: nav });
+  const width = async () => (await rail.boundingBox())!.width;
+  const mainLeft = async () => (await page.locator('main').boundingBox())!.x;
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const dark = page.getByRole('button', { name: 'Dark', exact: true });
+  const group = nav.getByRole('group', { name: 'Termbase' });
+  const step3 = railStep(page, 'Terminology');
+
+  /** The Menu's popover is inside the window and its buttons take clicks. */
+  const useMenu = async () => {
+    await menu.click();
+    await expect(dark).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Italiano', exact: true })).toBeInViewport({ ratio: 1 });
+    await dark.click();
+    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(dark).toHaveCount(0);
+  };
+
+  expect(await width()).toBe(56);
+  await useMenu();
+
+  await step3.click();
+  await expect(group).toBeVisible();
+  expect(await width()).toBe(224);
+  expect(await mainLeft()).toBe(56); // the page column stays
+  expect(await noHorizontalScroll(page)).toBe(true);
+  // The tree is taller than the window: the nav scrolls to its last link.
+  await area(page, 'Termbase', 'Translations').scrollIntoViewIfNeeded();
+  await expect(area(page, 'Termbase', 'Translations')).toBeInViewport({ ratio: 1 });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await useMenu();
+  await expect(group).toBeVisible(); // Escape closed the Menu only
+
+  await page.keyboard.press('Escape');
+  await expect(group).toHaveCount(0);
+  await expect(step3).toBeFocused();
+
+  await step3.click();
+  await page.mouse.click(320, 300); // beside the rail
+  await expect(group).toHaveCount(0);
+
+  await step3.click();
+  await area(page, 'Termbase', 'Entries').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Entries' })).toBeVisible();
+  await expect(group).toHaveCount(0);
+  expect(await width()).toBe(56);
+
+  // An Analysis that opens its branch keeps the rail: the tool is one opening away.
+  await step3.click();
+  await area(page, 'Source', 'Analysis').click();
+  await expect(area(page, 'Source', 'Concordance')).toBeVisible();
+  await expect(area(page, 'Source', 'Analysis')).not.toHaveAttribute('data-opens');
+  await area(page, 'Source', 'Concordance').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Concordance' })).toBeVisible();
+  await expect(group).toHaveCount(0);
 });
 
 test('at 640px the Concordance shows the full toolbar', async ({ page }) => {

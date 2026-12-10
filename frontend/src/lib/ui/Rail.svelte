@@ -10,6 +10,8 @@
   import { messages } from '../messages.svelte';
   import { progressStore, stepDone, watchProgress } from '../progress.svelte';
   import { reloadProjects } from '../projects.svelte';
+  import { viewport } from '../viewport.svelte';
+  import { dismiss } from './dismiss';
   import Logo from './Logo.svelte';
   import NavIcon from './NavIcon.svelte';
   import RailMenu from './RailMenu.svelte';
@@ -41,6 +43,46 @@
     t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) }),
   );
 
+  // Below 900px the rail is collapsed, and step 3 opens the full one over the page.
+  let rail = $state<HTMLElement | null>(null);
+  let over = $state(false);
+  const collapsed = $derived(viewport.stacked && !over);
+
+  $effect(() => {
+    if (!viewport.stacked) over = false;
+  });
+
+  // Leaving step 3 by the address (Back, Forward) closes it. Only `active` is tracked: step 3 chosen from another step
+  // opens the rail before the address changes.
+  $effect(() => {
+    if (active !== 'termbase') over = false;
+  });
+
+  // Open over the page, it closes on Escape, on a press or focus outside it, and on choosing any link but step 3 or an
+  // *Analysis* that opens its tools.
+  $effect(() => {
+    if (!over || !rail) return;
+    const node = rail;
+    const step3 = node.querySelector<HTMLElement>('a[data-step="termbase"]');
+    const close = () => (over = false);
+    const outside = dismiss(node, { close, trigger: step3 });
+    const choose = (e: Event) => {
+      const link = (e.target as Element).closest('a');
+      if (!link || link === step3 || link.dataset.opens !== undefined) return;
+      // Later: a link taken out of the page during its own click is not followed.
+      setTimeout(() => {
+        const inTree = document.activeElement === link && !link.dataset.step;
+        close();
+        if (inTree) document.getElementById('main')?.focus(); // the tree's link goes away with the focus on it
+      });
+    };
+    node.addEventListener('click', choose);
+    return () => {
+      node.removeEventListener('click', choose);
+      outside.destroy();
+    };
+  });
+
   // A corpus in a language added after the names were loaded.
   $effect(() => {
     void ensureLanguageName();
@@ -60,7 +102,7 @@
   });
 </script>
 
-<aside class="rail">
+<aside class="rail" class:collapsed class:over bind:this={rail}>
   <div class="brand" title={t('app.name')}>
     <Logo size={36} />
     <span class="sr">{t('app.name')}</span>
@@ -73,10 +115,18 @@
         class:bottom={s.bottom}
         class:active={active === s.id}
         title={t(s.label)}
+        data-step={s.id}
         aria-current={active !== s.id ? undefined : s.id === 'termbase' ? 'true' : 'page'}
+        aria-expanded={viewport.stacked && s.id === 'termbase' ? over : undefined}
+        onclick={s.id === 'termbase' ? () => (over = viewport.stacked) : undefined}
       >
         <!-- The name first (then "done", then the progress): shown as number, icon, name. -->
-        <span class="label">{t(s.label)}</span>
+        {#if collapsed && s.id === 'termbase'}
+          <span class="sr-only">{t(s.label)}</span>
+          <span class="label" aria-hidden="true">{t('nav.step.termbase.short')}</span>
+        {:else}
+          <span class="label">{t(s.label)}</span>
+        {/if}
         {#if done}<span class="sr-only">{t('setup.step.done')}</span>{/if}
         <span class="icon">
           {#if s.n}
@@ -106,10 +156,10 @@
         </span>
       </a>
       <!-- Step 3 opens as a tree: where you are is one of its links. -->
-      {#if s.id === 'termbase' && active === 'termbase'}<StepTree />{/if}
+      {#if s.id === 'termbase' && active === 'termbase' && !collapsed}<StepTree />{/if}
     {/each}
   </nav>
-  <RailMenu />
+  <RailMenu {collapsed} {over} />
 </aside>
 
 <style>
@@ -121,6 +171,15 @@
     background: var(--rail-bg);
     color: var(--rail-fg);
     overflow: visible; /* the menu's popover opens beside the rail */
+  }
+  .rail.collapsed {
+    width: 56px;
+  }
+  /* Over the page: wider than its grid column, above the side panels (30). */
+  .rail.over {
+    position: relative;
+    z-index: 40;
+    box-shadow: var(--shadow-pop);
   }
   /* The heart-hands mark in the rail's own colours carries the identity. */
   .brand {
@@ -228,5 +287,33 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Collapsed: the icon over a short label, the step number in a small circle at the icon's top left. */
+  .collapsed nav > a {
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--s-2) 0;
+  }
+  .collapsed .bottom .icon {
+    padding-left: 0;
+  }
+  .collapsed .n {
+    position: absolute;
+    top: -4px;
+    left: -11px;
+    width: 12px;
+    height: 12px;
+    font-size: 8px; /* literal: fits the 12px circle */
+  }
+  .collapsed .progress {
+    top: 10px;
+    left: -11px;
+  }
+  .collapsed .label {
+    font-size: 10px; /* literal: label must fit the fixed 56px rail */
+    line-height: 1.2;
+    max-width: 100%;
+    padding: 0 2px;
+    box-sizing: border-box;
   }
 </style>

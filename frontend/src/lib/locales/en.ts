@@ -184,6 +184,7 @@ export const en: Messages = {
   'nav.step.project': 'Project',
   'nav.step.texts': 'Texts',
   'nav.step.termbase': 'Terminology',
+  'nav.step.termbase.short': 'Terms', // the collapsed rail's label, below 900px
   'nav.step.settings': 'Settings',
   'nav.overview': 'Overview',
   'ov.title': "Project overview",
