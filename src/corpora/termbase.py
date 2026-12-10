@@ -6,7 +6,8 @@ from . import nlp, termhits, trash
 # approved = the preferred term, admitted = an acceptable alternative, superseded = obsolete, forbidden = do not use
 STATUSES = ("candidate", "approved", "admitted", "superseded", "forbidden")
 NEEDS_TRANSLATION = ("approved", "admitted", "superseded", "forbidden")
-_STRENGTH = {s: i for i, s in enumerate(("approved", "forbidden", "admitted", "superseded", "candidate"))}
+STATUS_ORDER = ("approved", "forbidden", "admitted", "superseded", "candidate")    # strongest first
+STRENGTH = {s: i for i, s in enumerate(STATUS_ORDER)}                            # status -> place, 0 strongest
 # what a row says about its translation; everything else it says is about its source term (or the concept)
 _TRANSLATION_FIELDS = ("tgt_term", "status", "tgt_context", "tgt_gender", "tgt_number", "tgt_note", "notes")
 POS_VALUES = ("noun", "verb", "adjective", "adverb", "properNoun", "other")   # TBX-Basic partOfSpeech values
@@ -234,7 +235,7 @@ def concept_rows(rows: list[dict]) -> list[dict]:
     out: list[dict] = []
     for members in concepts.values():
         translations: dict[str, dict] = {}
-        for r in sorted(members, key=lambda r: _STRENGTH[r["status"]]):
+        for r in sorted(members, key=lambda r: STRENGTH[r["status"]]):
             if r["tgt_term"]:
                 translations.setdefault(r["tgt_term"].lower(), r)
         if not translations:

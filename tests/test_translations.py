@@ -101,12 +101,25 @@ def test_progress_counts_like_the_worklist_without_searching(client, monkeypatch
 
     def no_search(*_args, **_kwargs):
         raise AssertionError("progress searched the Source corpus")
-    monkeypatch.setattr(translations, "source_hits", no_search)
+    monkeypatch.setattr(translations, "concept_source_hits", no_search)
     monkeypatch.setattr(translations, "_source_search", no_search)
     r = client.get(f"/api/projects/{p['id']}/translations/progress")
 
     assert r.status_code == 200, r.text
-    assert r.json() == {"settled": full["settled"], "total": full["total"]} == {"settled": 1, "total": 2}
+    assert (r.json()["settled"], r.json()["total"]) == (full["settled"], full["total"])
+    assert r.json() == {"settled": 1, "total": 2, "used": ["sosta"]}
+
+
+def test_progress_lists_each_translation_in_use_once_in_lower_case(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="Branda")["concept_id"]
+    term(client, p["id"], "chinchorro", tgt_term="branda", concept_id=concept)
+    term(client, p["id"], "vela", tgt_term="Èlica")
+    term(client, p["id"], "ancla")
+    gone = term(client, p["id"], "cuerda", tgt_term="corda")
+    assert client.delete(f"/api/terms/{gone['id']}").status_code == 204
+
+    assert client.get(f"/api/projects/{p['id']}/translations/progress").json()["used"] == ["branda", "èlica"]
 
 
 def test_progress_of_a_trashed_project_is_404(client):
@@ -336,7 +349,8 @@ def test_first_candidate_fills_the_empty_row(client):
     r = add_candidate(client, p["id"], concept, "  amaca ")
 
     assert r.status_code == 201, r.text
-    assert r.json()["tgt_term"] == "amaca" and r.json()["status"] == "candidate" and r.json()["evidence"] is None
+    assert r.json()["tgt_term"] == "amaca" and r.json()["status"] == "candidate"
+    assert r.json()["evidence"]["hits"] == 0 and r.json()["evidence"]["domain"] == "not found"
     [row] = rows_of(client, p["id"])
     assert row["tgt_term"] == "amaca" and row["id"] == r.json()["id"]
     assert bench(client, p["id"], concept)["candidates"] == [r.json()]
@@ -606,3 +620,103 @@ def test_changing_only_the_case_of_the_translation_keeps_its_evidence(client):
 
     [c] = bench(client, p["id"], concept)["candidates"]
     assert c["evidence"]["hits"] == 4 and c["tgt_context"]
+
+
+# --------------------------------------------------------------------------- every action saves at once
+def set_status(client, project_id, concept_id, term_id, status):
+    return client.patch(f"/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}",
+                        json={"status": status})
+
+
+def test_adding_a_candidate_stores_its_evidence(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón")["concept_id"]
+    added = add_candidate(client, p["id"], concept, "moschettone").json()
+    assert added["evidence"]["hits"] == 4 and "moschettone" in added["tgt_context"].lower()
+
+
+def test_set_status_applies_to_every_synonym_row_of_that_translation(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón", tgt_term="moschettone")["concept_id"]
+    term(client, p["id"], "mosqueta", tgt_term="Moschettone", concept_id=concept)
+    first = bench(client, p["id"], concept)["candidates"][0]["id"]
+
+    r = set_status(client, p["id"], concept, first, "approved")
+
+    assert r.status_code == 200, r.text
+    assert [c["status"] for c in r.json()["candidates"]] == ["approved", "approved"]
+    assert r.json()["candidates"][1]["evidence"]["hits"] == 4
+    assert set_status(client, p["id"], concept, first, "nope").status_code == 400
+    assert set_status(client, p["id"], concept, 999999, "approved").status_code == 404
+
+
+def test_set_status_leaves_the_other_translations_alone(client):
+    p = target_project(client)
+    concept = term(client, p["id"], "mosquetón", tgt_term="moschettone")["concept_id"]
+    other = term(client, p["id"], "mosquetón", tgt_term="sedia", concept_id=concept)
+    empty = term(client, p["id"], "mosqueta", concept_id=concept)
+    first = bench(client, p["id"], concept)["candidates"][0]["id"]
+
+    assert set_status(client, p["id"], concept, first, "approved").status_code == 200
+    assert set_status(client, p["id"], concept, empty["id"], "approved").status_code == 404
+
+    rows = {r["id"]: r for r in rows_of(client, p["id"])}
+    assert rows[other["id"]]["status"] == "candidate" and rows[other["id"]]["evidence"] == ""
+    assert rows[empty["id"]]["status"] == "candidate"
+
+
+def test_patching_a_status_applies_it_to_the_synonym_rows_with_that_translation(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca", tgt_term="èlica")["concept_id"]
+    synonym = term(client, p["id"], "chinchorro", tgt_term="Èlica", concept_id=concept)
+    other = term(client, p["id"], "hamaca", tgt_term="branda", concept_id=concept)
+    elsewhere = term(client, p["id"], "vela", tgt_term="èlica")
+    first = rows_of(client, p["id"])
+    [own] = [r["id"] for r in first if r["concept_id"] == concept and r["tgt_term"] == "èlica"]
+
+    assert client.patch(f"/api/terms/{own}", json={"status": "forbidden"}).status_code == 200
+
+    status = {r["id"]: r["status"] for r in rows_of(client, p["id"])}
+    assert status[own] == status[synonym["id"]] == "forbidden"
+    assert status[other["id"]] == status[elsewhere["id"]] == "candidate"
+
+
+def test_patching_the_status_of_an_empty_translation_changes_that_row_only(client):
+    p = make_project(client)
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    synonym = term(client, p["id"], "chinchorro", concept_id=concept)
+    with_translation = term(client, p["id"], "hamaca", tgt_term="amaca", status="approved", concept_id=concept)
+
+    assert client.patch(f"/api/terms/{synonym['id']}", json={"status": "candidate"}).status_code == 200
+
+    status = {r["id"]: r["status"] for r in rows_of(client, p["id"])}
+    assert status[with_translation["id"]] == "approved"
+
+
+def test_source_hits_add_up_the_synonyms(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    term(client, p["id"], "reunión", concept_id=concept)
+    assert worklist(client, p["id"])["items"][0]["source_hits"] == 4
+    assert bench(client, p["id"], concept)["entry"]["source_hits"] == 4
+
+
+def test_source_hits_count_a_position_found_by_two_synonyms_once(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    term(client, p["id"], "hamaca nueva", concept_id=concept)
+
+    [item] = worklist(client, p["id"])["items"]
+
+    assert item["source_hits"] == 3 and item["source_docs"] == 1
+
+
+def test_entry_example_comes_from_a_synonym_when_the_first_term_is_not_found(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    concept = term(client, p["id"], "chinchorro")["concept_id"]
+    term(client, p["id"], "reunión", concept_id=concept)
+
+    assert "reunión" in bench(client, p["id"], concept)["entry"]["example"].lower()

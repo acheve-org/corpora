@@ -407,6 +407,18 @@ def translations_remove_candidate(project_id: int, concept_id: int, term_id: int
         translations.remove_candidate(conn, _project(conn, project_id), concept_id, term_id)
 
 
+class StatusIn(BaseModel):
+    status: str
+
+
+@app.patch("/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}")
+def translations_set_status(project_id: int, concept_id: int, term_id: int, body: StatusIn):
+    """Sets the status of a candidate (saved at once, with its evidence); see `translations.set_status`."""
+    with _bench() as conn:
+        project = _project(conn, project_id)
+        return {"candidates": translations.set_status(conn, project, concept_id, term_id, body.status)}
+
+
 class SaveIn(BaseModel):
     statuses: dict[int, str] = Field(default_factory=dict, max_length=1000)
     filter: Literal["open", "all"] = "open"
@@ -1948,6 +1960,8 @@ def update_term(term_id: int, body: TermPatch):
                              [*changes.values(), term_id])
             except sqlite3.IntegrityError as exc:
                 raise HTTPException(409, _TERM_CONFLICT) from exc
+            if "status" in changes:        # a concept's translation has one status, whichever synonym it is on
+                translations.spread_status(conn, {**merged, "status": changes["status"]})
     return {"ok": True}
 
 
