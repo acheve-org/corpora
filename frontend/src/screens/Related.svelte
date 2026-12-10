@@ -54,9 +54,7 @@
         const [r] = await Promise.all([get<RelatedResult>(`/api/corpora/${id}/related`, asked), loadDropped(id)]);
         return r;
       },
-      (r, id) => {
-        // Without the stop list the words are all shown: say why.
-        if (droppedFailed(id) && !droppedWords(id)) messages.say(t('dropped.failed'), 'err');
+      (r) => {
         result = r;
         go('related', { q: word, src: source, pos: pos.trim(), base: withBase ? '1' : '' });
       },
@@ -65,6 +63,9 @@
 
   // The server does not mark related words: leave out those on the side's stop list.
   const dropped = $derived(new Set(droppedWords(corpusStore.currentId)?.map((w) => w.term)));
+
+  // Without the stop list every word is shown: say why, in the page (a run clears the status line when it ends).
+  const unfiltered = $derived(droppedFailed(corpusStore.currentId) && !droppedWords(corpusStore.currentId));
 
   const shown = $derived(
     (['corpus', 'model'] as const).filter((s) => result && s in result.sources),
@@ -83,6 +84,7 @@
 
   {#if result}
     <p class="notice">{t('rel.statistical')}</p>
+    {#if unfiltered}<p class="muted warn" role="alert">{t('dropped.failed')}</p>{/if}
     {#each shown as s (s)}
       {@const info = result.sources[s]!}
       {@const rows = (result.related[s] ?? []).filter((r) => !dropped.has(normTerm(r.item)))}

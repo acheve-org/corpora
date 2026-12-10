@@ -138,6 +138,20 @@ describe('Related', () => {
     expect(screen.getAllByText('1 related terms')).toHaveLength(2);
   });
 
+  it('says so, and shows every word, when the stop list cannot be loaded', async () => {
+    corpusStore.list = [{ ...corpusStore.list[0], id: 4 }];
+    corpusStore.currentId = 4;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const down = String(url).endsWith('/rejections');
+      return { ok: !down, status: down ? 500 : 200, statusText: 'x', json: async () => (down ? {} : reply) } as Response;
+    }));
+    render(Related);
+    await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
+    await find();
+    expect(await screen.findByText('perro')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('The dropped words could not be loaded.');
+  });
+
   it('+ Term opens the dialog on the suggestion; nothing is saved by looking', async () => {
     render(Related);
     await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
