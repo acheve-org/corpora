@@ -103,7 +103,7 @@ for (const [scheme, accent] of [
 test('no screen scrolls sideways at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await corpusWithText(page);
-  for (const name of ['Sources', 'Concordance', 'Entries', 'Validate', 'Projects', 'Languages']) {
+  for (const name of ['Sources', 'Concordance', 'Terms & translations', 'Validate', 'Projects', 'Languages']) {
     await openScreen(page, name);
     expect(await noHorizontalScroll(page), name).toBe(true);
   }

@@ -123,9 +123,11 @@ export const termStore = $state<{
 export function openTerm(args: OpenTermArgs): void {
   const editing = args.id !== undefined;
   const synonym = args.conceptId !== undefined;
+  // Editing, synonyms and a caller that names the project come from the Termbase, which is on both sides.
+  const placed = editing || synonym || args.projectId !== undefined;
   const p = projectOf(corpusStore.current);
-  // A new term from a word needs the project's source side; editing and synonyms come from the Termbase.
-  if (!editing && !synonym && (!p || termAction() !== 'term')) {
+  // A new term from a word needs the project's source side.
+  if (!placed && (!p || termAction() !== 'term')) {
     if (!p) messages.say(t('corpus.selectFirst'), 'err');
     return;
   }
@@ -150,7 +152,7 @@ export function openTerm(args: OpenTermArgs): void {
   };
   termStore.editingId = args.id ?? null;
   termStore.opened = { src_term: args.source, tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
-  termStore.ctx = editing || synonym
+  termStore.ctx = placed
     ? {
         project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
         tgt_lang: args.tgtLang ?? p?.tgt_lang ?? '', origin: args.origin ?? 'manual',
@@ -255,7 +257,7 @@ const termSaved = (src_term: string) =>
 const translateNow = (concept: number | null | undefined): MessageAction | undefined =>
   concept == null
     ? undefined
-    : { label: t('term.translateNow'), href: hrefFor('translations', { concept: String(concept) }) };
+    : { label: t('term.translateNow'), href: hrefFor('termbase', { concept: String(concept) }) };
 
 type Saved = { id: number; concept_id: number | null };
 

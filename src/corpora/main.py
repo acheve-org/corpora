@@ -344,7 +344,7 @@ def delete_project(project_id: int):
 
 @app.get("/api/projects/{project_id}/translations")
 def translations_worklist(project_id: int, filter: Literal["open", "all"] = "open"):
-    """The Translations bench worklist: the project's concepts ("open": the unsettled ones), most frequent in the
+    """The termbase worklist: the project's concepts ("open": the unsettled ones), most frequent in the
     Source corpus first, with how many are settled."""
     with db.session() as conn:
         return translations.worklist(conn, _project(conn, project_id), filter)
@@ -371,7 +371,7 @@ def translations_compare(project_id: int, body: CompareIn):
 
 @contextmanager
 def _bench() -> Iterator[sqlite3.Connection]:
-    """A session for the Translations bench, its refusals answered with their status (and, when they have one, their
+    """A session for the concept routes, its refusals answered with their status (and, when they have one, their
     code: `{"message", "code"}`)."""
     try:
         with db.session() as conn:
@@ -382,7 +382,7 @@ def _bench() -> Iterator[sqlite3.Connection]:
 
 @app.get("/api/projects/{project_id}/translations/{concept_id}")
 def translations_entry(project_id: int, concept_id: int):
-    """One entry of the bench: its header (source terms, source frequency, an example) and its candidates."""
+    """One concept: its header (source terms, source frequency, an example) and its candidates."""
     with _bench() as conn:
         project = _project(conn, project_id)
         return {"entry": translations.entry(conn, project, concept_id),
@@ -407,17 +407,66 @@ def translations_remove_candidate(project_id: int, concept_id: int, term_id: int
         translations.remove_candidate(conn, _project(conn, project_id), concept_id, term_id)
 
 
-class SaveIn(BaseModel):
-    statuses: dict[int, str] = Field(default_factory=dict, max_length=1000)
-    filter: Literal["open", "all"] = "open"
+class StatusIn(BaseModel):
+    status: str
 
 
-@app.post("/api/projects/{project_id}/translations/{concept_id}/save")
-def translations_save(project_id: int, concept_id: int, body: SaveIn):
-    """Measures the entry's candidates again and stores their statuses, evidence and target examples in one
-    transaction; returns the next entry of the worklist under `filter`."""
+@app.patch("/api/projects/{project_id}/translations/{concept_id}/candidates/{term_id}")
+def translations_set_status(project_id: int, concept_id: int, term_id: int, body: StatusIn):
+    """Sets the status of a candidate (saved at once, with its evidence); see `translations.set_status`."""
     with _bench() as conn:
-        return translations.save(conn, _project(conn, project_id), concept_id, body.statuses, body.filter)
+        project = _project(conn, project_id)
+        return {"candidates": translations.set_status(conn, project, concept_id, term_id, body.status)}
+
+
+ConceptNumber = Annotated[int, Field(ge=1, le=2**53)]
+
+
+class JoinIn(BaseModel):
+    concept_ids: list[ConceptNumber] = Field(max_length=1000)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/join")
+def translations_join(project_id: int, concept_id: int, body: JoinIn):
+    """Joins other entries into this one as synonyms; see `translations.join`."""
+    with _bench() as conn:
+        return translations.join(conn, _project(conn, project_id), concept_id, body.concept_ids)
+
+
+class SourceTermIn(BaseModel):
+    src_term: str = Field(max_length=1000)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/synonyms")
+def translations_add_synonym(project_id: int, concept_id: int, body: SourceTermIn):
+    """Adds a source term to the entry, joining the entries that already have it; see `translations.add_synonym`."""
+    with _bench() as conn:
+        return translations.add_synonym(conn, _project(conn, project_id), concept_id, body.src_term)
+
+
+@app.post("/api/projects/{project_id}/translations/{concept_id}/separate")
+def translations_separate(project_id: int, concept_id: int, body: SourceTermIn):
+    """Takes a source term and its translations out of the entry, into a new one (`concept_id` in the answer)."""
+    with _bench() as conn:
+        return {"concept_id": translations.separate(conn, _project(conn, project_id), concept_id, body.src_term)}
+
+
+class RestoreRow(BaseModel):
+    id: int = Field(ge=1, le=2**53)
+    concept_id: ConceptNumber
+    status: str
+    joined_status: str
+
+
+class RestoreIn(BaseModel):
+    rows: list[RestoreRow] = Field(max_length=10000)
+
+
+@app.post("/api/projects/{project_id}/translations/restore", status_code=204)
+def translations_restore(project_id: int, body: RestoreIn):
+    """Undoes a join; see `translations.restore`."""
+    with _bench() as conn:
+        translations.restore(conn, _project(conn, project_id), [r.model_dump() for r in body.rows])
 
 
 # --------------------------------------------------------------------------- corpora
@@ -1881,6 +1930,12 @@ def create_term(body: TermIn):
                  entry.get("tgt_context", "")))
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409, _TERM_CONFLICT) from exc
+        # a concept's translation has one status, whichever synonym it is on
+        shared = termbase.same_translation(conn, [cur.lastrowid])
+        if entry.get("status", "candidate") != "candidate":
+            termbase.set_row_status(conn, [r["id"] for r in shared], entry["status"])
+        elif shared:
+            termbase.set_row_status(conn, [cur.lastrowid], termbase.strongest_status(shared))
         return {"id": cur.lastrowid, "concept_id": concept}
 
 
@@ -1927,8 +1982,9 @@ def update_term(term_id: int, body: TermPatch):
                 raise termbase.TermError("The source term is required")
         except termbase.TermError as exc:
             raise _term_error(exc) from exc
-        if "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower():
-            # another word: the bench's measure and the target example were of the old one
+        renamed = "tgt_term" in changes and (changes["tgt_term"] or "").lower() != (row["tgt_term"] or "").lower()
+        if renamed:
+            # another word: the stored measure and the target example were of the old one
             changes["evidence"] = ""
             changes.setdefault("tgt_context", "")
         if changes:
@@ -1948,6 +2004,18 @@ def update_term(term_id: int, body: TermPatch):
                              [*changes.values(), term_id])
             except sqlite3.IntegrityError as exc:
                 raise HTTPException(409, _TERM_CONFLICT) from exc
+            try:
+                termbase.rename_in_concept(conn, row, changes)
+            except termbase.TermConflict as exc:
+                raise HTTPException(409, _TERM_CONFLICT) from exc
+            # a concept's translation has one status, whichever synonym it is on. A status sent unchanged says
+            # nothing about the others: only a new one spreads, or a new translation meets theirs.
+            new_status = changes.get("status", row["status"]) != row["status"]
+            if new_status or renamed:
+                shared = termbase.same_translation(conn, [term_id])
+                if shared:
+                    status = changes["status"] if new_status else termbase.strongest_status(shared)
+                    termbase.set_row_status(conn, [r["id"] for r in shared], status)
     return {"ok": True}
 
 
@@ -1966,14 +2034,17 @@ _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
 @app.get("/api/terms/export")
 def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted"):
     """Download the termbase as `tbx` (ISO 30042:2019), `tbx2` (ISO 30042:2008, most CAT tools),
-    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates."""
+    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates.
+    Every source term of a concept comes with every translation of the concept."""
     if format not in _EXPORTS:
         raise HTTPException(400, f"format must be one of {', '.join(_EXPORTS)}")
     try:
         with db.session() as conn:
-            rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
+            rows = termbase.list_terms(conn, project, limit=-1)          # all: a pair may come from two rows
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
+    wanted = {x for x in status.split(",") if x}
+    rows = [r for r in termbase.concept_rows(rows) if not wanted or r["status"] in wanted]
     if format == "csv":
         body = termexport.to_csv(rows).encode("utf-8")
     elif format == "xlsx":

@@ -18,7 +18,6 @@ export type ScreenId =
   | 'lookup'
   | 'related'
   | 'termbase'
-  | 'translations'
   | 'candidates'
   | 'dropped'
   | 'check'
@@ -27,7 +26,7 @@ export type ScreenId =
 
 export const SCREENS: readonly ScreenId[] = [
   'overview', 'sources', 'sources-add', 'sources-read', 'languages', 'projects', 'concordance', 'collocations', 'ngrams', 'frequency',
-  'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'translations', 'candidates', 'dropped', 'check', 'validate',
+  'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'candidates', 'dropped', 'check', 'validate',
   'trash',
 ];
 
@@ -35,6 +34,7 @@ export const SCREENS: readonly ScreenId[] = [
 const PATHS: Partial<Record<ScreenId, string>> = { 'sources-add': 'sources/add', 'sources-read': 'sources/read' };
 const BY_PATH: Record<string, ScreenId> = {
   base: 'languages', // the old Base corpora address
+  translations: 'termbase', // the old Translations screen, now part of the termbase
   ...Object.fromEntries(Object.entries(PATHS).map(([screen, path]) => [path, screen as ScreenId])),
 };
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parse } from '../src/lib/routes';
 
 async function load() {
   vi.resetModules();
@@ -21,6 +22,10 @@ describe('router', () => {
     location.hash = '#/base';
     const { route } = await load();
     expect(route.screen).toBe('languages');
+  });
+
+  it('sends the old translations address to the termbase', () => {
+    expect(parse('#/translations?concept=12')).toEqual({ screen: 'termbase', params: { concept: '12' } });
   });
 
   it('parses the projects screen', async () => {
@@ -165,9 +170,9 @@ describe('stepHref', () => {
     go('concordance', { side: 'target', q: 'casa' });
     go('validate');
     expect(stepHref('termbase')).toBe('#/concordance?side=target&q=casa');
-    go('translations');
+    go('termbase');
     go('validate');
-    expect(stepHref('termbase')).toBe('#/translations');
+    expect(stepHref('termbase')).toBe('#/termbase');
   });
 });
 
@@ -184,16 +189,16 @@ describe('a project change', () => {
     });
     corpusStore.list = [side(1, 7, 'source'), side(2, 7, 'target'), side(3, 8, 'source'), side(4, 8, 'target')];
     go('sources-read', { side: 'source', doc: '12' });
-    go('translations', { concept: '5', filter: 'all' });
+    go('termbase', { concept: '5', open: '1' });
     go('validate');
-    expect(stepHref('termbase')).toBe('#/translations?concept=5&filter=all');
+    expect(stepHref('termbase')).toBe('#/termbase?concept=5&open=1');
     // Another side of the same project keeps them.
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 2, from: 1 } }));
-    expect(stepHref('termbase')).toBe('#/translations?concept=5&filter=all');
+    expect(stepHref('termbase')).toBe('#/termbase?concept=5&open=1');
     // Another project drops them, and keeps the rest.
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 2 } }));
-    expect(stepHref('termbase')).toBe('#/translations?filter=all');
-    expect(screenHref('translations')).toBe('#/translations?filter=all');
+    expect(stepHref('termbase')).toBe('#/termbase?open=1');
+    expect(screenHref('termbase')).toBe('#/termbase?open=1');
     expect(screenHref('sources-read')).toBe('#/sources/read?side=source');
     corpusStore.list = [];
   });
@@ -210,8 +215,8 @@ describe('a first load', () => {
     const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
     corpusStore.list = [{ id: 1, name: 'c1', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 }];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
-    expect(stepHref('termbase')).toBe('#/translations?concept=5');
-    expect(screenHref('translations')).toBe('#/translations?concept=5');
+    expect(stepHref('termbase')).toBe('#/termbase?concept=5');
+    expect(screenHref('termbase')).toBe('#/termbase?concept=5');
     corpusStore.list = [];
   });
 });
@@ -231,12 +236,12 @@ describe('after the working project is deleted', () => {
     corpusStore.list = [side(1, 7, 'source'), side(2, 7, 'target'), side(3, 8, 'source')];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
     go('sources-read', { side: 'source', doc: '12' });
-    go('translations', { concept: '5' });
+    go('termbase', { concept: '5' });
     go('validate');
     // Project 7 is deleted: the list is reloaded without it, then project 8 is selected.
     corpusStore.list = [side(3, 8, 'source')];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 3, from: 1 } }));
-    expect(stepHref('termbase')).toBe('#/translations');
+    expect(stepHref('termbase')).toBe('#/termbase');
     expect(screenHref('sources-read')).toBe('#/sources/read?side=source');
     corpusStore.list = [];
   });
@@ -246,7 +251,7 @@ describe('after the working project is deleted', () => {
     const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
     corpusStore.list = [side(1, 7, 'source')];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
-    go('translations', { concept: '5' });
+    go('termbase', { concept: '5' });
     go('validate');
     // The last project is deleted: nothing is selected.
     corpusStore.list = [];
@@ -254,7 +259,7 @@ describe('after the working project is deleted', () => {
     // A new project is created and selected.
     corpusStore.list = [side(9, 11, 'source')];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 9, from: null } }));
-    expect(stepHref('termbase')).toBe('#/translations');
+    expect(stepHref('termbase')).toBe('#/termbase');
     corpusStore.list = [];
   });
 });
@@ -300,9 +305,9 @@ describe('areaHref', () => {
   it('brings the other areas back with the options they were left with', async () => {
     const { go, areaHref } = await load();
     go('sources', { side: 'target', sort: 'title' });
-    go('translations', { filter: 'all' });
+    go('termbase', { open: '1' });
     go('sources', { side: 'source' });
-    expect(areaHref('translations')).toBe('#/translations?filter=all');
+    expect(areaHref('entries')).toBe('#/termbase?open=1');
     // Documents was last shown on the Source side: its options stay there.
     expect(areaHref('target-documents')).toBe('#/sources?side=target');
   });

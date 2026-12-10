@@ -6,6 +6,10 @@ from . import nlp, termhits, trash
 # approved = the preferred term, admitted = an acceptable alternative, superseded = obsolete, forbidden = do not use
 STATUSES = ("candidate", "approved", "admitted", "superseded", "forbidden")
 NEEDS_TRANSLATION = ("approved", "admitted", "superseded", "forbidden")
+STATUS_ORDER = ("approved", "forbidden", "admitted", "superseded", "candidate")    # strongest first
+STRENGTH = {s: i for i, s in enumerate(STATUS_ORDER)}                            # status -> place, 0 strongest
+# what a row says about its translation; everything else it says is about its source term (or the concept)
+_TRANSLATION_FIELDS = ("tgt_term", "status", "tgt_context", "tgt_gender", "tgt_number", "tgt_note", "notes")
 POS_VALUES = ("noun", "verb", "adjective", "adverb", "properNoun", "other")   # TBX-Basic partOfSpeech values
 ORIGINS = ("manual", "frequency", "keyness", "collocation", "ngram", "concordance", "equivalent", "job")
 UPOS_TO_TBX = {"NOUN": "noun", "VERB": "verb", "AUX": "verb", "ADJ": "adjective", "ADV": "adverb",
@@ -112,6 +116,11 @@ def assign_concept(conn, project_id: int, src_lang: str, tgt_lang: str, src_term
     key = termhits.lemma_keys([src_term], src_lang)[src_term][1]
     if key in index:
         return index[key]
+    return next_concept(conn)
+
+
+def next_concept(conn) -> int:
+    """A concept number no row has."""
     return conn.execute("SELECT COALESCE(MAX(concept_id), 0) + 1 FROM terms").fetchone()[0]
 
 
@@ -220,9 +229,99 @@ def list_terms(conn, project: str = "", statuses: tuple[str, ...] = (), q: str =
     return [dict(r) for r in rows]
 
 
+def concept_rows(rows: list[dict]) -> list[dict]:
+    """Every source term of a concept with every translation of it, sorted by the two. A stored pair is returned as
+    it is, but for its status; a missing one is made of a row of the source term and, for the translation, of the row
+    with the strongest status. Every pair has the strongest status of its translation in the concept. A concept
+    without translations keeps its rows; otherwise rows without one are dropped."""
+    concepts: dict[tuple, list[dict]] = {}
+    for r in rows:
+        key = (r["project_id"], r["src_lang"], r["tgt_lang"], r["concept_id"] or r["src_term"].lower())
+        concepts.setdefault(key, []).append(r)
+    out: list[dict] = []
+    for members in concepts.values():
+        translations: dict[str, dict] = {}
+        for r in sorted(members, key=lambda r: STRENGTH[r["status"]]):
+            if r["tgt_term"]:
+                translations.setdefault(r["tgt_term"].lower(), r)
+        if not translations:
+            out += members
+            continue
+        sources: dict[str, dict] = {}
+        for r in sorted(members, key=lambda r: not r["tgt_term"]):          # a stored pair says the most
+            sources.setdefault(r["src_term"].lower(), r)
+        stored = {(r["src_term"].lower(), r["tgt_term"].lower()): r for r in members}
+        for src, source in sources.items():
+            for tgt, translation in translations.items():
+                pair = (stored.get((src, tgt))
+                        or {**source, **{k: translation[k] for k in _TRANSLATION_FIELDS if k in translation}})
+                out.append({**pair, "status": translation["status"]})
+    return sorted(out, key=lambda r: (r["src_term"].lower(), r["tgt_term"].lower()))
+
+
+def same_translation(conn, ids: list[int]) -> list[dict]:
+    """The live rows (id, status) holding one translation of a concept: those of `ids` and every other row of their
+    concept with the same translation (any case). A row without a translation or a concept shares it with none, so it
+    is left out."""
+    marks = ",".join("?" * len(ids))
+    given = conn.execute(f"""SELECT project_id, concept_id, tgt_term FROM terms WHERE id IN ({marks})
+                             AND deleted_at IS NULL AND tgt_term<>'' AND concept_id IS NOT NULL""", ids)
+    keys = {(r["project_id"], r["concept_id"], r["tgt_term"].lower()) for r in given}
+    concepts = list({concept for _, concept, _ in keys})
+    rows = conn.execute(f"""SELECT id, status, project_id, concept_id, tgt_term FROM terms
+                            WHERE concept_id IN ({",".join("?" * len(concepts))}) AND deleted_at IS NULL""", concepts)
+    return [{"id": r["id"], "status": r["status"]} for r in rows
+            if (r["project_id"], r["concept_id"], r["tgt_term"].lower()) in keys]
+
+
+def set_row_status(conn, ids: list[int], status: str) -> None:
+    conn.executemany("UPDATE terms SET status=?, updated=CURRENT_TIMESTAMP WHERE id=? AND status<>?",
+                     [(status, i, status) for i in ids])
+
+
+def rename_in_concept(conn, old, changes: dict) -> None:
+    """Carries the edit `changes` made to the row `old` (as it was before) to the other live rows of its concept: a
+    translation renamed to another non-empty one is renamed on every row that had it, and a renamed source term on
+    every row that had that (any case, both). A row whose new pair the concept already has goes to the Trash instead;
+    when another concept has it, `TermConflict` is raised (the caller rolls the whole edit back), as the row's source
+    term could otherwise leave the concept. Nothing else of those rows changes, but what was measured and quoted for
+    a translation that is now another word. A row without a concept has no others."""
+    renames = {name: changes[name] for name in ("src_term", "tgt_term")
+               if changes.get(name) and old[name] and changes[name] != old[name]}
+    if not renames or old["concept_id"] is None:
+        return
+    others = conn.execute("""SELECT * FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=? AND concept_id=?
+                             AND id<>? AND deleted_at IS NULL ORDER BY id""",
+                          [old[k] for k in ("project_id", "src_lang", "tgt_lang", "concept_id", "id")]).fetchall()
+    for r in others:
+        new = {name: value for name, value in renames.items() if r[name].lower() == old[name].lower()}
+        if not new:
+            continue
+        key = (r["project_id"], r["src_lang"], r["tgt_lang"], new.get("src_term", r["src_term"]),
+               new.get("tgt_term", r["tgt_term"]))
+        twin = conn.execute("""SELECT concept_id FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
+                               AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?) AND id<>?
+                               AND deleted_at IS NULL""", (*key, r["id"])).fetchone()
+        if twin:
+            if twin["concept_id"] != old["concept_id"]:
+                raise TermConflict("This term and translation are already in the termbase")
+            trash.trash_terms(conn, [r["id"]])
+            continue
+        drop_trashed_twin(conn, *key, keep_id=r["id"])
+        if "tgt_term" in new and new["tgt_term"].lower() != r["tgt_term"].lower():
+            new |= {"evidence": "", "tgt_context": ""}
+        cols = ", ".join(f"{c}=?" for c in new)
+        conn.execute(f"UPDATE terms SET {cols}, updated=CURRENT_TIMESTAMP WHERE id=?", [*new.values(), r["id"]])
+
+
+def strongest_status(rows: list[dict]) -> str:
+    return min((r["status"] for r in rows), key=STRENGTH.__getitem__)
+
+
 def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str | None = None) -> int:
     """Set the status and/or domain of several entries at once; all or nothing.
-    Setting a status that needs a translation fails if any selected entry has none."""
+    Setting a status that needs a translation fails if any selected entry has none. A status also goes to the other
+    rows of their concepts with the same translations (see `same_translation`). Returns how many were selected."""
     if not ids:
         raise TermError("No entries selected")
     changes = clean({k: v for k, v in (("status", status), ("domain", domain)) if v is not None}, partial=True)
@@ -238,6 +337,8 @@ def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str 
     cols = ", ".join(f"{c}=?" for c in changes)
     conn.execute(f"UPDATE terms SET {cols}, updated=CURRENT_TIMESTAMP WHERE id IN ({marks})",
                  [*changes.values(), *ids])
+    if "status" in changes:
+        set_row_status(conn, [r["id"] for r in same_translation(conn, ids)], changes["status"])
     return len(rows)
 
 

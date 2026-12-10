@@ -210,7 +210,7 @@
     {#if row.flag === 'not settled'}
       <a
         class="flag unsettled"
-        href={hrefFor('translations', { concept: String(row.concept_id) })}
+        href={hrefFor('termbase', { concept: String(row.concept_id) })}
         title={t('val.unsettledHint')}>{flagLabel(row.flag)}</a
       >
     {:else}

@@ -1,3 +1,4 @@
+import { SvelteSet } from 'svelte/reactivity';
 import { post } from './api';
 import { openCandidateFor } from './candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore, termAction } from './corpus.svelte';
@@ -99,10 +100,16 @@ function load(key: string): Candidate[] {
 // Bumped on every write: storage itself is not reactive.
 const writes = $state({ count: 0 });
 
-/** How many words wait in a project's *Target terms* for a language, whichever corpus is current (reactive). */
-export function waitingCount(project: number, lang: string): number {
+/** The words in a project's *Target terms* for a language, whichever side is current (reactive). */
+export function targetWords(project: number, lang: string): Candidate[] {
   void writes.count;
-  return load(keyFor(project, lang)).length;
+  return load(keyFor(project, lang));
+}
+
+/** How many words wait there: those not in `used`, the project's translations (any case). */
+export function waitingCount(project: number, lang: string, used: string[]): number {
+  const taken = new SvelteSet(used.map(normTerm));
+  return targetWords(project, lang).filter((w) => !taken.has(normTerm(w.item))).length;
 }
 
 export const basket = $state<{ key: string; items: Candidate[] }>({ key: '', items: [] });

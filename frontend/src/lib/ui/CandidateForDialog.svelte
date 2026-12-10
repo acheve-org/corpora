@@ -10,7 +10,7 @@
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
 
-  // The project's termbase entries (the Translations worklist, every entry), loaded each time the picker opens.
+  // The project's termbase entries (the worklist, every entry), loaded each time the picker opens.
   let items = $state.raw<WorklistItem[] | null>(null);
   let query = $state('');
   let adding = $state(false);

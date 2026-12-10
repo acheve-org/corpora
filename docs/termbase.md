@@ -2,8 +2,8 @@
 
 ## Adding terms
 
-- **+ Term** next to a row of *Frequency*, *Collocations*, *N-grams* or *Keyness* adds the word in one click, with no dialog: status `candidate`, no translation. The row then reads *In termbase*, the status line offers *Translate now*, and a refusal shows there.
-- *+ Term* beside the concordance search, and in *Related terms*, opens the term dialog.
+- **+ Term** next to a row of *Frequency*, *Collocations*, *N-grams* or *Keyness* adds the word in one click, with no dialog: status `candidate`, no translation. The row then reads *In termbase*, the status line offers *Translate now* (it opens the new entry on [*Terms & translations*](#terms--translations)), and a refusal shows there.
+- *+ Term* beside the concordance search, in *Related terms* and on *Terms & translations* opens the term dialog.
 - Select a concordance hit, press **Ctrl/Cmd+E** (dialog). Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
 - Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* (*Candidate for…* on a table row; [interface.md](interface.md#across-the-sides)).
@@ -16,19 +16,20 @@ An entry is a (source term, translation) pair.
 | Field | Values |
 |---|---|
 | Status | `candidate` (to review; translation may be empty), `approved` (preferred), `admitted` (acceptable alternative), `superseded` (obsolete), `forbidden` (must not be used; exported as deprecated) |
-| Other | part of speech, domain, definition, notes, example sentence, target example sentence (set by *Save and next* in *Translations*, by a glossary import, or edited in the term dialog; a new translation clears it) |
+| Other | part of speech, domain, definition, notes, example sentence, target example sentence (filled in, when empty, as you add a translation or change its status on *Terms & translations*; set by a glossary import or edited in the term dialog; editing the translation into another word clears it) |
 | Languages | The project's pair (source term in `src_lang`, translation in `tgt_lang`), set by the server, never chosen per entry |
 
 - Every status except `candidate` needs a translation.
 - **Scope**: every entry belongs to a project and takes the project's direction (`es → it`), so no entry can be written the wrong way round. There is no general termbase shared by all projects: each project has its own (creating an entry needs `project_id`). Deleting a project moves its termbase to the Trash with it; restoring the project brings it back.
-- ***Entries* screen** (*Termbase* in step 3's tree): always the current project's termbase; list, sort by any column, search, filter (status, domain, part of speech, modification date), edit status and translation in the table, bulk-apply status or domain, bulk delete.
 
 ## Concepts, synonyms, gender, number
 
-- Pairs about the same thing share a **concept**. Default: all pairs of a project whose source terms have the same lemmas (any case, any inflection).
-- In the detail strip: *Add translation*, *Add source synonym* (e.g. *domicilio* for *vivienda*), *Same concept* (lists the other pairs).
+- Pairs about the same thing share a **concept**: its source terms are synonyms. Default: all pairs of a project whose source terms have the same lemmas (any case, any inflection), so plurals and other forms are grouped on their own.
+- Other synonyms (*domicilio* for *vivienda*) are joined only when you say so ([below](#synonyms)). Sharing a translation never joins two concepts by itself.
+- **A concept's translations and statuses apply to every one of its source terms**: on *Terms & translations*, in validation, *Check text*, the concordance's term marks and exports. A translation has one status in a concept, whichever term's pair carries it: a status set in the panel, in bulk or in the term dialog reaches all of them. Where stored pairs disagree (an import can do that), the page shows the strongest: approved, forbidden, admitted, superseded, candidate. A translation approved in a concept is never marked forbidden in it.
+- Renaming a source term or a translation in the term dialog renames it on every pair of the concept that had it; the edit is refused when another concept already has the resulting pair.
 - Each side has **gender** (masculine, feminine, neuter, other), **number** (singular, plural, dual, mass, other) and a **usage note** (*Gender, number and notes* in the dialog). Spanish or Italian words such as *femminile*, *pl* are understood on import.
-- Validation, *In termbase* badges and *Check text* still work per pair.
+- *In termbase* badges match words as described [below](#reviewing-candidates).
 
 ## Reviewing candidates
 
@@ -41,36 +42,95 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides. The
 | **Drop** | Adds to the project's stop list (per project and language, case-insensitive: a project has one per side). Hidden in that project only. |
 | *Show dropped*, **Restore** | Undo, here or on *Dropped words*, one list per side (newest first, with a filter), reached from the tree or from the *Dropped words (n) →* link under each table. |
 | **→ Terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
-| **Accept** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). |
+| **Use for…** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). The word stays in the list, and *Used for* names the concepts it translates (each opens on *Terms & translations*). |
+| **Remove** (in *Target terms*) | Takes the word out of *Target terms*. |
 
-## Translations
+## Terms & translations
 
-*Termbase › Translations* settles each entry against the **Target** documents. The bench does not suggest translations: you bring the candidates (from your dictionaries and tools), and the target documents show which ones the domain really uses.
+*Termbase › Terms & translations* is the current project's termbase, one entry per concept, and where translations are settled against the **Target** documents. Work on any term in any order: every action saves at once, and there is no *Save* button.
 
-- **Worklist** (left): the project's entries (concepts), most frequent in the texts to translate first, with *{settled} of {total} settled* and a bar. An entry is **settled** when it has an `approved` translation. *To settle* (default) or *All*; each row shows the source term, its hits in the Source texts and *N candidates* or *settled*.
-- **Entry header**: the source term (and its synonyms, part of speech, gender), *N in K texts to translate* and one example sentence (the entry's own, or the first found).
-- **Candidates**: type one in *Add a candidate* and press Enter. It is saved at once as a `candidate` translation of the entry; multi-word candidates are allowed, the same one is not added twice (any case), at most 10 per entry. The first candidate fills the entry's empty translation rather than adding a second one. × moves it to the Trash, except the last translation of its source term: that one is emptied instead, so the entry stays in the worklist. The entry's existing translations show as candidates with their current status. There is one chip per distinct translation (any case): when several rows carry the same translation (synonyms, imports), its status and × apply to all of them.
-- **Comparison table**: one row per distinct translation, measured on the whole Target corpus (the document filter does not apply). It runs again whenever the candidates change. An entry with more than 10 translations compares only the first 10, and says so under the table (*Only the first 10 translations are compared.*).
+An entry is **settled** when it has an `approved` translation.
+
+### The list
+
+Two views, *By source term* (default) and *By translation*.
+
+| *By source term* | |
+|---|---|
+| Rows | One per concept: a checkbox, its source terms stacked, its translations as chips (*no translation yet* when there are none) and its hits in the Source texts (all its terms together). |
+| Chips | Approved: green with ✓. Forbidden: struck through, red. Candidate, admitted and superseded: plain. |
+| Shared translations | A line under the row names the other concepts that have it (*⇄ protezione also: protección*). |
+| Order | *Sort by*: *Hits* (most first, default), *Term*, *Last change*. |
+
+- *All* / *To settle (n)* and *{settled} of {total} settled* sit in the toolbar, with *Search terms* (source terms and translations) and the filters *Status*, *Domain*, *Part of speech* and *Modified since* (*Clear filters* resets them). A concept stays when any of its pairs matches the search and any of them passes the filters (*Status* is that of its translation in the concept; a term still without a translation counts only in a concept that has none); *By translation* lists the translations of the concepts kept.
+- *+ Term* (the term dialog), *Import glossary…* and *Export* are on the line below.
+- 200 rows are shown at first; *Show more* adds 200.
+- The view, the filters, the order and what is open are in the address (`#/termbase?concept=12`). An old `#/translations?concept=12` address opens the same entry.
+
+**By translation**: one row per distinct translation (any case), A to Z, with the concepts it translates as chips (their status for it) and its hits in the Target documents (measured a few at a time: `…` until known). Concepts without a translation do not appear. Opening a row shows its hits and texts, then one line per concept (status, × to take the translation away from it, *Same meaning?*) and its concordance lines. A concept's name opens it in *By source term*.
+
+### The panel
+
+Closed until you click a row; *Close* or Esc closes it. On a narrow screen (below 900 px) it takes the list's place, with *Back*.
+
+- **Header**: the source terms, part of speech and gender, *N in K texts to translate*, one example sentence (the entry's own, or the first found), origin and last change.
+- ***Edit details*** opens the term dialog for the concept's first pair. ***Delete*** asks first, then moves all the concept's pairs to the Trash.
+- ***Synonyms*** ([below](#synonyms)).
+- **Translations table**: one row per distinct translation, measured on the whole Target corpus (the document filter does not apply).
 
 | Column | Meaning |
 |---|---|
-| Candidate | Click it to see its lines below the table. *→ form* when it was counted under its base form. |
+| Translation | Click it to see its lines below. *→ form* when it was counted under its base form. |
 | Hits · /M | Occurrences, inflected forms included, and per million words of the Target corpus. |
 | Docs | Target documents it appears in, out of all (`11/41`). |
-| Share | Its hits as a share of all the candidates' hits. |
+| Share | Its hits as a share of all the translations' hits. |
 | Domain | `domain`: clearly more frequent here than in the target language's base corpus (log-likelihood ≥ 3.84). `general`: not. `not found`: no hits (*Not found in the target documents*: more documents may find it). `no base corpus`: the language has none. |
-| Status | candidate, approved, admitted, forbidden, superseded. Nothing changes until *Save and next*. |
+| Also translates | Other concepts with this translation. A name opens that concept (✓ when approved there); *Same meaning?* joins it with this one. |
+| Status | candidate, approved, admitted, forbidden, superseded. Saved as you choose it. |
+| ✎ and × | ✎ opens the term dialog for that translation (target gender, notes, target example). × removes it. |
 
-- **Matching**: a candidate is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and a candidate with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
-- **Lines**: the first 20 concordance lines of the chosen candidate, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
-- **Save and next** measures every candidate again on the server and stores, in one step, each status, the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and one **target example sentence**; then it opens the next entry. *Skip* moves on without saving the statuses (the candidates are already saved); after the last entry both go back to the first one left.
-- **Evidence ages**: the numbers are those of the day they were measured (*Saved: N hits on date* under the candidate) and are shown only on the bench, never exported. Add target documents and save again to refresh them. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
-- **Rejected candidates**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
-- The target example sentence shows as *Target example* in the *Entries* detail strip and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
+- **Adding**: type in *Type a translation* and press Enter. It is saved at once as a `candidate`; several words are allowed, the same one is not added twice (any case), at most 10 per concept. The first fills the concept's empty translation rather than adding a pair. A concept with more than 10 (joins, imports) compares only the first 10, and says so.
+- **Removing**: × moves the pairs with that translation to the Trash, except the last pair of a source term: that one is emptied instead, so the term stays.
+- **Matching**: a translation is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and one with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
+- **Lines**: the first 20 concordance lines of the chosen translation, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
+- **Evidence**: adding a translation or changing its status here stores the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and, when there is none yet and one is found, a **target example sentence** (one already stored is never replaced). The table always shows live numbers; the stored evidence is never exported. Bulk changes and the term dialog do not measure. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
+- **Rejected translations**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
+- The target example sentence is *Target example* in the term dialog and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
+
+### Suggestions
+
+- The words of the project's [*Target terms*](#reviewing-candidates) for the target language, whichever side you are on. Nothing else is suggested (no dictionary, no spelling similarity, no mining of the documents).
+- Every word there that is not already a translation of the concept: unused words first, then by frequency. One used elsewhere is labelled *used for arnés*.
+- A click adds it as a `candidate` translation.
+- With none, the panel says to save words with *→ Terms* and links to the Target frequency list.
+- *Target terms* is stored in this browser, so suggestions do not follow you to another one.
+
+### Synonyms
+
+Join concepts in any of these ways:
+
+- *+ Add synonym* in the panel: a search over the termbase's source terms (picking one joins its concept), with *Add "x" as a new term*. A new term gets a pair without a translation; if "x" is another form of a term already there, that concept is joined.
+- Tick two or more rows, *Mark as synonyms*.
+- *Same meaning?* beside a shared translation.
+
+After a join there is one row, with the translations pooled and the hits added up. A bar says *Joined as synonyms* and names any translation whose two statuses clashed (*imbracatura is now approved*: the stronger wins). ***Undo*** takes the concepts apart again and gives back their statuses, keeping what you changed since. The bar stays until you dismiss it, join again or leave the page.
+
+**Separate**: × beside a term on the *Synonyms* line gives it (and its other forms) its own concept, with the translations stored on its pairs. A translation added after a join is stored with the concept's first term, so it stays there.
+
+### Bulk actions
+
+*By source term* only. Tick rows (the header box ticks every row the filters keep):
+
+| Action | Behaviour |
+|---|---|
+| *Mark as synonyms* | Two rows or more. |
+| *Set status…* | Sets every translation of the ticked entries, asking first when that is more translations than ticked rows. A row with no translation blocks every status but `candidate`. |
+| Domain, *Apply* | Sets the domain of every pair; empty clears it. |
+| *Delete selected* | Asks first, then moves every pair of the ticked entries to the Trash. |
 
 ## Importing a glossary
 
-*Entries → Import glossary*: `.xlsx`, `.csv`/`.tsv` (map columns, header row optional), `.tbx` (2008 and 2019; XML entities refused). Entries go into the current project (`project_id` is required).
+*Terms & translations → Import glossary…*: `.xlsx`, `.csv`/`.tsv` (map columns, header row optional), `.tbx` (2008 and 2019; XML entities refused). Entries go into the current project (`project_id` is required).
 
 | The file carries | Result |
 |---|---|
@@ -87,7 +147,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides. The
 
 ## Export
 
-*Entries* screen (the current project's entries) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries.
+*Terms & translations → Export* (the current project's termbase; the filters do not apply) or `GET /api/terms/export?format=...&project=...&status=...`; without `project`, every live project's entries. Every source term of a concept comes with every translation of it, each with the strongest status that translation has in the concept (the status filter applies to that one).
 
 | Format | Notes |
 |---|---|
@@ -95,7 +155,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides. The
 | `tbx2` | TBX 2008 (`termEntry / langSet / tig`), read by most CAT tools. |
 | `xlsx`, `csv` | Status written as a word. *Target context* holds the target example sentence. Extra columns after *Project*: source and translation gender, number, note, *Concept* (round trip keeps grouping). |
 
-- Default: `approved` and `admitted` only. Tick *include candidates* to add them.
+- Default: `approved` and `admitted` only. Tick *Include candidates* to add them.
 - **TBX mapping**:
   - One entry per concept, all source terms and translations as terms of the two language sections.
   - Approved → `preferredTerm`, admitted → `admittedTerm`, superseded → `supersededTerm`, forbidden → `deprecatedTerm`. Candidates carry no `administrativeStatus` (TBX-Basic has no "proposed").

@@ -433,7 +433,7 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
                                  f"({proj['src_lang']} → {proj['tgt_lang']})")
             fields["src_lang"], fields["tgt_lang"] = pair
             entry = termbase.clean({k: v for k, v in fields.items() if v})
-            entry["evidence"] = fields["evidence"] or ""      # measured by the bench; not a field clean() knows
+            entry["evidence"] = fields["evidence"] or ""      # measured when decided; not a field clean() knows
             entry.setdefault("status", "candidate")
             entry.setdefault("tgt_term", "")
             termbase.check_consistency(entry)

@@ -31,7 +31,6 @@
   import Dropped from './screens/Dropped.svelte';
   import Termbase from './screens/Termbase.svelte';
   import Trash from './screens/Trash.svelte';
-  import Translations from './screens/Translations.svelte';
   import TermDialog from './screens/TermDialog.svelte';
   import WordCloud from './screens/WordCloud.svelte';
   import AddDocuments from './screens/AddDocuments.svelte';
@@ -58,7 +57,6 @@
     related: Related,
     cloud: WordCloud,
     termbase: Termbase,
-    translations: Translations,
     candidates: Candidates,
     dropped: Dropped,
     check: CheckText,

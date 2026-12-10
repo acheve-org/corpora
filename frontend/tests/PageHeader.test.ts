@@ -59,7 +59,7 @@ describe('PageHeader', () => {
     ['concordance', 'Concordance', 'Explore'],
     ['projects', 'Projects', 'Settings'],
     ['languages', 'Languages', 'Settings'],
-    ['termbase', 'Entries', 'Terminology'],
+    ['termbase', 'Terms & translations', 'Terminology'],
     ['sources', 'Sources', 'Texts'],
     ['overview', 'Overview', 'Project'],
   ] as const)('on %s has one hidden h1 and no step label', async (id, title, area) => {
@@ -183,8 +183,7 @@ describe('PageHeader', () => {
       ['candidates', 'target', 'target', 'Target terms · Italian'],
       ['dropped', 'source', 'source', 'Source dropped words · Spanish'],
       ['dropped', 'target', 'target', 'Target dropped words · Italian'],
-      ['termbase', 'source', 'termbase', 'Termbase · es → it › Entries'],
-      ['translations', 'target', 'termbase', 'Termbase · es → it › Translations'],
+      ['termbase', 'source', 'termbase', 'Termbase · es → it › Terms & translations'],
     ] as const)('names the place on %s (%s side)', async (id, side, group, line) => {
       go(id, { side });
       render(PageHeader);

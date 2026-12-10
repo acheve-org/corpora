@@ -1,24 +1,25 @@
-"""The Translations bench: a project's termbase concepts as a worklist, most frequent in the Source corpus first,
+"""A project's termbase concepts as a worklist, most frequent in the Source corpus first,
 and its candidate translations compared in the Target corpus.
 
 A concept is the rows of the project's termbase sharing `concept_id`; it is *settled* once one of its translations is
-`approved`. Its frequency is that of its first source term in the project's Source corpus (see `source_hits`).
+`approved`. Its frequency is that of all its source terms in the project's Source corpus (see `concept_source_hits`).
 """
 import datetime
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import Literal
 
-from . import analysis, nlp, termbase, trash
+from . import analysis, nlp, termbase, termhits, trash
 
 MAX_CANDIDATES = 10
 _MAX_EVIDENCE = 2000            # characters of stored evidence read back; more is not ours (e.g. a doctored backup)
 
 
 class TranslationError(ValueError):
-    """A request the bench cannot honour (status is the HTTP code to answer with; code, when set, names the refusal
-    so the interface can say it in its own language)."""
+    """A request the termbase page cannot honour (status is the HTTP code to answer with; code, when set, names the
+    refusal so the interface can say it in its own language)."""
 
     def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
@@ -86,11 +87,12 @@ def _source_search(conn: sqlite3.Connection, project: sqlite3.Row, term: str) ->
     return corpus, query, hits
 
 
-def source_hits(conn: sqlite3.Connection, project: sqlite3.Row, term: str) -> tuple[int, int]:
-    """(hits, distinct documents) of `term` in the project's Source corpus, counting inflected forms (see `_hits`):
-    *casa rural* and *casas rurales* both find *casas rurales*."""
-    _, _, hits = _source_search(conn, project, term)
-    return len(hits), len({h["doc_id"] for h in hits})
+def concept_source_hits(conn: sqlite3.Connection, project: sqlite3.Row, terms: list[str]) -> tuple[int, int]:
+    """(hits, distinct documents) of `terms`, the source terms of a concept, in the project's Source corpus, counting
+    inflected forms (see `_hits`): *casa rural* and *casas rurales* both find *casas rurales*. Hits of two terms
+    starting at the same position are one."""
+    found = {(h["doc_id"], h["pos"]) for term in terms for h in _source_search(conn, project, term)[2]}
+    return len(found), len({doc_id for doc_id, _ in found})
 
 
 Domain = Literal["domain", "general", "not found", "no base corpus"]
@@ -158,9 +160,12 @@ def _concepts(conn: sqlite3.Connection, project: sqlite3.Row) -> list[dict]:
 
 def progress(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
     """How many of the project's concepts are settled, of all: the worklist's totals, without searching the Source
-    corpus."""
+    corpus. `used` is every translation of those concepts, lower-case, each once, sorted."""
     items = _concepts(conn, project)
-    return {"settled": sum(i["settled"] for i in items), "total": len(items)}
+    rows = conn.execute("""SELECT tgt_term FROM terms WHERE project_id=? AND deleted_at IS NULL
+                           AND concept_id IS NOT NULL AND tgt_term<>''""", (project["id"],))
+    return {"settled": sum(i["settled"] for i in items), "total": len(items),
+            "used": sorted({r["tgt_term"].lower() for r in rows})}
 
 
 def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
@@ -170,7 +175,8 @@ def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["op
     settled = sum(i["settled"] for i in items)
     shown = [i for i in items if filter == "all" or not i["settled"]]
     for item in shown:
-        item["source_hits"], item["source_docs"] = source_hits(conn, project, item["src_term"])
+        item["source_hits"], item["source_docs"] = concept_source_hits(conn, project,
+                                                                       [item["src_term"], *item["synonyms"]])
     shown.sort(key=lambda i: (-i["source_hits"], i["src_term"].lower()))
     return {"settled": settled, "total": len(items), "items": shown}
 
@@ -198,13 +204,16 @@ def _example(conn: sqlite3.Connection, corpus: int | None, query: str) -> str:
 
 def entry(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int) -> dict:
     """The entry's header: what names it (see `_header`), its hits in the Source corpus and an example: the stored
-    context of one of its rows, else the first example sentence in the Source corpus, else ''."""
+    context of one of its rows, else the first example sentence in the Source corpus of its first source term found
+    there, else ''."""
     members = _members(conn, project, concept_id)
     head = _header(concept_id, members)
-    head["source_hits"], head["source_docs"] = source_hits(conn, project, head["src_term"])
+    terms = [head["src_term"], *head["synonyms"]]
+    head["source_hits"], head["source_docs"] = concept_source_hits(conn, project, terms)
     example = next((r["context"] for r in members if r["context"]), "")
     if not example and head["source_hits"]:
-        corpus, query, _ = _source_search(conn, project, head["src_term"])
+        searches = (_source_search(conn, project, term) for term in terms)
+        corpus, query = next((corpus, query) for corpus, query, hits in searches if hits)
         example = _example(conn, corpus, query)
     return {**head, "example": example}
 
@@ -229,7 +238,8 @@ def candidates(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int) 
 
 def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, text: str) -> dict:
     """Adds a candidate translation to the concept: it fills the empty-translation row of the concept's first source
-    term when there is one, else it is a new row of that term. At most `MAX_CANDIDATES`, each once (any case)."""
+    term when there is one, else it is a new row of that term. At most `MAX_CANDIDATES`, each once (any case). Its
+    evidence and target example are stored with it (see `_store`)."""
     members = _members(conn, project, concept_id)
     main = members[0]
     try:
@@ -258,6 +268,7 @@ def add_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: in
     except sqlite3.IntegrityError as exc:       # the same term and translation in another concept
         raise TranslationError("This term and translation are already in the termbase", 409,
                                "term_exists") from exc
+    _store(conn, project, [c for c in candidates(conn, project, concept_id) if c["id"] == term_id], {})
     return next(c for c in candidates(conn, project, concept_id) if c["id"] == term_id)
 
 
@@ -283,36 +294,192 @@ def remove_candidate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id:
         trash.trash_terms(conn, [term_id])
 
 
-Filter = Literal["open", "all"]
-
-
-def save(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, statuses: dict[int, str],
-         filter: Filter) -> dict:
-    """Measures every candidate of the concept again (see `compare`) and stores, on each, its status from `statuses`
-    (unchanged when not given), the evidence and the first example sentence in the Target corpus (kept when it is
-    not found there). `statuses` may name only candidates of this concept. Returns the next entry of the worklist
-    under `filter`, after this one."""
-    rows = candidates(conn, project, concept_id)
-    ids = {c["id"] for c in rows}
-    if any(term_id not in ids for term_id in statuses):
-        raise TranslationError("Only the candidates of this entry can be saved")
-    if any(s not in termbase.STATUSES for s in statuses.values()):
+def _check_statuses(statuses: Iterable[str]) -> None:
+    if any(s not in termbase.STATUSES for s in statuses):
         raise TranslationError(f"Status must be one of {', '.join(termbase.STATUSES)}")
+
+
+def _store(conn: sqlite3.Connection, project: sqlite3.Row, rows: list[dict], statuses: dict[int, str]) -> None:
+    """Measures the candidates `rows` (see `candidates`) and stores, on each, its status from `statuses` (unchanged
+    when not given), the evidence and, when it has no target example, the first example sentence in the Target
+    corpus."""
     measured = compare(conn, project, [c["tgt_term"] for c in rows])
     corpus = _side(conn, project, "target")
     today = datetime.date.today().isoformat()
     for c, m in zip(rows, measured, strict=True):
         evidence = {"hits": m["hits"], "docs": m["docs"], "total_docs": m["total_docs"],
                     "per_million": m["per_million"], "domain": m["domain"], "measured": today}
-        example = _example(conn, corpus, m["base_form"])[:termbase.LIMITS["tgt_context"]] if m["hits"] else ""
+        example = c["tgt_context"]          # never replaced: it may be the user's own
+        if not example and m["hits"]:
+            example = _example(conn, corpus, m["base_form"])[:termbase.LIMITS["tgt_context"]]
         conn.execute("""UPDATE terms SET status=?, evidence=?, tgt_context=?, updated=CURRENT_TIMESTAMP
                         WHERE id=?""",
-                     (statuses.get(c["id"], c["status"]), json.dumps(evidence), example or c["tgt_context"], c["id"]))
-    return {"next": _next(conn, project, concept_id, filter)}
+                     (statuses.get(c["id"], c["status"]), json.dumps(evidence), example, c["id"]))
 
 
-def _next(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, filter: Filter) -> int | None:
-    """The concept after `concept_id` in the worklist order that `filter` keeps (this one may have left it)."""
-    order = worklist(conn, project, "all")["items"]
-    at = next(i for i, item in enumerate(order) if item["concept_id"] == concept_id)
-    return next((item["concept_id"] for item in order[at + 1:] if filter == "all" or not item["settled"]), None)
+def set_status(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, term_id: int,
+               status: str) -> list[dict]:
+    """Gives `status` to the candidate and to every other row of the concept with its translation (any case), and
+    stores their evidence and target examples (see `_store`). Returns the concept's candidates."""
+    rows = candidates(conn, project, concept_id)
+    row = next((c for c in rows if c["id"] == term_id), None)
+    if row is None:
+        raise TranslationError("Candidate not found", 404)
+    _check_statuses([status])
+    same = [c for c in rows if c["tgt_term"].lower() == row["tgt_term"].lower()]
+    _store(conn, project, same, {c["id"]: status for c in same})
+    return candidates(conn, project, concept_id)
+
+
+# --------------------------------------------------------------------------- synonyms
+def join(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, concept_ids: list[int]) -> dict:
+    """Moves the rows of the concepts `concept_ids` (those in the Trash too, so none is left under a number that can
+    be given out again) into `concept_id`. Where the live rows of one translation (any case) then disagree on the
+    status, all take the strongest and it is listed in `clashes`. `undo` (see `restore`) holds, of every changed row,
+    its concept and status before and the status the join left (`joined_status`); it also names the rows already in
+    `concept_id` whose source term one of the others brings too, so that `restore` knows the term was there."""
+    ids = list({concept_id, *concept_ids})
+    for each in ids:
+        _members(conn, project, each)
+    rows = conn.execute(f"""SELECT id, concept_id, status, src_term, tgt_term, src_lang, deleted_at FROM terms
+                            WHERE project_id=? AND concept_id IN ({",".join("?" * len(ids))}) ORDER BY id""",
+                        (project["id"], *ids)).fetchall()
+    moved = [r for r in rows if r["concept_id"] != concept_id]
+    changed = {r["id"] for r in moved}
+    conn.executemany("UPDATE terms SET concept_id=?, updated=CURRENT_TIMESTAMP WHERE id=?",
+                     [(concept_id, term_id) for term_id in changed])
+    if moved:
+        stayed = [r for r in rows if r["concept_id"] == concept_id]
+        changed.update(r["id"] for r in _matching(stayed, [r["src_term"] for r in moved], moved[0]["src_lang"]))
+    by_translation: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        if r["tgt_term"] and r["deleted_at"] is None:
+            by_translation[r["tgt_term"].lower()].append(dict(r))
+    clashes, joined = [], {}
+    for same in by_translation.values():
+        if len({r["status"] for r in same}) > 1:
+            status = termbase.strongest_status(same)
+            joined.update({r["id"]: status for r in same})
+            changed.update(r["id"] for r in same if r["status"] != status)
+            termbase.set_row_status(conn, [r["id"] for r in same], status)
+            clashes.append({"translation": same[0]["tgt_term"], "status": status})
+    undo = [{"id": r["id"], "concept_id": r["concept_id"], "status": r["status"],
+             "joined_status": joined.get(r["id"], r["status"])} for r in rows if r["id"] in changed]
+    return {"concept_id": concept_id, "added_id": None, "undo": undo, "clashes": clashes}
+
+
+def _matching(rows: list[sqlite3.Row], terms: list[str], lang: str) -> list[sqlite3.Row]:
+    """The rows whose source term is one of `terms`: the same lemmas (as `termbase.lemma_matches` compares them), or
+    the same text in any case."""
+    keys = termhits.lemma_keys([*terms, *(r["src_term"] for r in rows)], lang)
+    lemmas = {keys[t][1] for t in terms} - {""}
+    texts = {t.lower() for t in terms}
+    return [r for r in rows if r["src_term"].lower() in texts or keys[r["src_term"]][1] in lemmas]
+
+
+def _term_rows(conn: sqlite3.Connection, project: sqlite3.Row, main: sqlite3.Row, src_term: str) -> list[sqlite3.Row]:
+    """The live rows of the project, in the language pair of `main`, whose source term is `src_term` (see
+    `_matching`)."""
+    rows = conn.execute("""SELECT id, concept_id, src_term FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
+                           AND deleted_at IS NULL ORDER BY id""", (project["id"], main["src_lang"], main["tgt_lang"]))
+    return _matching(rows.fetchall(), [src_term], main["src_lang"])
+
+
+def add_synonym(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, text: str) -> dict:
+    """Gives the concept another source term. Where the term is already in other concepts, they are joined into this
+    one (see `join`); else it gets a row without a translation, `added_id`."""
+    main = _members(conn, project, concept_id)[0]
+    try:
+        src = termbase.clean({"src_term": text}, partial=True)["src_term"]
+    except termbase.TermError as exc:
+        raise TranslationError(str(exc)) from exc
+    if not src:
+        raise TranslationError("Type a synonym")
+    found = _term_rows(conn, project, main, src)
+    if any(r["concept_id"] == concept_id for r in found):
+        raise TranslationError("That term is already there", 409, "synonym_exists")
+    others = [r["concept_id"] for r in found if r["concept_id"] is not None]
+    if others:
+        return join(conn, project, concept_id, others)
+    termbase.drop_trashed_twin(conn, project["id"], main["src_lang"], main["tgt_lang"], src, "")
+    try:
+        added = conn.execute(
+            """INSERT INTO terms (project_id, src_lang, tgt_lang, src_term, tgt_term, status, origin, concept_id)
+               VALUES (?,?,?,?,'','candidate','manual',?)""",
+            (project["id"], main["src_lang"], main["tgt_lang"], src, concept_id)).lastrowid
+    except sqlite3.IntegrityError as exc:       # a row of it that belongs to no concept
+        raise TranslationError("This term and translation are already in the termbase", 409,
+                               "term_exists") from exc
+    return {"concept_id": concept_id, "added_id": added, "undo": [], "clashes": []}
+
+
+def separate(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int, src_term: str) -> int:
+    """Moves the concept's rows of the source term `src_term` (see `_term_rows`), with their translations, to a new
+    concept and returns its number. The concept must keep another term."""
+    members = _members(conn, project, concept_id)
+    found = {r["id"] for r in _term_rows(conn, project, members[0], src_term)}
+    moved = [r["id"] for r in members if r["id"] in found]
+    if not moved:
+        raise TranslationError("Term not found", 404)
+    if len(moved) == len(members):
+        raise TranslationError("The entry has no other term", 409, "one_term")
+    new = termbase.next_concept(conn)
+    conn.executemany("UPDATE terms SET concept_id=?, updated=CURRENT_TIMESTAMP WHERE id=?",
+                     [(new, term_id) for term_id in moved])
+    return new
+
+
+def restore(conn: sqlite3.Connection, project: sqlite3.Row, rows: list[dict]) -> None:
+    """Undoes a join, given its `undo` (see `join`), keeping what was done since. Each row goes back to its concept;
+    its status goes back only if it still has the one the join left (a row without a translation stays a candidate).
+    Rows no longer in the database are skipped. A source term going back takes with it the rows added to it since
+    (see `_followers`). When the old concept number has since been given to other rows, the rows going back to it get
+    a new one together."""
+    _check_statuses(r[key] for r in rows for key in ("status", "joined_status"))
+    ids = list({r["id"] for r in rows})
+    marks = ",".join("?" * len(ids))
+    now = {r["id"]: r for r in conn.execute(
+        f"""SELECT id, project_id, concept_id, status, src_term, tgt_term, src_lang, tgt_lang FROM terms
+            WHERE id IN ({marks})""", ids)}
+    if any(r["project_id"] != project["id"] for r in now.values()):
+        raise TranslationError("Only the entries of this project can be restored")
+    groups: dict[int, list[dict]] = defaultdict(list)
+    for r in rows:
+        if r["id"] in now:
+            groups[r["concept_id"]].append(r)
+    # the listed rows that belong where they are: their terms are not taken away from there
+    listed = [r for group in groups.values() for r in group]
+    staying = [now[r["id"]] for r in listed if now[r["id"]]["concept_id"] == r["concept_id"]]
+    for old, group in groups.items():
+        target = old
+        # rows that never left the old number keep it theirs, whoever else has it
+        if all(now[r["id"]]["concept_id"] != old for r in group) and conn.execute(
+                f"SELECT 1 FROM terms WHERE concept_id=? AND id NOT IN ({marks})", (old, *ids)).fetchone():
+            target = max(termbase.next_concept(conn), max(groups) + 1)     # not a number still to be restored
+        returning = [now[r["id"]] for r in group if now[r["id"]]["concept_id"] != target]
+        followers = _followers(conn, project, returning, staying, ids)
+        for r in group:
+            row = now[r["id"]]
+            back = row["status"] == r["joined_status"] and (row["tgt_term"] or r["status"] == "candidate")
+            status = r["status"] if back else row["status"]
+            conn.execute("UPDATE terms SET concept_id=?, status=?, updated=CURRENT_TIMESTAMP WHERE id=?",
+                         (target, status, r["id"]))
+        conn.executemany("UPDATE terms SET concept_id=?, updated=CURRENT_TIMESTAMP WHERE id=?",
+                         [(target, term_id) for term_id in followers])
+
+
+def _followers(conn: sqlite3.Connection, project: sqlite3.Row, returning: list[sqlite3.Row],
+               staying: list[sqlite3.Row], listed: list[int]) -> list[int]:
+    """The rows (in the Trash too) not among `listed` that have to leave with the `returning` rows: those in the
+    concept these are leaving, with one of their source terms, unless a row `staying` there has that term too."""
+    found = []
+    for concept, src_lang, tgt_lang in {(r["concept_id"], r["src_lang"], r["tgt_lang"]) for r in returning}:
+        others = conn.execute(
+            f"""SELECT id, src_term FROM terms WHERE project_id=? AND concept_id=? AND src_lang=? AND tgt_lang=?
+                AND id NOT IN ({",".join("?" * len(listed))})""",
+            (project["id"], concept, src_lang, tgt_lang, *listed)).fetchall()
+        leaving = _matching(others, [r["src_term"] for r in returning if r["concept_id"] == concept], src_lang)
+        kept = {r["id"] for r in _matching(leaving, [r["src_term"] for r in staying if r["concept_id"] == concept],
+                                           src_lang)}
+        found += [r["id"] for r in leaving if r["id"] not in kept]
+    return found

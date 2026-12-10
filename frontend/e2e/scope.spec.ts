@@ -62,6 +62,6 @@ test('Scope: pill, chip and panel in the page header', async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#/termbase');
-  await expect(page.getByRole('heading', { level: 1, name: 'Entries' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms & translations' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Document filter: (All documents|\d+ of \d+ documents)/ })).toHaveCount(0);
 });

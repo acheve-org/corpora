@@ -4,25 +4,34 @@ import Termbase from '../src/screens/Termbase.svelte';
 import TermDialog from '../src/screens/TermDialog.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
-import { go } from '../src/lib/router.svelte';
-import { termStore } from '../src/lib/term.svelte';
 import { progressStore } from '../src/lib/progress.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
-import type { Term } from '../src/lib/types';
+import { go, route } from '../src/lib/router.svelte';
+import { TERM_SAVED, termStore } from '../src/lib/term.svelte';
+import { __setViewportForTests } from '../src/lib/viewport.svelte';
+import type { JoinResult, Term } from '../src/lib/types';
 import { project } from './fixtures';
 
-const term = (id: number, over: Partial<Term> = {}): Term => ({
-  id, project_id: null, project: null, src_lang: 'es', tgt_lang: 'it', src_term: `term${id}`,
-  tgt_term: `tr${id}`, pos: 'noun', status: 'candidate', domain: '', definition: '', notes: '',
-  context: '', context_source: '', tgt_context: '', origin: 'manual', ...over,
+const row = (id: number, concept_id: number, src_term: string, tgt_term: string, status = 'candidate', over: Partial<Term> = {}): Term => ({
+  id, concept_id, project_id: 7, project: 'Acme', src_lang: 'es', tgt_lang: 'it', src_term, tgt_term, pos: '', status,
+  domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '', origin: 'manual',
+  updated: `2026-01-0${id}`, ...over,
 });
+const base = () => [
+  row(1, 10, 'vivienda', 'abitazione'), row(2, 10, 'domicilio', 'Abitazione', 'approved'),
+  row(3, 11, 'seguro', 'protezione'), row(4, 12, 'protección', 'protezione', 'approved'), row(5, 13, 'arnés', ''),
+];
 
 interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
 let calls: Call[];
-let terms: { status: number; body: unknown };
+let rows: Term[];
+let hits: Record<number, [number, number]>;
+let listStatus: number;
 let gate: Promise<void> | null;
 let patchStatus: number;
-let patchGate: Promise<void> | null;
+let entryExample: string;
+let joined: JoinResult;
+let joinGate: Promise<void> | null;
 
 const res = (status: number, body: unknown) => ({
   ok: status < 400, status, statusText: 'x', json: async () => body,
@@ -35,13 +44,21 @@ const corpus = (id: number, project_id: number, role: 'source' | 'target' = 'sou
 
 beforeEach(() => {
   calls = [];
+  rows = base();
+  hits = { 10: [64, 7], 11: [42, 1], 12: [12, 2], 13: [18, 3] };
+  listStatus = 200;
   gate = null;
   patchStatus = 200;
-  patchGate = null;
-  terms = { status: 200, body: [term(1), term(2, { status: 'approved' })] };
+  entryExample = '';
+  joinGate = null;
+  joined = {
+    concept_id: 10, added_id: null, clashes: [{ translation: 'abitazione', status: 'approved' }],
+    undo: [{ id: 3, concept_id: 11, status: 'candidate', joined_status: 'approved' }],
+  };
   corpusStore.list = [corpus(1, 7), corpus(2, 7, 'target'), corpus(3, 8)];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
+  projectStore.list = [project({ id: 7 }), project({ id: 8, name: 'Beta', source_corpus_id: 3, target_corpus_id: 4 })];
   messages.clear();
   termStore.open = false;
   go('termbase');
@@ -51,20 +68,26 @@ beforeEach(() => {
     calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const p = u.pathname;
     if (p === '/api/terms' && method === 'GET') {
+      // The answer is the one of the moment of the request, whenever it arrives.
+      const answer = res(listStatus, listStatus < 400 ? (u.searchParams.get('project') === '7' ? rows : []) : { detail: 'boom' });
       if (gate) await gate;
-      return res(terms.status, terms.body);
+      return answer;
     }
-    if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') {
-      if (patchGate) await patchGate;
-      return res(patchStatus, patchStatus < 400 ? { ok: true } : { detail: 'An approved term needs a translation' });
+    if (/^\/api\/projects\/\d+\/translations$/.test(p)) {
+      const items = Object.entries(hits).map(([id, [h, d]]) => ({ concept_id: Number(id), source_hits: h, source_docs: d }));
+      return res(200, { settled: 2, total: 4, items });
     }
-    if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 2 } : { detail: '1 selected entries have no translation' });
+    if (/^\/api\/projects\/7\/translations\/\d+$/.test(p)) return res(200, { entry: { example: entryExample }, candidates: [] });
+    if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
+    if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 3 } : { detail: 'refused' });
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
-    if (/^\/api\/terms\/\d+$/.test(p) && method === 'DELETE') return { ok: true, status: 204, statusText: '', json: async () => null };
-    if (p === '/api/projects/7/translations/progress') return res(200, { settled: 1, total: 2 });
-    if (p === '/api/corpora/1/reports') return res(200, []);
-    if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 1 }]);
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+    if (p === '/api/projects/7/compare') return res(200, { rows: [] });
+    if (/^\/api\/projects\/7\/translations\/\d+\/join$/.test(p)) {
+      if (joinGate) await joinGate;
+      return res(200, joined);
+    }
+    if (p === '/api/projects/7/translations/restore') return { ok: true, status: 204, statusText: '', json: async () => null };
     return res(404, { detail: 'nope' });
   }));
 });
@@ -73,34 +96,134 @@ afterEach(() => {
   vi.unstubAllGlobals();
   corpusStore.list = [];
   corpusStore.currentId = null;
+  projectStore.list = [];
+  progressStore.settled = 0;
+  progressStore.total = 0;
+  progressStore.loaded = false;
+  __setViewportForTests({ stacked: false });
   go('termbase');
 });
 
-const busyDone = () => !(screen.getByLabelText('Status of term1') as HTMLSelectElement).disabled;
 const listCalls = () => calls.filter((c) => c.path === '/api/terms' && c.method === 'GET');
-const bodyRows = () => screen.queryAllByRole('row').filter((r) => r.classList.contains('body'));
-const firstCells = () => bodyRows().map((r) => within(r).getAllByRole('gridcell')[1].textContent ?? '');
+// The panel's comparison is a POST that only reads.
+const writes = () => calls.filter((c) => c.method !== 'GET' && !c.path.endsWith('/compare'));
+const bodyRows = () => screen.queryAllByRole('row').slice(1);
+/** The first source term of each row shown. */
+const firstTerms = () => bodyRows().map((r) => r.querySelector('button')!.textContent!.trim());
+const panelHeading = () => screen.queryByRole('heading', { level: 2 });
+const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const tickTerm = (term: string) => fireEvent.click(screen.getByRole('checkbox', { name: `Select ${term}` }));
+const bulk = () => screen.getByRole('group', { name: 'Bulk actions' });
+const bulkStatus = (value: string) =>
+  fireEvent.change(within(bulk()).getByLabelText('Set status…'), { target: { value } });
 
-async function ready() {
+async function mount() {
   render(Termbase);
   await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
 }
 
-describe('Termbase', () => {
-  it('loads the termbase of the current project, with the status filter param', async () => {
-    await ready();
-    expect(listCalls()[0].params.get('project')).toBe('7');
-    expect(listCalls()[0].params.get('status')).toBeNull();
-    await fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'approved' } });
-    await waitFor(() => expect(listCalls().length).toBe(2));
-    expect(listCalls()[1].params.get('status')).toBe('approved');
-    expect(listCalls()[1].params.get('project')).toBe('7');
+describe('Termbase: the list', () => {
+  it('lists one row per concept, no language pair', async () => {
+    await mount();
+    expect(screen.getAllByRole('row').slice(1)).toHaveLength(4);
+    expect(screen.getByRole('row', { name: /vivienda/ })).toHaveTextContent('domicilio');
+    expect(document.body).not.toHaveTextContent('es→it');
+    expect(screen.getByRole('row', { name: /seguro/ })).toHaveTextContent('also: protección');
   });
 
-  it('has no project selector and no general termbase', async () => {
-    await ready();
-    expect(screen.queryByLabelText('Termbase of')).toBeNull();
-    expect(screen.queryByText(/general termbase|No project/)).toBeNull();
+  it('reads the whole termbase and the hits of the current project, and keeps the progress current', async () => {
+    await mount();
+    expect(listCalls()).toHaveLength(1);
+    expect([listCalls()[0].params.get('project'), listCalls()[0].params.get('limit')]).toEqual(['7', '20000']);
+    expect(calls.find((c) => c.path === '/api/projects/7/translations')!.params.get('filter')).toBe('all');
+    expect(progressStore).toMatchObject({ settled: 2, total: 4, loaded: true });
+    expect(progressStore.used).toContain('abitazione');
+    expect(screen.getByText('2 of 4 settled')).toBeInTheDocument();
+  });
+
+  it('shows chips with the status in more than colour, the hits, and a term still to translate', async () => {
+    rows.push(row(6, 12, 'protección', 'riparo', 'forbidden'));
+    await mount();
+    const protection = screen.getByRole('row', { name: /protección/ });
+    expect(protection).toHaveTextContent('✓ protezione');
+    expect(within(protection).getByText('riparo')).toHaveClass('forbidden');
+    expect(within(protection).getByText('Forbidden')).toHaveClass('sr-only');
+    expect(screen.getByRole('row', { name: /arnés/ })).toHaveTextContent('no translation yet');
+    expect(screen.getByRole('row', { name: /vivienda/ })).toHaveTextContent('64');
+  });
+
+  it('sorts by hits, or by term or last change, from the address', async () => {
+    await mount();
+    expect(firstTerms()).toEqual(['vivienda', 'seguro', 'arnés', 'protección']);
+    await fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'term' } });
+    expect(firstTerms()).toEqual(['arnés', 'protección', 'seguro', 'vivienda']);
+    expect(route.params.sort).toBe('term');
+    await fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'updated' } });
+    expect(firstTerms()).toEqual(['arnés', 'protección', 'seguro', 'vivienda']);
+    expect(listCalls()).toHaveLength(1);
+  });
+
+  it('filters in the browser and keeps the filters in the address', async () => {
+    await mount();
+    await fireEvent.click(screen.getByRole('button', { name: 'To settle (2)' }));
+    expect(firstTerms()).toEqual(['seguro', 'arnés']);
+    expect(route.params.open).toBe('1');
+    await fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 'domic' } });
+    expect(firstTerms()).toEqual(['vivienda']);
+    expect(route.params.q).toBe('domic');
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'approved' } });
+    expect(firstTerms()).toEqual(['vivienda', 'protección']);
+    expect(route.params.status).toBe('approved');
+    expect(listCalls()).toHaveLength(1);
+  });
+
+  it('filters by domain, part of speech and date', async () => {
+    rows[2] = { ...rows[2], domain: 'climbing', pos: 'noun', updated: '2026-03-01' };
+    await mount();
+    for (const [label, value] of [['Domain', 'climbing'], ['Part of speech', 'noun'], ['Modified since', '2026-02-01']]) {
+      const field = screen.getByLabelText(label);
+      await fireEvent.input(field, { target: { value } });
+      await fireEvent.change(field);
+      expect(firstTerms()).toEqual(['seguro']);
+      await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    }
+    expect(termStore.domains).toEqual(['climbing']);
+  });
+
+  it('restores the filters from the address and loads once the corpus store has loaded', async () => {
+    corpusStore.loaded = false;
+    go('termbase', { status: 'approved', q: 'prot', sort: 'term', open: '' });
+    render(Termbase);
+    await Promise.resolve();
+    expect(listCalls()).toHaveLength(0);
+    corpusStore.loaded = true;
+    await waitFor(() => expect(firstTerms()).toEqual(['protección']));
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('approved');
+    expect((screen.getByLabelText('Search terms') as HTMLInputElement).value).toBe('prot');
+  });
+
+  it('says when no entry matches, and offers an import for an empty termbase', async () => {
+    await mount();
+    await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No entry matches the filter')).toBeInTheDocument();
+    expect(screen.queryByText('No entries here yet.')).toBeNull();
+  });
+
+  it('shows an empty state when there are no entries', async () => {
+    rows = [];
+    render(Termbase);
+    await waitFor(() => expect(screen.getByText('No entries here yet.')).toBeInTheDocument());
+  });
+
+  it('renders 200 rows and then Show more', async () => {
+    rows = Array.from({ length: 250 }, (_, i) => row(i + 1, i + 1, `term${i + 1}`, ''));
+    await mount();
+    expect(bodyRows()).toHaveLength(200);
+    await open('Show more');
+    expect(bodyRows()).toHaveLength(250);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
   it('asks for a project when there is none, and requests nothing', async () => {
@@ -112,104 +235,37 @@ describe('Termbase', () => {
     expect(listCalls()).toHaveLength(0);
   });
 
-  it('searches the text with q; the other side of the project keeps its termbase', async () => {
-    await ready();
-    await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 'ab' } });
-    await waitFor(() => expect(listCalls().length).toBe(2));
-    expect(listCalls()[1].params.get('q')).toBe('ab');
+  it('reloads after a saved term and a corpus change, keeping the rows when it fails', async () => {
+    await mount();
+    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
     corpusStore.currentId = 2;
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
-    await waitFor(() => expect(listCalls().length).toBe(3));
+    await waitFor(() => expect(listCalls()).toHaveLength(3));
     expect(listCalls()[2].params.get('project')).toBe('7');
+    listStatus = 500;
+    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    await waitFor(() => expect(messages.current?.text).toBe('boom'));
+    expect(bodyRows()).toHaveLength(4);
   });
 
-  it('follows the current project to another one', async () => {
-    await ready();
-    corpusStore.currentId = 3;
-    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
-    await waitFor(() => expect(listCalls().length).toBe(2));
-    expect(listCalls()[1].params.get('project')).toBe('8');
-  });
-
-  it('restores filters from the route and loads once the corpus store has loaded', async () => {
-    corpusStore.loaded = false;
-    go('termbase', { status: 'forbidden', q: 'xy' });
-    render(Termbase);
-    await Promise.resolve();
-    expect(listCalls().length).toBe(0);
-    corpusStore.loaded = true;
-    await waitFor(() => expect(listCalls().length).toBe(1));
-    const p = listCalls()[0].params;
-    expect([p.get('project'), p.get('status'), p.get('q')]).toEqual(['7', 'forbidden', 'xy']);
-    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('forbidden');
-  });
-
-  it('shows the status label next to the colour', async () => {
-    await ready();
-    const rows = bodyRows();
-    const statusOf = (i: number) => within(rows[i]).getByRole('combobox', { name: /^Status of/ }) as HTMLSelectElement;
-    expect(statusOf(0).value).toBe('candidate');
-    expect(statusOf(0).selectedOptions[0].textContent).toBe('Candidate');
-    expect(statusOf(1)).toHaveClass('approved');
-    expect(statusOf(1).selectedOptions[0].textContent).toBe('Approved');
-  });
-
-  it('sorts by source ignoring accents and case', async () => {
-    terms.body = [term(1, { src_term: 'zebra' }), term(2, { src_term: 'abeja' }), term(3, { src_term: 'Ábaco' })];
-    await ready();
-    await fireEvent.click(screen.getByRole('columnheader', { name: /Source/ }));
-    await waitFor(() => expect(firstCells().map((s) => s.split('es→')[0].trim())).toEqual(['Ábaco', 'abeja', 'zebra']));
-  });
-
-  it('Approve PATCHes {status:"approved"} and updates the row', async () => {
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    const c = calls.find((x) => x.method === 'PATCH')!;
-    expect(c.path).toBe('/api/terms/1');
-    expect(c.body).toEqual({ status: 'approved' });
-    await waitFor(() =>
-      expect((within(bodyRows()[0]).getByRole('combobox', { name: /^Status of/ }) as HTMLSelectElement).value).toBe('approved'),
-    );
-    expect(listCalls().length).toBe(1);
-  });
-
-  it('Mark forbidden PATCHes forbidden; a server error keeps the row and shows the message', async () => {
-    patchStatus = 400;
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Mark forbidden' }));
-    await waitFor(() => expect(messages.current?.text).toBe('An approved term needs a translation'));
-    expect(calls.find((x) => x.method === 'PATCH')!.body).toEqual({ status: 'forbidden' });
-    expect((within(bodyRows()[0]).getByRole('combobox', { name: /^Status of/ }) as HTMLSelectElement).value).toBe('candidate');
-  });
-
-  it('Delete asks for confirmation, then DELETEs and removes the row', async () => {
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    const dlg = screen.getByRole('dialog');
-    await fireEvent.click(within(dlg).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
-    expect(calls.find((c) => c.method === 'DELETE')!.path).toBe('/api/terms/1');
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    expect(screen.queryByRole('region', { name: 'Entry' })).not.toBeInTheDocument();
-    expect(screen.getByRole('grid')).toHaveFocus();
-  });
-
-  it('cancelling the confirmation deletes nothing', async () => {
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    expect(bodyRows().length).toBe(2);
+  it('ignores a stale response', async () => {
+    await mount();
+    let release: () => void = () => {};
+    gate = new Promise<void>((r) => (release = r));
+    rows = [row(8, 80, 'old', '')];
+    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    gate = null;
+    rows = [row(9, 90, 'new', '')];
+    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    await waitFor(() => expect(firstTerms()).toEqual(['new']));
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(firstTerms()).toEqual(['new']);
   });
 
   it('export links carry the format, the project and the approved-only flag', async () => {
-    await ready();
+    await mount();
     const href = (name: string) => new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://x');
     for (const [name, fmt] of [['TBX (ISO 2019)', 'tbx'], ['TBX 2008 (most CAT tools)', 'tbx2'], ['Excel', 'xlsx'], ['CSV', 'csv']]) {
       const u = href(name);
@@ -222,166 +278,268 @@ describe('Termbase', () => {
     expect(href('CSV').searchParams.get('status')).toBe('approved,admitted,candidate');
   });
 
-  it('sends the new filters and the sort to the server', async () => {
-    await ready();
-    await fireEvent.input(screen.getByLabelText('Modified since'), { target: { value: '2026-01-31' } });
-    await fireEvent.change(screen.getByLabelText('Modified since'));
-    await waitFor(() => expect(listCalls().length).toBe(2));
-    expect(listCalls()[1].params.get('modified_since')).toBe('2026-01-31');
-    await fireEvent.change(screen.getByLabelText('Part of speech'), { target: { value: 'verb' } });
-    await waitFor(() => expect(listCalls().length).toBe(3));
-    expect(listCalls()[2].params.get('pos')).toBe('verb');
-    await fireEvent.click(screen.getByRole('columnheader', { name: /Source/ }));
-    await waitFor(() => expect(listCalls().length).toBe(4));
-    expect([listCalls()[3].params.get('sort'), listCalls()[3].params.get('dir')]).toEqual(['src_term', 'asc']);
-    await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect(listCalls().length).toBe(5));
-    expect(listCalls()[4].params.get('pos')).toBeNull();
+  it('+ Term opens the dialog for the project, on the Target side too', async () => {
+    corpusStore.currentId = 2;
+    await mount();
+    await open('+ Term');
+    expect(termStore.open).toBe(true);
+    expect(termStore.draft.src_term).toBe('');
+    expect(termStore.ctx).toMatchObject({ project_id: 7, src_lang: 'es', tgt_lang: 'it' });
+    expect(termStore.ctx).not.toHaveProperty('concept_id');
+  });
+});
+
+describe('Termbase: the panel', () => {
+  it('opens and closes the panel', async () => {
+    await mount();
+    await fireEvent.click(screen.getByRole('button', { name: 'seguro' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'seguro' })).toBeVisible();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
-  it('edits the translation and the status inline with PATCH, and puts the value back on error', async () => {
-    await ready();
-    const input = screen.getByLabelText('Translation of term1') as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: 'nuevo' } });
-    await fireEvent.change(input);
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/terms/1', body: { tgt_term: 'nuevo' } });
-    await waitFor(() => expect(busyDone()).toBe(true));
-    patchStatus = 400;
-    const sel = screen.getByLabelText('Status of term1') as HTMLSelectElement;
-    await fireEvent.change(sel, { target: { value: 'admitted' } });
-    await waitFor(() => expect(messages.current?.text).toBe('An approved term needs a translation'));
-    expect(sel.value).toBe('candidate');
+  it('ignores a link to a concept that is gone', async () => {
+    go('termbase', { concept: '999' });
+    await mount();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(messages.current?.kind).not.toBe('err');
   });
 
-  describe('step-3 progress', () => {
-    const progressCalls = () => calls.filter((c) => c.path === '/api/projects/7/translations/progress').length;
-    afterEach(() => {
-      progressStore.settled = 0;
-      progressStore.total = 0;
-      progressStore.loaded = false;
-    });
-
-    it('Approve reloads the progress once the change is stored', async () => {
-      await ready();
-      await fireEvent.click(bodyRows()[0]);
-      await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-      await waitFor(() => expect(progressCalls()).toBe(1));
-      await waitFor(() => expect(progressStore).toMatchObject({ settled: 1, total: 2, loaded: true }));
-    });
-
-    it('an inline status change reloads it; a translation edit or a refused change does not', async () => {
-      await ready();
-      const input = screen.getByLabelText('Translation of term1') as HTMLInputElement;
-      await fireEvent.input(input, { target: { value: 'nuevo' } });
-      await fireEvent.change(input);
-      await waitFor(() => expect(busyDone()).toBe(true));
-      expect(progressCalls()).toBe(0);
-      const sel = screen.getByLabelText('Status of term1') as HTMLSelectElement;
-      await fireEvent.change(sel, { target: { value: 'approved' } });
-      await waitFor(() => expect(progressCalls()).toBe(1));
-      await waitFor(() => expect(busyDone()).toBe(true));
-      patchStatus = 400;
-      await fireEvent.change(sel, { target: { value: 'forbidden' } });
-      await waitFor(() => expect(messages.current?.text).toBe('An approved term needs a translation'));
-      expect(progressCalls()).toBe(1);
-    });
-
-    it('a bulk status change reloads it', async () => {
-      await ready();
-      await fireEvent.click(screen.getByLabelText('Select all rows shown'));
-      const bar = screen.getByRole('group', { name: 'Bulk actions' });
-      await fireEvent.change(within(bar).getByLabelText('Set status…'), { target: { value: 'approved' } });
-      await waitFor(() => expect(progressCalls()).toBe(1));
-    });
+  it('opens the concept of the address and follows a later link', async () => {
+    go('termbase', { concept: '10' });
+    await mount();
+    expect(screen.getByRole('heading', { level: 2, name: 'vivienda · domicilio' })).toBeVisible();
+    go('termbase', { concept: '13' });
+    expect(await screen.findByRole('heading', { level: 2, name: 'arnés' })).toBeVisible();
   });
 
-  it('applies a status to the ticked rows and deletes them after confirmation', async () => {
-    await ready();
-    expect(screen.queryByRole('group', { name: 'Bulk actions' })).not.toBeInTheDocument();
-    await fireEvent.click(screen.getByLabelText('Select all rows shown'));
-    const bar = screen.getByRole('group', { name: 'Bulk actions' });
-    expect(within(bar).getByText('2 selected')).toBeInTheDocument();
-    await fireEvent.change(within(bar).getByLabelText('Set status…'), { target: { value: 'admitted' } });
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/terms', body: { ids: [1, 2], status: 'admitted' } });
-    await waitFor(() => expect(messages.current?.text).toBe('2 entries updated.'));
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Bulk actions' })).getByRole('button', { name: 'Delete selected' }));
-    expect(calls.some((c) => c.method === 'POST')).toBe(false);
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete selected' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
-    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/terms/delete', body: { ids: [1, 2] } });
+  it('heads the panel with the grammar, the hits and the stored example; ✕ closes it', async () => {
+    rows[0] = { ...rows[0], pos: 'noun', src_gender: 'feminine', context: 'Una vivienda nueva.' };
+    await mount();
+    await open('vivienda');
+    expect(screen.getByText('noun, feminine')).toBeInTheDocument();
+    expect(screen.getByText('64 in 7 texts to translate')).toBeInTheDocument();
+    expect(screen.getByText('Una vivienda nueva.')).toBeInTheDocument();
+    expect(calls.some((c) => c.path === '/api/projects/7/translations/10')).toBe(false);
+    await open('Close');
+    expect(panelHeading()).toBeNull();
+    expect(route.params.concept).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'vivienda' })).toHaveFocus();
   });
 
-  it('keeps the previous rows and reports the error when a reload fails', async () => {
-    await ready();
-    terms = { status: 500, body: { detail: 'boom' } };
-    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    await waitFor(() => expect(messages.current?.text).toBe('boom'));
-    expect(bodyRows().length).toBe(2);
+  it('takes an example from the source texts when no entry stores one', async () => {
+    entryExample = 'Coloca un seguro.';
+    await mount();
+    await open('seguro');
+    expect(await screen.findByText('Coloca un seguro.')).toBeInTheDocument();
   });
 
-  it('ignores a stale response', async () => {
-    await ready();
+  it('never asks the concept endpoints about a row without a concept', async () => {
+    rows = [row(1, 1, 'suelta', '', 'candidate', { concept_id: null })];
+    hits = {};
+    await mount();
+    await open('suelta');
+    expect(screen.getByRole('heading', { level: 2, name: 'suelta' })).toBeInTheDocument();
+    expect(calls.some((c) => /\/translations\/-?\d+$/.test(c.path))).toBe(false);
+  });
+
+  it('leaves Escape to an open dialog and to a child that handled it', async () => {
+    await mount();
+    await open('seguro');
+    await open('Delete');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('heading', { level: 2, name: 'seguro' })).toBeInTheDocument();
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    window.dispatchEvent(event);
+    await Promise.resolve();
+    expect(screen.getByRole('heading', { level: 2, name: 'seguro' })).toBeInTheDocument();
+  });
+
+  it('shows one or the other when stacked, with Back', async () => {
+    __setViewportForTests({ stacked: true });
+    await mount();
+    await open('seguro');
+    // The list is gone from view (the panel has a table of its own).
+    expect(screen.queryByRole('checkbox', { name: 'Select seguro' })).toBeNull();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    await open('Back');
+    expect(panelHeading()).toBeNull();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('Delete asks first, then moves every entry of the concept to the Trash', async () => {
+    await mount();
+    await open('vivienda');
+    await open('Delete');
+    expect(writes()).toHaveLength(0);
+    rows = rows.filter((r) => r.concept_id !== 10);
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(bodyRows()).toHaveLength(3));
+    expect(writes()).toMatchObject([{ method: 'POST', path: '/api/terms/delete', body: { ids: [1, 2] } }]);
+    expect(panelHeading()).toBeNull();
+    await waitFor(() => expect(route.params.concept).toBeUndefined());
+  });
+
+  it('closes on a project change, and a late answer of the old project does not come back', async () => {
+    await mount();
+    await open('seguro');
     let release: () => void = () => {};
     gate = new Promise<void>((r) => (release = r));
-    terms = { status: 200, body: [term(8, { src_term: 'old' })] };
-    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    window.dispatchEvent(new CustomEvent(TERM_SAVED)); // a load of project 7 that stays in flight
     gate = null;
-    terms = { status: 200, body: [term(9, { src_term: 'new' })] };
-    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    await waitFor(() => expect(firstCells()[0]).toContain('new'));
+    corpusStore.currentId = 3;
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
+    await waitFor(() => expect(screen.getByText('No entries here yet.')).toBeInTheDocument());
+    expect(listCalls().map((c) => c.params.get('project'))).toEqual(['7', '7', '8']);
+    expect(panelHeading()).toBeNull();
+    expect(route.params.concept).toBeUndefined();
     release();
     await new Promise((r) => setTimeout(r, 10));
-    expect(firstCells()[0]).toContain('new');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('Termbase: bulk actions', () => {
+  it('asks before a status reaches more translations than ticked terms, then sends exactly those rows', async () => {
+    rows.push(row(6, 11, 'seguro', 'assicurazione'));
+    await mount();
+    expect(screen.queryByRole('group', { name: 'Bulk actions' })).toBeNull();
+    await tickTerm('vivienda');
+    await tickTerm('seguro');
+    expect(within(bulk()).getByText('2 selected')).toBeInTheDocument();
+    await bulkStatus('approved');
+    const dlg = screen.getByRole('dialog');
+    expect(dlg).toHaveTextContent('3 translations');
+    expect(writes()).toHaveLength(0);
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]).toMatchObject({ method: 'PATCH', path: '/api/terms', body: { ids: [1, 2, 3, 6], status: 'approved' } });
+    await waitFor(() => expect(messages.current?.text).toBe('3 entries updated.'));
+    expect(listCalls()).toHaveLength(2);
   });
 
-  it('Edit opens the dialog prefilled and saves with PATCH, then reloads', async () => {
-    terms.body = [term(1, { definition: 'a def', domain: 'law' })];
+  it('does not ask when each ticked term has one translation, however many rows carry it', async () => {
+    await mount();
+    await tickTerm('vivienda');
+    await tickTerm('seguro');
+    await bulkStatus('admitted');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ ids: [1, 2, 3], status: 'admitted' });
+  });
+
+  it('cancelling the confirmation changes nothing and the status can be chosen again', async () => {
+    rows.push(row(6, 11, 'seguro', 'assicurazione'));
+    await mount();
+    await tickTerm('seguro');
+    await bulkStatus('approved');
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(writes()).toHaveLength(0);
+    expect((within(bulk()).getByLabelText('Set status…') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('sends nothing when a ticked term has no translation, except for candidate', async () => {
+    await mount();
+    await tickTerm('vivienda');
+    await tickTerm('arnés');
+    await bulkStatus('approved');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(writes()).toHaveLength(0);
+    expect(messages.current).toMatchObject({ kind: 'err' });
+    expect(messages.current?.text).toContain('arnés');
+    await bulkStatus('candidate');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ ids: [1, 2, 5], status: 'candidate' });
+  });
+
+  it('sends only the rows with a translation of a concept that has one', async () => {
+    rows.push(row(6, 11, 'amarre', ''));
+    await mount();
+    await tickTerm('seguro');
+    await bulkStatus('approved');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ ids: [3], status: 'approved' });
+  });
+
+  it('sets the domain and deletes with every row of the ticked terms; select all takes every match', async () => {
+    await mount();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Select every matching term' }));
+    expect(within(bulk()).getByText('4 selected')).toBeInTheDocument();
+    await fireEvent.input(within(bulk()).getByLabelText('Set domain'), { target: { value: 'law' } });
+    await fireEvent.click(within(bulk()).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ ids: [1, 2, 3, 5, 4], domain: 'law' });
+    await waitFor(() => expect(within(bulk()).getByRole('button', { name: 'Delete selected' })).toBeEnabled());
+    await fireEvent.click(within(bulk()).getByRole('button', { name: 'Delete selected' }));
+    expect(writes()).toHaveLength(1);
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete selected' }));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]).toMatchObject({ path: '/api/terms/delete', body: { ids: [1, 2, 3, 5, 4] } });
+  });
+
+  it('acts only on ticked terms that the filters show', async () => {
+    await mount();
+    await tickTerm('vivienda');
+    await tickTerm('seguro');
+    await fireEvent.input(screen.getByLabelText('Search terms'), { target: { value: 'segur' } });
+    expect(within(bulk()).getByText('1 selected')).toBeInTheDocument();
+    await bulkStatus('admitted');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ ids: [3], status: 'admitted' });
+  });
+
+  it('reports a refused change', async () => {
+    patchStatus = 400;
+    await mount();
+    await tickTerm('seguro');
+    await bulkStatus('forbidden');
+    await waitFor(() => expect(messages.current?.text).toBe('refused'));
+    expect((within(bulk()).getByLabelText('Set status…') as HTMLSelectElement).value).toBe('');
+  });
+});
+
+describe('Termbase: Edit details', () => {
+  async function edit(over: Partial<Term> = {}) {
+    rows = [row(1, 1, 'term1', 'tr1', 'candidate', { pos: 'noun', ...over })];
     render(Termbase);
     render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+    await waitFor(() => expect(bodyRows()).toHaveLength(1));
+    await open('term1');
+    await open('Edit details');
+    return screen.getByRole('dialog');
+  }
+  const saved = async (dlg: HTMLElement) => {
+    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes().length).toBeGreaterThan(0));
+    return writes()[0];
+  };
+
+  it('opens the dialog prefilled with the first entry, saves with PATCH, then reloads', async () => {
+    const dlg = await edit({ definition: 'a def', domain: 'law', src_gender: 'feminine', src_note: 'Uso general.' });
     expect(within(dlg).getByRole('heading', { name: 'Edit term' })).toBeInTheDocument();
     expect((within(dlg).getByLabelText('Source term') as HTMLInputElement).value).toBe('term1');
     expect((within(dlg).getByLabelText('Domain') as HTMLInputElement).value).toBe('law');
+    expect(termStore.draft).toMatchObject({ src_gender: 'feminine', src_note: 'Uso general.' });
     await fireEvent.input(within(dlg).getByLabelText('Translation'), { target: { value: 'nuevo' } });
-    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    const c = calls.find((x) => x.method === 'PATCH')!;
-    expect(c.path).toBe('/api/terms/1');
+    const c = await saved(dlg);
+    expect(c).toMatchObject({ method: 'PATCH', path: '/api/terms/1' });
     expect(c.body).toMatchObject({ src_term: 'term1', tgt_term: 'nuevo', domain: 'law', definition: 'a def' });
-    expect(calls.some((x) => x.method === 'POST')).toBe(false);
-    await waitFor(() => expect(listCalls().length).toBe(2));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
   });
 
-  it('Edit shows the target example and saves a change to it with PATCH', async () => {
-    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+  it('shows the target example and saves a change to it', async () => {
+    const dlg = await edit({ tgt_context: 'Il termine è scaduto.' });
     const field = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
     expect(field.tagName).toBe('TEXTAREA');
     expect(field.value).toBe('Il termine è scaduto.');
     await fireEvent.input(field, { target: { value: 'Un altro termine.' } });
-    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_context: 'Un altro termine.' });
+    expect((await saved(dlg)).body).toMatchObject({ tgt_context: 'Un altro termine.' });
   });
 
-  it('Edit: a new translation clears the target example shown, the same word brings it back', async () => {
-    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+  it('a new translation clears the target example shown, the same word brings it back', async () => {
+    const dlg = await edit({ tgt_context: 'Il termine è scaduto.' });
     const translation = within(dlg).getByLabelText('Translation');
     const example = within(dlg).getByLabelText('Target example') as HTMLTextAreaElement;
     await fireEvent.input(translation, { target: { value: 'nuevo' } });
@@ -389,43 +547,28 @@ describe('Termbase', () => {
     await fireEvent.input(translation, { target: { value: 'TR1' } }); // the opened word, any case
     expect(example.value).toBe('Il termine è scaduto.');
     await fireEvent.input(translation, { target: { value: 'nuevo' } });
-    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'nuevo', tgt_context: '' });
+    expect((await saved(dlg)).body).toMatchObject({ tgt_term: 'nuevo', tgt_context: '' });
   });
 
-  it('Edit: emptying the target example sends it empty', async () => {
-    terms.body = [term(1, { tgt_context: 'Il termine è scaduto.' })];
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+  it('emptying the target example sends it empty', async () => {
+    const dlg = await edit({ tgt_context: 'Il termine è scaduto.' });
     await fireEvent.input(within(dlg).getByLabelText('Target example'), { target: { value: '' } });
-    await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(calls.find((x) => x.method === 'PATCH')!.body).toMatchObject({ tgt_term: 'tr1', tgt_context: '' });
+    expect((await saved(dlg)).body).toMatchObject({ tgt_term: 'tr1', tgt_context: '' });
   });
 
-  it('Edit offers "Find examples" in the current corpus when it has the source language (old dialog)', async () => {
-    terms.body = [term(1)];
+  it('offers "Find examples" in the current corpus when it has the source language', async () => {
     type Fetch = (url: string, init?: RequestInit) => Promise<unknown>;
     const fetchMock = vi.mocked(globalThis.fetch as unknown as Fetch);
     const inner = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (new URL(url, 'http://x').pathname === '/api/corpora/1/examples') {
-        calls.push({ method: 'GET', path: '/api/corpora/1/examples', params: new URL(url, 'http://x').searchParams });
+      const u = new URL(url, 'http://x');
+      if (u.pathname === '/api/corpora/1/examples') {
+        calls.push({ method: 'GET', path: u.pathname, params: u.searchParams });
         return res(200, [{ sentence: 'Un term1 aquí.', doc: 'Doc A' }]);
       }
       return inner(url, init);
     });
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+    const dlg = await edit();
     // nothing is searched until asked: the entry keeps its own example
     expect(calls.some((c) => c.path.endsWith('/examples'))).toBe(false);
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Find examples in this corpus' }));
@@ -436,150 +579,9 @@ describe('Termbase', () => {
     expect((within(dlg).getByLabelText('Example source') as HTMLInputElement).value).toBe('Doc A');
   });
 
-  it('Edit hides "Find examples" when the current corpus is in another language than the entry', async () => {
-    terms.body = [term(1, { src_lang: 'it', tgt_lang: 'es' })];
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const dlg = screen.getByRole('dialog');
+  it('hides "Find examples" when the current corpus is in another language than the entry', async () => {
+    const dlg = await edit({ src_lang: 'it', tgt_lang: 'es' });
     expect(within(dlg).queryByRole('button', { name: 'Find examples in this corpus' })).toBeNull();
-  });
-
-  it('shows an empty state when there are no entries', async () => {
-    terms.body = [];
-    render(Termbase);
-    await waitFor(() => expect(screen.getByText('No entries here yet.')).toBeInTheDocument());
-  });
-
-  it('disables the row actions while a status change is in flight, then Edit sees the new status', async () => {
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(2));
-    await fireEvent.click(bodyRows()[0]);
-    let release: () => void = () => {};
-    patchGate = new Promise<void>((r) => (release = r));
-    await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    for (const n of ['Edit', 'Approve', 'Mark forbidden', 'Delete']) {
-      await waitFor(() => expect(screen.getByRole('button', { name: n })).toBeDisabled());
-    }
-    release();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled());
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(termStore.draft.status).toBe('approved');
-  });
-
-  it('a list response in flight cannot overwrite a status change or bring back a deleted row', async () => {
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    let release: () => void = () => {};
-    gate = new Promise<void>((r) => (release = r));
-    terms = { status: 200, body: [term(1), term(2, { status: 'approved' })] };
-    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(within(bodyRows()[0]).getByText('Approved')).toBeInTheDocument());
-    release();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(within(bodyRows()[0]).getByText('Approved')).toBeInTheDocument();
-    gate = null;
-    gate = new Promise<void>((r) => (release = r));
-    await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(bodyRows().length).toBe(1));
-    release();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(bodyRows().length).toBe(1);
-  });
-
-  it('offers the distinct loaded domains as suggestions in the dialog', async () => {
-    terms.body = [term(1, { domain: 'law' }), term(2, { domain: 'law' }), term(3, { domain: 'tech' })];
-    render(Termbase);
-    render(TermDialog);
-    await waitFor(() => expect(bodyRows().length).toBe(3));
-    expect(termStore.domains).toEqual(['law', 'tech']);
-    await fireEvent.click(bodyRows()[0]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const input = within(screen.getByRole('dialog')).getByLabelText('Domain') as HTMLInputElement;
-    const list = document.getElementById(input.getAttribute('list')!)!;
-    expect([...list.querySelectorAll('option')].map((o) => o.getAttribute('value'))).toEqual(['law', 'tech']);
-  });
-});
-
-describe('Termbase concepts', () => {
-  const concept = () => [
-    term(1, { src_term: 'vivienda', tgt_term: 'abitazione', status: 'approved', concept_id: 5, project_id: 7, src_gender: 'feminine',
-              tgt_gender: 'feminine', tgt_number: 'plural', src_note: 'Uso general.' }),
-    term(2, { src_term: 'vivienda', tgt_term: 'casa', status: 'admitted', concept_id: 5, project_id: 7 }),
-    term(3, { src_term: 'domicilio', tgt_term: 'abitazione', status: 'approved', concept_id: 5, project_id: 7, src_gender: 'masculine' }),
-    term(4, { src_term: 'contrato', tgt_term: 'contratto', status: 'approved', concept_id: 6, project_id: 7 }),
-  ];
-  // rows in the order of `concept()`: vivienda/abitazione, vivienda/casa, domicilio/abitazione, contrato/contratto
-  const select = async (index: number) => {
-    await ready();
-    await fireEvent.click(bodyRows()[index]);
-  };
-
-  it('shows the gender, number and notes of the selected term and its synonyms in the same concept', async () => {
-    terms = { status: 200, body: concept() };
-    await select(0);
-    const strip = screen.getByRole('region', { name: 'Entry' });
-    expect(within(strip).getByText('feminine')).toBeInTheDocument();
-    expect(within(strip).getByText('feminine, plural')).toBeInTheDocument();
-    expect(within(strip).getByText('Uso general.')).toBeInTheDocument();
-    const same = within(strip).getByText('Same concept').nextElementSibling!;
-    expect(same.textContent).toContain('vivienda → casa');
-    expect(same.textContent).toContain('domicilio → abitazione');
-    expect(same.textContent).not.toContain('contrato');
-  });
-
-  it('shows the target example when the entry has one', async () => {
-    const rows = concept();
-    rows[0] = { ...rows[0], tgt_context: 'L’abitazione è luminosa.' };
-    terms = { status: 200, body: rows };
-    await select(0);
-    const strip = screen.getByRole('region', { name: 'Entry' });
-    expect(within(strip).getByText('Target example').nextElementSibling!.textContent).toBe('L’abitazione è luminosa.');
-    await select(3);
-    expect(within(screen.getByRole('region', { name: 'Entry' })).queryByText('Target example')).toBeNull();
-  });
-
-  it('adds a translation to the concept: same source term, the concept id sent on save', async () => {
-    terms = { status: 200, body: concept() };
-    await select(3);
-    await fireEvent.click(screen.getByRole('button', { name: 'Add translation' }));
-    expect(termStore.open).toBe(true);
-    expect(termStore.draft.src_term).toBe('contrato');
-    expect(termStore.draft.tgt_term).toBe('');
-    expect(termStore.ctx).toMatchObject({ concept_id: 6, project_id: 7, src_lang: 'es', tgt_lang: 'it' });
-  });
-
-  it('adds a source synonym: empty source term, the translation prefilled, also on the Target side', async () => {
-    corpusStore.currentId = 2;
-    terms = { status: 200, body: concept() };
-    await select(0);
-    await fireEvent.click(screen.getByRole('button', { name: 'Add source synonym' }));
-    expect(termStore.open).toBe(true);
-    expect(termStore.draft.src_term).toBe('');
-    expect(termStore.draft.tgt_term).toBe('abitazione');
-    expect(termStore.draft.src_gender).toBe('');
-    expect(termStore.draft.tgt_gender).toBe('feminine');
-    expect(termStore.ctx?.concept_id).toBe(5);
-  });
-
-  it('the synonym buttons are off for a row without a concept', async () => {
-    await ready();
-    await fireEvent.click(bodyRows()[0]);
-    expect(screen.getByRole('button', { name: 'Add translation' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add source synonym' })).toBeDisabled();
-  });
-
-  it('editing opens the dialog with the stored gender, number and notes', async () => {
-    terms = { status: 200, body: concept() };
-    await select(0);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(termStore.draft).toMatchObject({ src_gender: 'feminine', tgt_gender: 'feminine', tgt_number: 'plural', src_note: 'Uso general.' });
   });
 });
 
@@ -634,7 +636,7 @@ describe('Translate now', () => {
     projectStore.list = [];
   });
 
-  it('saving a new term says Translate now, linking to the bench on its concept; an edit has no action', async () => {
+  it('saving a new term says Translate now, linking to its panel; an edit has no action', async () => {
     projectStore.list = [project({ id: 7 })];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
@@ -652,7 +654,7 @@ describe('Translate now', () => {
     await waitFor(() => expect(messages.current?.kind).toBe('ok'));
     expect(messages.current).toMatchObject({
       text: 'Term added to the termbase.',
-      action: { label: 'Translate now', href: '#/translations?concept=42' },
+      action: { label: 'Translate now', href: '#/termbase?concept=42' },
     });
 
     messages.clear();
@@ -663,21 +665,109 @@ describe('Translate now', () => {
     expect(messages.current?.action).toBeUndefined();
   });
 
-  it('the detail panel offers Translate now for an unsettled entry, not for a settled one', async () => {
-    terms = {
-      status: 200,
-      body: [
-        term(1, { src_term: 'vivienda', status: 'candidate', concept_id: 5, project_id: 7 }),
-        term(2, { src_term: 'vivienda', tgt_term: 'casa', status: 'approved', concept_id: 5, project_id: 7 }),
-        term(3, { src_term: 'plazo', status: 'candidate', concept_id: 6, project_id: 7 }),
-      ],
-    };
-    await ready();
-    await fireEvent.click(bodyRows()[2]);
-    const link = within(screen.getByRole('region', { name: 'Entry' })).getByRole('link', { name: 'Translate now' });
-    expect(link).toHaveAttribute('href', '#/translations?concept=6');
-    // The candidate row of an entry whose other translation is approved: settled.
-    await fireEvent.click(bodyRows()[0]);
-    expect(within(screen.getByRole('region', { name: 'Entry' })).queryByRole('link', { name: 'Translate now' })).toBeNull();
+});
+
+describe('Termbase: synonyms', () => {
+  const markSynonyms = () => within(bulk()).queryByRole('button', { name: 'Mark as synonyms' });
+  const notice = () => screen.queryByText('Joined as synonyms');
+  async function join(first = 'vivienda', second = 'seguro') {
+    await tickTerm(first);
+    await tickTerm(second);
+    await fireEvent.click(markSynonyms()!);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+  }
+
+  it('marks two ticked rows as synonyms of the first in list order', async () => {
+    await mount();
+    await tickTerm('seguro');
+    expect(markSynonyms()).toBeNull();
+    await tickTerm('vivienda'); // ticked second, listed first
+    await fireEvent.click(markSynonyms()!);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(writes()).toEqual([expect.objectContaining({
+      method: 'POST', path: '/api/projects/7/translations/10/join', body: { concept_ids: [11] },
+    })]);
+    expect(screen.getByText('abitazione is now approved')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Bulk actions' })).toBeNull();
+    expect(listCalls()).toHaveLength(2);
+    expect(panelHeading()).toBeNull();
+    // The bulk bar is gone: the focus is on the joined row, not lost.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'vivienda' })).toHaveFocus());
+  });
+
+  it('offers no synonyms for a ticked row without a concept', async () => {
+    rows.push({ ...row(9, 9, 'clavo', 'chiodo'), concept_id: null });
+    await mount();
+    await tickTerm('vivienda');
+    await tickTerm('clavo');
+    expect(markSynonyms()).toBeNull();
+  });
+
+  it('undoes a join with the rows of its answer, then reloads', async () => {
+    await mount();
+    await join();
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(writes().at(-1)).toMatchObject({
+      method: 'POST', path: '/api/projects/7/translations/restore', body: { rows: joined.undo },
+    });
+    await waitFor(() => expect(listCalls()).toHaveLength(3));
+  });
+
+  it('drops the notice when dismissed, and on a project change', async () => {
+    await mount();
+    await join();
+    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
+    expect(notice()).toBeNull();
+    await join();
+    corpusStore.currentId = 3;
+    await waitFor(() => expect(notice()).toBeNull());
+  });
+
+  it('keeps the joined concept open when the one shown is taken into it', async () => {
+    await mount();
+    await open('seguro');
+    await join();
+    expect(route.params.concept).toBe('10');
+    expect(panelHeading()).toHaveTextContent('vivienda');
+  });
+
+  it('joins another concept sharing a translation when asked: Same meaning?', async () => {
+    await mount();
+    await open('seguro');
+    const same = screen.getByRole('button', { name: 'Same meaning?' });
+    expect(same).toHaveAccessibleDescription(/protección/);
+    expect(writes()).toEqual([]);
+    joined = { ...joined, concept_id: 11 };
+    await fireEvent.click(same);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(writes()).toEqual([expect.objectContaining({
+      path: '/api/projects/7/translations/11/join', body: { concept_ids: [12] },
+    })]);
+    expect(route.params.concept).toBe('11');
+  });
+
+  it('closes only the synonym box on Escape, then the panel', async () => {
+    await mount();
+    await open('seguro');
+    await fireEvent.click(screen.getByRole('button', { name: '+ Add synonym' }));
+    await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Synonym' }), { key: 'Escape' });
+    expect(screen.queryByRole('combobox', { name: 'Synonym' })).toBeNull();
+    expect(panelHeading()).toHaveTextContent('seguro');
+    await fireEvent.keyDown(screen.getByRole('button', { name: '+ Add synonym' }), { key: 'Escape' });
+    await waitFor(() => expect(panelHeading()).toBeNull());
+  });
+
+  it('leaves another concept open when a join answers after the panel moved on', async () => {
+    let answer!: () => void;
+    joinGate = new Promise((r) => (answer = r));
+    await mount();
+    await open('seguro');
+    await fireEvent.click(screen.getByRole('button', { name: 'Same meaning?' }));
+    await open('arnés');
+    joined = { ...joined, concept_id: 11 };
+    answer();
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(panelHeading()).toHaveTextContent('arnés');
   });
 });

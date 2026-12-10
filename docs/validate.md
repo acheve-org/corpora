@@ -45,7 +45,7 @@ text. Matching is the termbase's usual one: word forms or lemmas, single words o
 4. `as expected`: none of the above.
 
 - **`not settled`:** an entry with no approved translation gets this status instead of a flag. It links to the
-  entry on the Translations bench (`#/translations?concept=<id>`). It is never counted as flagged.
+  entry on *Terms & translations* (`#/termbase?concept=<id>`). It is never counted as flagged.
 - **A translation shared by two entries** counts for each of them. But a variant that is the **approved**
   translation of another entry found in the source does not change the row's flag (it is probably that entry's
   correct term); it is listed with a note on hover.

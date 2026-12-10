@@ -36,6 +36,7 @@ afterEach(() => {
   projectStore.list = [];
   progressStore.settled = 0;
   progressStore.total = 0;
+  progressStore.used = [];
   localStorage.clear();
 });
 
@@ -52,7 +53,7 @@ describe('StepTree', () => {
       'Word cloud', 'Related terms', 'Dropped words',
     ]);
     expect(group('Target · it').getAllByRole('link')).toHaveLength(4); // closed analysis
-    expect(group('Termbase').getByRole('link', { name: 'Entries' })).toHaveAttribute('href', '#/termbase');
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations' })).toHaveAttribute('href', '#/termbase');
   });
 
   it('nests the tools in the current analysis area, as lists', () => {
@@ -73,9 +74,9 @@ describe('StepTree', () => {
     go('candidates', { side: 'target' });
     await tick();
     expect(current().map((a) => a.textContent!.trim())).toEqual(['Terms']);
-    go('translations');
+    go('termbase');
     await tick();
-    expect(current().map((a) => a.textContent!.trim())).toEqual(['Translations']);
+    expect(current().map((a) => a.textContent!.trim())).toEqual(['Terms & translations']);
   });
 
   it('marks the Analysis entry for a tool it does not list', () => {
@@ -99,7 +100,16 @@ describe('StepTree', () => {
     render(StepTree);
     expect(group('Target · it').getByRole('link', { name: 'Documents 31' })).toBeInTheDocument();
     expect(group('Target · it').getByRole('link', { name: 'Terms 2' })).toHaveAttribute('href', '#/candidates?side=target');
-    expect(group('Termbase').getByRole('link', { name: 'Translations 41/57' })).toBeInTheDocument();
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 41/57' })).toBeInTheDocument();
+  });
+
+  it('has one Termbase link, with how many are settled', () => {
+    progressStore.settled = 1;
+    progressStore.total = 2;
+    go('termbase');
+    render(StepTree);
+    expect(group('Termbase').getAllByRole('link')).toHaveLength(1);
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 1/2' })).toHaveAttribute('href', '#/termbase');
   });
 
   it('follows the words waiting as they are added and removed', async () => {
@@ -112,6 +122,17 @@ describe('StepTree', () => {
     await tick();
     expect(group('Target · it').getByRole('link', { name: 'Terms 1' })).toBeInTheDocument();
     removeCandidates(['a']);
+    await tick();
+    expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
+  });
+
+  it('counts only the words not used as a translation yet', async () => {
+    localStorage.setItem('corpora.candidates.7.it', JSON.stringify([candidate('Imbracatura'), candidate('rinvio')]));
+    progressStore.used = ['imbracatura'];
+    go('termbase');
+    render(StepTree);
+    expect(group('Target · it').getByRole('link', { name: 'Terms 1' })).toBeInTheDocument();
+    progressStore.used = ['imbracatura', 'rinvio'];
     await tick();
     expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
   });
@@ -151,7 +172,7 @@ describe('StepTree', () => {
     expect(screen.getAllByRole('group')).toHaveLength(3);
     expect(names('Source')).toEqual(['Analysis', 'Dropped words']);
     expect(names('Target')).toEqual(['Documents', 'Analysis', 'Terms', 'Dropped words']);
-    expect(names('Termbase')).toEqual(['Entries', 'Translations']);
+    expect(names('Termbase')).toEqual(['Terms & translations']);
   });
 
   it('follows the interface language', async () => {
@@ -159,11 +180,11 @@ describe('StepTree', () => {
     render(StepTree);
     setLang('es');
     await tick();
-    expect(names('Base terminológica')).toEqual(['Entradas', 'Traducciones']);
+    expect(names('Base terminológica')).toEqual(['Términos y traducciones']);
     expect(names('Destino · it')).toEqual(['Documentos 31', 'Análisis', 'Términos', 'Palabras descartadas']);
     setLang('it');
     await tick();
-    expect(names('Base terminologica')).toEqual(['Voci', 'Traduzioni']);
+    expect(names('Base terminologica')).toEqual(['Termini e traduzioni']);
     expect(names('Arrivo · it')).toEqual(['Documenti 31', 'Analisi', 'Termini', 'Parole scartate']);
   });
 });

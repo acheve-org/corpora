@@ -54,7 +54,7 @@ describe('openCandidateFor', () => {
     expect(messages.current?.kind).toBe('err');
   });
 
-  it('remembers the entry last opened on the bench', () => {
+  it('remembers the entry last opened', () => {
     setLastBenchConcept(12);
     expect(lastBenchConcept).toBe(12);
   });
@@ -66,7 +66,7 @@ describe('a message action on another project', () => {
   it('is cleared when the working project changes, kept when only the side changes', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: '', json: async () => ({ documents: 0 }) })));
     corpusStore.list = [corpus(1, 'source'), corpus(2, 'target'), corpus(4, 'source', 8)];
-    const action = { label: 'Open on the bench', href: '#/translations?concept=3' };
+    const action = { label: 'Open the term', href: '#/termbase?concept=3' };
     messages.say('“x” added as a candidate for “y”', 'ok', action);
     await corpusStore.select(2);
     expect(messages.current?.action).toEqual(action);

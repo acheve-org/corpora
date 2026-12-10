@@ -23,7 +23,7 @@ findings.
 import sqlite3
 from collections import Counter, defaultdict
 
-from . import analysis, importer, ingest, langcheck, nlp, termhits
+from . import analysis, importer, ingest, langcheck, nlp, termbase, termhits
 
 MAX_EVIDENCE = 25
 MAX_PHRASE_LOOKUPS = 500        # at most this many repeated phrases are looked up in the Target corpus
@@ -60,7 +60,6 @@ def repeated_phrases(tokens: list[tuple]) -> list[tuple[tuple[str, ...], int, in
     return keep
 FLAGS = ("forbidden used", "missing", "mixed", "as expected", "not settled")
 _FLAG_ORDER = {"forbidden used": 0, "missing": 1, "mixed": 2}
-_STATUS_ORDER = {s: i for i, s in enumerate(("approved", "forbidden", "admitted", "superseded", "candidate"))}
 
 
 def termbase_check(conn: sqlite3.Connection, project: sqlite3.Row, source_text: str, translation_text: str) -> dict:
@@ -119,7 +118,7 @@ def termbase_check(conn: sqlite3.Connection, project: sqlite3.Row, source_text: 
                 continue
             kinds = {}             # what the mark is to each concept found, as that concept's rows judge it
             for concept, rows in hit.items():
-                best = min(rows, key=lambda r: _STATUS_ORDER.get(r["status"], 99))
+                best = min(rows, key=lambda r: termbase.STRENGTH.get(r["status"], 99))
                 key = best["tgt_term"].lower()
                 if best["status"] == "approved":
                     approved[concept][key]["count"] += 1

@@ -7,28 +7,31 @@ import { loadProgress } from './translations.svelte';
 import type { SavedValidation, Worklist } from './types';
 
 /**
- * How far the working project's job has got: the termbase entries settled (the Translations worklist totals) and the
+ * How far the working project's job has got: the termbase entries settled (the worklist totals) and the
  * newest saved validation. Feeds the rail's step marks, the step-3 progress in the header and the overview.
  */
 export const progressStore = $state<{
   settled: number;
   total: number;
+  /** The project's translations: a word of *Target terms* among them is no longer waiting. */
+  used: string[];
   lastValidation: { saved: string; summary: Record<string, number> } | null;
   /** True once the totals are the working project's. */
   loaded: boolean;
-}>({ settled: 0, total: 0, lastValidation: null, loaded: false });
+}>({ settled: 0, total: 0, used: [], lastValidation: null, loaded: false });
 
 const projectId = (): number | null => corpusStore.current?.project_id ?? null;
 
 function clear(): void {
   progressStore.settled = 0;
   progressStore.total = 0;
+  progressStore.used = [];
   progressStore.lastValidation = null;
   progressStore.loaded = false;
 }
 
 let seq = 0;
-// Bumped when the bench hands over newer totals: a reload in flight then keeps those, and sets only the rest.
+// Bumped when the Termbase hands over newer totals: a reload in flight then keeps those, and sets only the rest.
 let totalsSeq = 0;
 
 /** Reloads the working project's progress (stale responses dropped). A failed load says nothing and keeps the marks. */
@@ -52,6 +55,7 @@ export async function reloadProgress(): Promise<void> {
     if (totalsAt === totalsSeq) {
       progressStore.settled = list.settled;
       progressStore.total = list.total;
+      progressStore.used = list.used ?? [];
     }
     progressStore.lastValidation = last ? { saved: last.created, summary: last.summary } : null;
     progressStore.loaded = true;
@@ -60,12 +64,13 @@ export async function reloadProgress(): Promise<void> {
   }
 }
 
-/** The Translations bench loaded its worklist: its totals are the latest (no request needed). */
-export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>): void {
+/** A screen loaded the worklist and the entries (the Termbase): its totals and translations are the latest (no request needed). */
+export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>, used: string[]): void {
   if (project !== projectId()) return;
   totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)
   progressStore.settled = list.settled;
   progressStore.total = list.total;
+  progressStore.used = used;
   progressStore.loaded = true;
 }
 

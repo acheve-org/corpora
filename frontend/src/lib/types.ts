@@ -506,9 +506,9 @@ export interface DocBlocks {
   total: number;
 }
 
-// ── Translations bench ──
+// ── Translations of the termbase ──
 
-/** What names a termbase concept on the bench: its first source term and the others. */
+/** What names a termbase concept: its first source term and the others. */
 export interface TranslationHeader {
   concept_id: number;
   src_term: string;
@@ -517,7 +517,7 @@ export interface TranslationHeader {
   src_gender: string;
 }
 
-/** A row of the Translations worklist: a concept, its hits in the Source corpus and how far it is. */
+/** A row of the worklist: a concept, its hits in the Source corpus and how far it is. */
 export interface WorklistItem extends TranslationHeader {
   source_hits: number;
   source_docs: number;
@@ -559,6 +559,17 @@ export interface TranslationCandidate {
 export interface TranslationEntry {
   entry: TranslationHeader & { source_hits: number; source_docs: number; example: string };
   candidates: TranslationCandidate[];
+}
+
+/** The answer of joining concepts or adding a synonym. */
+export interface JoinResult {
+  concept_id: number;
+  /** The row made for a synonym that was in no concept; null when concepts were joined. */
+  added_id: number | null;
+  /** What `/restore` needs to undo the join, sent back unchanged. */
+  undo: { id: number; concept_id: number; status: string; joined_status: string }[];
+  /** Translations whose statuses disagreed, with the status all of them took. */
+  clashes: { translation: string; status: string }[];
 }
 
 /** One candidate measured in the Target corpus; `base_form` is the query that was counted. */

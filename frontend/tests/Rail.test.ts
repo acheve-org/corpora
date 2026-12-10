@@ -140,7 +140,7 @@ describe('Rail', () => {
     expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
-  it('an old Source candidates address lands on Entries', async () => {
+  it('an old Source candidates address lands on Terms & translations', async () => {
     corpusStore.loaded = true;
     go('candidates', { side: 'source' });
     render(Rail);
