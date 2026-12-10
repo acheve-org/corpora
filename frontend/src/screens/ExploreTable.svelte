@@ -57,7 +57,7 @@
   const shown = $derived(review ? visible(rows.map(flagged)) as Row[] : rows);
   const allColumns = $derived<Column<Row>[]>([
     ...columns.slice(0, 1),
-    ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '9rem' }] : []),
+    ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '11.5rem' }] : []),
     ...columns.slice(1),
     // Without review the column only holds `+ Term` (Source) or *Add as candidate for…* (Target).
     ...(onterm && (review || termAction())

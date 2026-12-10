@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, escapeRegExp, startProject, openScreen, pasteText, unique } from './helpers';
+import { createProject, escapeRegExp, setInterfaceLanguage, startProject, openScreen, pasteText, unique } from './helpers';
 
 const TEXT = 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.';
 
@@ -110,4 +110,22 @@ test('no screen scrolls sideways at 360px', async ({ page }) => {
   await searchConcordance(page);
   await expect(page.getByRole('listbox', { name: 'Hit list' }).getByRole('option').first()).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test('the In termbase badge fits its column in Spanish and Italian', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await corpusWithText(page);
+  await openScreen(page, 'Frequency list');
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await page.getByRole('row', { name: /parque/ }).getByRole('button', { name: '+ Term' }).click();
+  const badge = page.locator('.badge.intb').first();
+  for (const [code, label] of [['ES', 'En la base terminológica'], ['IT', 'Nella base terminologica']] as const) {
+    await setInterfaceLanguage(page, code);
+    await expect(badge).toHaveText(label);
+    const clipped = await badge.evaluate((el) => {
+      const cell = el.closest('[role=gridcell]')!;
+      return cell.scrollWidth > cell.clientWidth;
+    });
+    expect(clipped, code).toBe(false);
+  }
 });
