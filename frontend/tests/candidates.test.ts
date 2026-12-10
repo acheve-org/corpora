@@ -162,7 +162,13 @@ describe('the row actions of an analysis table', () => {
   it('the Target side has Add as candidate for…, → Target terms and Drop', () => {
     corpusStore.currentId = 2;
     render(ReviewActions, props);
-    expect(names()).toEqual(['Add as candidate for…', '→ Target terms', 'Drop']);
+    // Short on the row, in full as the accessible name; the tooltip says what each does.
+    expect(names()).toEqual(['Candidate for…', '→ Terms', 'Drop']);
+    expect(screen.getByRole('button', { name: 'Add as candidate for…' })).toHaveAttribute('title', 'Add as candidate for…');
+    expect(screen.getByRole('button', { name: '→ Target terms' })).toHaveAttribute(
+      'title',
+      'Keep this word in Target terms to review it later',
+    );
   });
 });
 

@@ -6,7 +6,7 @@
 - *+ Term* beside the concordance search, and in *Related terms*, opens the term dialog.
 - Select a concordance hit, press **Ctrl/Cmd+E** (dialog). Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
-- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* ([interface.md](interface.md#across-the-sides)).
+- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* (*Candidate for…* on a table row; [interface.md](interface.md#across-the-sides)).
 - **Same lemma**: while you type the source term, the dialog lists entries whose term has the same lemmas (*pared* for *paredes*; phrases compare word by word). With a different translation, saving adds it to that entry's concept as a synonym; with the same translation (any case) it is a duplicate and is refused. A single word not in its base form gets a *Use "pared"* button. What you type is never rewritten. API: `GET /api/terms/lemma-matches?project_id=&src_term=`.
 
 ## Entries
@@ -40,7 +40,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides.
 | *Only not in termbase* | Hides terms already present. |
 | **Drop** | Adds to the project's stop list (per project and language, case-insensitive: a project has one per side). Hidden in that project only. |
 | *Show dropped*, **Restore** | Undo, here or in *Dropped words (n)*, a closed section under each table and under *Target terms*. |
-| **→ Target terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
+| **→ Terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
 | **Accept** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). |
 
 ## Translations

@@ -107,7 +107,7 @@ ATTR   := lemma | form (or word) | pos
 
 - Suggests words used in similar contexts (synonyms, sister terms, sometimes antonyms or same-field words).
 - Statistical drafting aid, labelled as such. Not a thesaurus.
-- Adds nothing to the termbase; *+ Term* opens the usual dialog (on the Target side: *Add as candidate for…*).
+- Adds nothing to the termbase; *+ Term* opens the usual dialog (on the Target side: *Candidate for…*, which opens *Add as candidate for…*).
 
 | Source | How it works | Notes |
 |---|---|---|

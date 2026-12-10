@@ -33,9 +33,15 @@
       >
     {/if}
   {:else if termAction() === 'candidate'}
-    <button type="button" title={t('cf.actionHint')} onclick={stop(() => openCandidateFor(item))}>{t('cf.action')}</button>
-    <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate()]))}
-      >{t('cand.send')}</button
+    <!-- Short labels keep the row narrow; the tooltip and the accessible name say it in full. -->
+    <button type="button" title={t('cf.action')} aria-label={t('cf.action')} onclick={stop(() => openCandidateFor(item))}
+      >{t('cf.actionShort')}</button
+    >
+    <button
+      type="button"
+      title={t('cand.sendHint')}
+      aria-label={t('cand.send')}
+      onclick={stop(() => sendToCandidates([candidate()]))}>{t('cand.sendShort')}</button
     >
   {/if}
   {#if isDropped(flags)}

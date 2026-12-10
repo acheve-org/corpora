@@ -55,7 +55,7 @@
     { key: 'freq', label: t('ex.col.freq'), num: true },
     { key: 'origin', label: t('cand.col.origin'), width: '7rem' },
     { key: 'example', label: t('cand.col.example'), width: 'minmax(14rem, 3fr)' },
-    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem' },
+    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem', pin: 'end' },
   ]);
 
   async function refresh(): Promise<void> {

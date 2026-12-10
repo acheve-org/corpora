@@ -45,13 +45,13 @@
   const STATUS_KEY = '_status';
   /**
    * Width of the `TERM_KEY` column, wide enough for its buttons in the longest locale (Spanish): with review,
-   * *Add as candidate for…*, *→ Target terms* and *Drop* (Target), or `+ Term` and *Drop* (Source); without,
-   * `+ Term` or *Add as candidate for…* alone.
+   * *Candidate for…*, *→ Terms* and *Drop* (Target), or `+ Term` and *Drop* (Source); without,
+   * `+ Term` or *Candidate for…* alone.
    */
   const termWidth = (): string => {
     const action = termAction();
-    if (review) return action === 'candidate' ? '28.5rem' : '13rem';
-    return action === 'candidate' ? '12rem' : '6rem';
+    if (review) return action === 'candidate' ? '20rem' : '13rem';
+    return action === 'candidate' ? '9.5rem' : '6rem';
   };
   const flagged = (r: Row) => r as Row & Flagged;
   const shown = $derived(review ? visible(rows.map(flagged)) as Row[] : rows);
@@ -59,11 +59,11 @@
     ...columns.slice(0, 1),
     ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '11.5rem' }] : []),
     ...columns.slice(1),
-    // Without review the column only holds `+ Term` (Source) or *Add as candidate for…* (Target).
+    // Without review the column only holds `+ Term` (Source) or *Candidate for…* (Target).
     ...(onterm && (review || termAction())
-      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: termWidth() }]
+      ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: termWidth(), pin: 'end' as const }]
       : []),
-    ...(onfix ? [{ key: FIX_KEY, label: t('lemma.col'), sortable: false, width: '8rem' }] : []),
+    ...(onfix ? [{ key: FIX_KEY, label: t('lemma.col'), sortable: false, width: '8rem', pin: 'end' as const }] : []),
   ]);
   const numeric = (r: Row, k?: string): number | null => {
     const v = k ? (r as Record<string, unknown>)[k] : null;
@@ -102,11 +102,12 @@
     <button
       type="button"
       class="term"
-      title={t('cf.actionHint')}
+      title={t('cf.action')}
+      aria-label={t('cf.action')}
       onclick={(e) => {
         e.stopPropagation();
         openCandidateFor(row.item);
-      }}>{t('cf.action')}</button
+      }}>{t('cf.actionShort')}</button
     >
   {:else if col.key === TERM_KEY}
     <button

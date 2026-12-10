@@ -36,6 +36,26 @@ describe('DataTable', () => {
     expect(header('Count')).toHaveAttribute('aria-sort', 'none');
   });
 
+  it('pins the last columns that ask for it, each clear of those after it, but not on a narrow screen', async () => {
+    const pinned: Column<R>[] = [
+      columns[0],
+      { ...columns[1], width: '20rem', pin: 'end' },
+      { key: 'id', label: 'Id', width: '8rem', pin: 'end' },
+    ];
+    render(DataTable<R>, { columns: pinned, rows: mk(['a']), rowKey });
+    const cells = () => [...bodyRows()[0].querySelectorAll<HTMLElement>('[role="gridcell"]')];
+    expect(cells().map((c) => c.classList.contains('pin'))).toEqual([false, true, true]);
+    expect(cells()[1]).toHaveClass('pin-first');
+    expect(cells()[1].style.right).toBe('calc(8rem)');
+    expect(cells()[2].style.right).toBe('0px');
+    expect(header('Count')).toHaveClass('pin');
+
+    __setViewportForTests({ narrow: true });
+    await tick();
+    expect(cells().some((c) => c.classList.contains('pin'))).toBe(false);
+    __setViewportForTests({ narrow: false });
+  });
+
   it('sorts strings accent-insensitively', async () => {
     render(DataTable<R>, { columns, rows: mk(['zeta', 'Éclair', 'eagle', 'árbol']), rowKey });
     await fireEvent.click(header('Word'));
