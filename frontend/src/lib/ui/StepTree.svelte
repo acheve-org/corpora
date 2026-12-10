@@ -1,8 +1,10 @@
 <script lang="ts">
   // Step 3's tree in the rail: its areas grouped by side, as nested lists of links. An *Analysis* area lists its tools
   // only while it is the current one.
+  import { untrack } from 'svelte';
   import { waitingCount } from '../candidates.svelte';
-  import { corpusStore } from '../corpus.svelte';
+  import { corpusStore, sideCorpusId } from '../corpus.svelte';
+  import { droppedWords, loadDropped } from '../dropped.svelte';
   import { fmt, t } from '../i18n';
   import { AREA_GROUPS, analysisTools, areaOf, type AreaId, type GroupId } from '../nav';
   import { progressStore } from '../progress.svelte';
@@ -20,9 +22,20 @@
     'target-documents': 'nav.documents',
     'target-analysis': 'tree.analysis',
     'target-terms': 'tree.terms',
+    'source-dropped': 'nav.dropped',
+    'target-dropped': 'nav.dropped',
     entries: 'nav.termbase',
     translations: 'nav.translations',
   };
+
+  const sourceId = $derived(sideCorpusId('source'));
+  const targetId = $derived(sideCorpusId('target'));
+  $effect(() => {
+    const ids = [sourceId, targetId];
+    untrack(() => {
+      for (const id of ids) if (id !== null) void loadDropped(id);
+    });
+  });
 
   /** A group's heading: a side names its language, once there is a project. */
   function heading(group: GroupId): string {
@@ -37,6 +50,10 @@
     if (area === 'translations') {
       const { settled, total } = progressStore;
       return total ? `${fmt(settled)}/${fmt(total)}` : null;
+    }
+    if (area === 'source-dropped' || area === 'target-dropped') {
+      const dropped = droppedWords(area === 'source-dropped' ? sourceId : targetId)?.length;
+      return dropped ? fmt(dropped) : null;
     }
     if (!project) return null;
     if (area === 'target-documents') return fmt(project.target_docs);

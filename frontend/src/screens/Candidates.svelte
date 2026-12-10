@@ -24,7 +24,6 @@
   import { TERM_SAVED } from '../lib/term.svelte';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
-  import DroppedWords from '../lib/ui/DroppedWords.svelte';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
   import LinkButton from '../lib/ui/LinkButton.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
@@ -179,7 +178,6 @@
         {/snippet}
       </EmptyCard>
     {/if}
-    <DroppedWords />
   {/if}
 </div>
 

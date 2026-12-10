@@ -246,11 +246,11 @@ describe('Frequency', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('lists the dropped words under the table', async () => {
+  it('links to the dropped words under the table', async () => {
     body.rejections = { status: 200, body: [{ term: 'obra', created: '' }] };
     render(Frequency);
     await click('Show');
-    expect(await screen.findByText('Dropped words (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Dropped words (1)' })).toBeInTheDocument();
   });
 
   it('on the Target side offers Add as candidate for… instead of + Term, and keeps Drop', async () => {
@@ -562,6 +562,7 @@ describe('WordCloud', () => {
       fillText: (s: string) => drawn.push(s),
     };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
+    body.rejections = { status: 200, body: [] }; // an empty stop list, not one an earlier test left cached
     body.frequency = {
       status: 200,
       body: [{ item: 'casa', freq: 9 }, { item: 'perro', freq: 4 }, { item: 'gato', freq: 1 }],

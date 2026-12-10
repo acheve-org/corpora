@@ -45,11 +45,11 @@ describe('nav model', () => {
   it('stepTabs lists that side\'s tools, then the shared ones, on step 3', () => {
     expect(stepTabs('termbase', 'target', false)).toEqual([
       'sources', 'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'termbase', 'translations',
+      'candidates', 'dropped', 'termbase', 'translations',
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
       'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'termbase', 'translations',
+      'dropped', 'termbase', 'translations',
     ]);
   });
 
@@ -73,12 +73,13 @@ describe('nav model', () => {
       new Set([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
     );
     expect(SIDED_SCREENS).not.toContain('termbase');
+    expect(SIDED_SCREENS).toContain('dropped');
   });
 
   it('AREA_GROUPS lists the areas of step 3 by side, in the tree\'s order', () => {
     expect(AREA_GROUPS).toEqual([
-      { id: 'source', areas: ['source-analysis'] },
-      { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms'] },
+      { id: 'source', areas: ['source-analysis', 'source-dropped'] },
+      { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
       { id: 'termbase', areas: ['entries', 'translations'] },
     ]);
   });
@@ -92,6 +93,8 @@ describe('nav model', () => {
     expect(areaOf('termbase', 'target')).toBe('entries');
     expect(areaOf('translations', 'source')).toBe('translations');
     expect(areaOf('validate', 'source')).toBeNull();
+    expect(areaOf('dropped', 'source')).toBe('source-dropped');
+    expect(areaOf('dropped', 'target')).toBe('target-dropped');
   });
 
   it('areaOf: the Source side has no terms area, and Add documents belongs to Documents', () => {

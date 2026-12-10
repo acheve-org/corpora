@@ -187,6 +187,10 @@ export function areaHref(area: AreaId): string {
       return tabHref('sources', 'target');
     case 'target-terms':
       return tabHref('candidates', 'target');
+    case 'source-dropped':
+      return tabHref('dropped', 'source');
+    case 'target-dropped':
+      return tabHref('dropped', 'target');
     case 'entries':
       return screenHref('termbase');
     case 'translations':

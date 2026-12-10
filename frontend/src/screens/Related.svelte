@@ -1,6 +1,8 @@
 <script lang="ts">
   import { get } from '../lib/api';
-  import { scopeParams } from '../lib/corpus.svelte';
+  import { normTerm } from '../lib/candidates.svelte';
+  import { corpusStore, scopeParams } from '../lib/corpus.svelte';
+  import { droppedFailed, droppedWords, loadDropped } from '../lib/dropped.svelte';
   import { initialParams, useRunner } from '../lib/explore.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -47,13 +49,22 @@
       return;
     }
     runner.exec(
-      (id) => get<RelatedResult>(`/api/corpora/${id}/related`, { q: word, source, pos: pos.trim(), with_base: withBase, limit: 30, ...scopeParams() }),
-      (r) => {
+      async (id) => {
+        const asked = { q: word, source, pos: pos.trim(), with_base: withBase, limit: 30, ...scopeParams() };
+        const [r] = await Promise.all([get<RelatedResult>(`/api/corpora/${id}/related`, asked), loadDropped(id)]);
+        return r;
+      },
+      (r, id) => {
+        // Without the stop list the words are all shown: say why.
+        if (droppedFailed(id) && !droppedWords(id)) messages.say(t('dropped.failed'), 'err');
         result = r;
         go('related', { q: word, src: source, pos: pos.trim(), base: withBase ? '1' : '' });
       },
     );
   }
+
+  // The server does not mark related words: leave out those on the side's stop list.
+  const dropped = $derived(new Set(droppedWords(corpusStore.currentId)?.map((w) => w.term)));
 
   const shown = $derived(
     (['corpus', 'model'] as const).filter((s) => result && s in result.sources),
@@ -74,7 +85,7 @@
     <p class="notice">{t('rel.statistical')}</p>
     {#each shown as s (s)}
       {@const info = result.sources[s]!}
-      {@const rows = result.related[s] ?? []}
+      {@const rows = (result.related[s] ?? []).filter((r) => !dropped.has(normTerm(r.item)))}
       <section aria-labelledby="rel-{s}">
         <h3 id="rel-{s}">{t(`rel.heading.${s}`, { q: result.query })}</h3>
         {#if s === 'corpus' && info.trained}

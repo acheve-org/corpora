@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Candidates from '../src/screens/Candidates.svelte';
-import DroppedWords from '../src/lib/ui/DroppedWords.svelte';
+import DroppedLink from '../src/lib/ui/DroppedLink.svelte';
 import ReviewActions from '../src/lib/ui/ReviewActions.svelte';
 import {
   accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, STOPLIST_CHANGED,
@@ -189,27 +189,24 @@ describe('the row actions of an analysis table', () => {
   });
 });
 
-describe('the dropped words', () => {
-  it('are listed closed, and reloaded when the stop list or the corpus changes', async () => {
+describe('the link to the dropped words', () => {
+  it("counts the side's list, follows the stop list and the corpus, and links to that side's view", async () => {
     let words = [{ term: 'plazo', created: '' }];
-    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
-      calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      return { ok: true, status: 200, statusText: 'ok', json: async () => (init?.body ? {} : words) };
+    vi.stubGlobal('fetch', async (path: string) => {
+      calls.push({ path, body: undefined });
+      return { ok: true, status: 200, statusText: 'ok', json: async () => words };
     });
-    const { container } = render(DroppedWords);
-    expect(await screen.findByText('Dropped words (1)')).toBeInTheDocument();
-    expect(container.querySelector('details')).not.toHaveAttribute('open');
-    expect(calls[0].path).toBe('/api/corpora/1/rejections');
-    words = [];
-    await fireEvent.click(screen.getByRole('button', { name: 'Restore', hidden: true }));
-    expect(await screen.findByText('Dropped words (0)')).toBeInTheDocument();
+    window.location.hash = '#/frequency?side=source';
+    render(DroppedLink);
+    const link = await screen.findByRole('link', { name: 'Dropped words (1)' });
+    expect(link).toHaveAttribute('href', '#/dropped?side=source');
+    expect(calls.at(-1)!.path).toBe('/api/corpora/1/rejections');
     words = [{ term: 'fianza', created: '' }, { term: 'obra', created: '' }];
     window.dispatchEvent(new CustomEvent(STOPLIST_CHANGED));
-    expect(await screen.findByText('Dropped words (2)')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Dropped words (2)' })).toBeInTheDocument();
     words = [];
     corpusStore.currentId = 2;
-    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED));
-    expect(await screen.findByText('Dropped words (0)')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Dropped words (0)' })).toBeInTheDocument();
     expect(calls.at(-1)!.path).toBe('/api/corpora/2/rejections');
   });
 });
@@ -222,6 +219,15 @@ describe('the Candidates screen', () => {
     });
   });
   const entry = { item: 'plazo', pos: 'NOUN', origin: 'keyness', measure: 'log-likelihood', score: 12, freq: 3, example: '' };
+
+  it('leaves the dropped words to their own view', async () => {
+    corpusStore.currentId = 2;
+    syncBasket();
+    sendToCandidates([entry]);
+    render(Candidates);
+    await screen.findByRole('button', { name: 'Remove' });
+    expect(screen.queryByText(/Dropped words/)).not.toBeInTheDocument();
+  });
 
   it('on the Target side Accept adds the word as a candidate for an entry (one at a time), and Drop stays', async () => {
     corpusStore.currentId = 2;

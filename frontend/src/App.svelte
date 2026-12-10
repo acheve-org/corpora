@@ -28,6 +28,7 @@
   import Ngrams from './screens/Ngrams.svelte';
   import Sources from './screens/Sources.svelte';
   import Candidates from './screens/Candidates.svelte';
+  import Dropped from './screens/Dropped.svelte';
   import Termbase from './screens/Termbase.svelte';
   import Trash from './screens/Trash.svelte';
   import Translations from './screens/Translations.svelte';
@@ -59,6 +60,7 @@
     termbase: Termbase,
     translations: Translations,
     candidates: Candidates,
+    dropped: Dropped,
     check: CheckText,
     validate: Validate,
     trash: Trash,

@@ -20,10 +20,12 @@ const RESULT: RelatedResult = {
 
 let calls: string[];
 let reply: RelatedResult;
+let stop: { term: string; created: string }[];
 
 beforeEach(() => {
   calls = [];
   reply = RESULT;
+  stop = [];
   corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never];
   projectStore.list = [project()];
   corpusStore.currentId = 1;
@@ -35,6 +37,7 @@ beforeEach(() => {
     calls.push(String(url));
     const body = String(url).endsWith('/facets') ? { tags: [], text_types: [], date_min: '', date_max: '' }
       : String(url).endsWith('/scope') ? { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 }
+      : String(url).endsWith('/rejections') ? stop
       : reply;
     return { ok: true, status: 200, statusText: 'OK', json: async () => body } as Response;
   }));
@@ -114,6 +117,25 @@ describe('Related', () => {
     expect(await screen.findByText('Vectors of the spaCy model es_core_news_lg (general language).')).toBeInTheDocument();
     const row = within(screen.getAllByRole('row').filter((r) => r.classList.contains('body'))[0]);
     expect(row.getByText('perro')).toBeInTheDocument();
+  });
+
+  it('leaves dropped words out of both lists, whatever their case', async () => {
+    stop = [{ term: 'perro', created: '' }];
+    reply = {
+      query: 'gato',
+      sources: { corpus: { trained: true, known: true, small: false }, model: { available: true, name: 'm', known: true } },
+      related: {
+        corpus: [{ item: 'Perro', pos: 'NOUN', similarity: 0.9, freq: 3 }, { item: 'caballo', pos: 'NOUN', similarity: 0.8, freq: 2 }],
+        model: [{ item: 'perro', pos: '', similarity: 0.7, freq: null }, { item: 'lince', pos: '', similarity: 0.6, freq: null }],
+      },
+    };
+    render(Related);
+    await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
+    await find();
+    expect(await screen.findByText('caballo')).toBeInTheDocument();
+    expect(screen.getByText('lince')).toBeInTheDocument();
+    expect(screen.queryByText(/^perro$/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText('1 related terms')).toHaveLength(2);
   });
 
   it('+ Term opens the dialog on the suggestion; nothing is saved by looking', async () => {

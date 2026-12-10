@@ -181,6 +181,8 @@ describe('PageHeader', () => {
       ['sources', 'target', 'target', 'Target documents · Italian'],
       ['frequency', 'target', 'target', 'Target analysis · Italian › Frequency list'],
       ['candidates', 'target', 'target', 'Target terms · Italian'],
+      ['dropped', 'source', 'source', 'Source dropped words · Spanish'],
+      ['dropped', 'target', 'target', 'Target dropped words · Italian'],
       ['termbase', 'source', 'termbase', 'Termbase · es → it › Entries'],
       ['translations', 'target', 'termbase', 'Termbase · es → it › Translations'],
     ] as const)('names the place on %s (%s side)', async (id, side, group, line) => {
