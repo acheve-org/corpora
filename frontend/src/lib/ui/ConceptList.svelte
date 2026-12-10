@@ -4,7 +4,7 @@
   import type { Concept } from '../concepts';
   import { fmt, t } from '../i18n';
   import { messages } from '../messages.svelte';
-  import { TRANSLATION_STATUSES } from '../translations.svelte';
+  import { candidateError, joinConcepts, TRANSLATION_STATUSES } from '../translations.svelte';
   import type { JoinResult } from '../types';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
@@ -14,6 +14,7 @@
   const PAGE = 200;
 
   interface Props {
+    project: number;
     /** The concepts the filters keep, in order. */
     concepts: Concept[];
     shared: Map<string, number[]>;
@@ -26,7 +27,7 @@
     onchanged(): void;
     onjoined(r: JoinResult): void;
   }
-  let { concepts, shared, all, openId, checked, onopen, onchanged }: Props = $props();
+  let { project, concepts, shared, all, openId, checked, onopen, onchanged, onjoined }: Props = $props();
 
   const uid = $props.id();
   let limit = $state(PAGE);
@@ -54,6 +55,24 @@
     ...TRANSLATION_STATUSES.map((s) => ({ value: s as string, label: t(`badge.${s}`) })),
   ]);
   const tickedIds = $derived(ticked.flatMap((c) => c.rows.map((r) => r.id)));
+
+  /** The ticked concepts join the first of them in list order. */
+  async function markSynonyms(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    const ids = ticked.map((c) => c.id);
+    const joined = onjoined;
+    try {
+      const [first, ...others] = ids;
+      const res = await joinConcepts(project, first, others);
+      for (const id of ids) checked.delete(id);
+      joined(res);
+    } catch (err) {
+      messages.say(candidateError(err), 'err');
+    } finally {
+      busy = false;
+    }
+  }
 
   function toggle(id: number, on: boolean): void {
     if (on) checked.add(id);
@@ -131,6 +150,9 @@
 {#if ticked.length}
   <div class="bulk" role="group" aria-label={t('tb.bulk')}>
     <b>{t('tb.selected', { n: ticked.length })}</b>
+    {#if ticked.length > 1 && ticked.every((c) => c.id > 0)}
+      <Button disabled={busy} onclick={() => void markSynonyms()}>{t('tb.markSynonyms')}</Button>
+    {/if}
     <Select label={t('tb.bulkStatus')} bind:value={bulkStatus} options={statusOptions} disabled={busy} onchange={chooseStatus} />
     <input
       class="domain"

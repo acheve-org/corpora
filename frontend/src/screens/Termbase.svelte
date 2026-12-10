@@ -10,8 +10,8 @@
   import { projectOf } from '../lib/projects.svelte';
   import { hrefFor, replace, route } from '../lib/router.svelte';
   import { openTerm, TERM_POS, TERM_SAVED, termStore } from '../lib/term.svelte';
-  import { loadWorklist, TRANSLATION_STATUSES } from '../lib/translations.svelte';
-  import type { Term } from '../lib/types';
+  import { candidateError, loadWorklist, restoreConcepts, TRANSLATION_STATUSES } from '../lib/translations.svelte';
+  import type { JoinResult, Term } from '../lib/types';
   import Button from '../lib/ui/Button.svelte';
   import ConceptList from '../lib/ui/ConceptList.svelte';
   import ConceptPanel from '../lib/ui/ConceptPanel.svelte';
@@ -49,6 +49,10 @@
   let importOpen = $state(false);
   let listEl: HTMLElement | undefined = $state();
   let seq = 0;
+  // The last join of synonyms, offered to be undone until dismissed or replaced by the next one.
+  let notice = $state.raw<{ project: number; result: JoinResult } | null>(null);
+  let undoing = false;
+  let gone = false;
 
   // Always the termbase of the current project (either side).
   const projectId = $derived(corpusStore.current?.project_id ?? null);
@@ -123,6 +127,7 @@
         hits = new Map();
         loadedOnce = false;
         checked.clear();
+        notice = null;
         if (route.params.concept) set({ concept: '' });
       }
       // The first load waits for the corpus store: the project comes from it.
@@ -137,12 +142,14 @@
     set({ concept: String(id) });
   }
 
+  const focusRow = (id: number | null | undefined) => listEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
+
   /** Closes the panel and puts the focus back on its row. */
   async function closePanel(): Promise<void> {
     const id = openId;
     set({ concept: '' });
     await tick();
-    listEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
+    focusRow(id);
   }
 
   function onkeydown(e: KeyboardEvent): void {
@@ -150,6 +157,47 @@
     if (e.key !== 'Escape' || e.defaultPrevented || !panelShown || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     void closePanel();
+  }
+
+  // Bound to the project: a join answered after leaving it says nothing here.
+  const onjoined = $derived.by(() => {
+    const pid = projectId;
+    return (r: JoinResult) => void joined(pid, r);
+  });
+
+  async function joined(pid: number | null, result: JoinResult): Promise<void> {
+    if (gone || pid === null || pid !== projectId) return;
+    notice = { project: pid, result };
+    // The concept shown may be one that was taken into the other: show where it went.
+    if (openId !== result.concept_id && result.undo.some((u) => u.concept_id === openId)) openPanel(result.concept_id);
+    await load();
+    await tick();
+    // The control used (the bulk bar's) may be gone with the join.
+    if (document.activeElement === document.body) focusRow(result.concept_id);
+  }
+
+  /** Takes the notice away; the focus it held goes to the row of the joined concept. */
+  async function dismissNotice(): Promise<void> {
+    const id = notice?.result.concept_id;
+    notice = null;
+    await tick();
+    if (document.activeElement === document.body) focusRow(id);
+  }
+
+  async function undo(): Promise<void> {
+    const current = notice;
+    if (!current || undoing) return;
+    undoing = true;
+    try {
+      await restoreConcepts(current.project, current.result.undo);
+      if (gone) return;
+      if (notice === current) void dismissNotice();
+      await load();
+    } catch (err) {
+      messages.say(candidateError(err), 'err');
+    } finally {
+      undoing = false;
+    }
   }
 
   const clearFilters = () => set({ q: '', status: '', domain: '', pos: '', since: '' });
@@ -168,6 +216,7 @@
       window.removeEventListener(CORPUS_CHANGED, onCorpusChanged);
       window.removeEventListener(TERM_SAVED, load);
       seq++;
+      gone = true;
     };
   });
 </script>
@@ -230,6 +279,26 @@
       </div>
     {/if}
 
+    <!-- Always there, so that what appears in it is announced. -->
+    <div role="status">
+      {#if notice}
+        <div class="notice">
+          <span><span aria-hidden="true">✓</span> {t('tb.joined')}</span>
+          <Button onclick={() => void undo()}>{t('tb.undo')}</Button>
+          {#each notice.result.clashes as c (c.translation)}
+            <span>{t('tb.joinedClash', { translation: c.translation, status: t(`badge.${c.status}`).toLocaleLowerCase() })}</span>
+          {/each}
+          <button
+            type="button"
+            class="dismiss"
+            title={t('status.dismiss')}
+            aria-label={t('status.dismiss')}
+            onclick={() => void dismissNotice()}>✕</button
+          >
+        </div>
+      {/if}
+    </div>
+
     {#if loadedOnce}
       {#if !rows.length && !filtered}
         <div class="pane">
@@ -246,6 +315,7 @@
         <div class="panes" class:split={panelShown && !viewport.stacked}>
           <div class="pane" bind:this={listEl} hidden={panelShown && viewport.stacked}>
             <ConceptList
+              project={projectId}
               concepts={visible}
               {shared}
               all={concepts}
@@ -253,7 +323,7 @@
               {checked}
               onopen={openPanel}
               onchanged={() => void load()}
-              onjoined={() => void load()}
+              {onjoined}
             />
           </div>
           {#if openConcept && project}
@@ -272,7 +342,7 @@
                   onchanged={load}
                   onopen={openPanel}
                   onclose={closePanel}
-                  onjoined={() => void load()}
+                  {onjoined}
                 />
               {/key}
             </div>
@@ -326,6 +396,22 @@
     font-size: var(--fs-small);
     background: var(--surface);
     border-bottom: 1px solid var(--line);
+  }
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-3);
+    padding: var(--s-1) var(--s-3);
+    font-size: var(--fs-small);
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--line);
+  }
+  .dismiss {
+    margin-left: auto;
+    padding: 0 var(--s-2);
+    background: transparent;
+    border-color: transparent;
   }
   .panes {
     flex: 1;

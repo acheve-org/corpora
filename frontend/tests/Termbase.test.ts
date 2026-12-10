@@ -9,7 +9,7 @@ import { projectStore } from '../src/lib/projects.svelte';
 import { go, route } from '../src/lib/router.svelte';
 import { TERM_SAVED, termStore } from '../src/lib/term.svelte';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
-import type { Term } from '../src/lib/types';
+import type { JoinResult, Term } from '../src/lib/types';
 import { project } from './fixtures';
 
 const row = (id: number, concept_id: number, src_term: string, tgt_term: string, status = 'candidate', over: Partial<Term> = {}): Term => ({
@@ -30,6 +30,8 @@ let listStatus: number;
 let gate: Promise<void> | null;
 let patchStatus: number;
 let entryExample: string;
+let joined: JoinResult;
+let joinGate: Promise<void> | null;
 
 const res = (status: number, body: unknown) => ({
   ok: status < 400, status, statusText: 'x', json: async () => body,
@@ -48,6 +50,11 @@ beforeEach(() => {
   gate = null;
   patchStatus = 200;
   entryExample = '';
+  joinGate = null;
+  joined = {
+    concept_id: 10, added_id: null, clashes: [{ translation: 'abitazione', status: 'approved' }],
+    undo: [{ id: 3, concept_id: 11, status: 'candidate', joined_status: 'approved' }],
+  };
   corpusStore.list = [corpus(1, 7), corpus(2, 7, 'target'), corpus(3, 8)];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
@@ -76,6 +83,11 @@ beforeEach(() => {
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
     if (p === '/api/projects/7/compare') return res(200, { rows: [] });
+    if (/^\/api\/projects\/7\/translations\/\d+\/join$/.test(p)) {
+      if (joinGate) await joinGate;
+      return res(200, joined);
+    }
+    if (p === '/api/projects/7/translations/restore') return { ok: true, status: 204, statusText: '', json: async () => null };
     return res(404, { detail: 'nope' });
   }));
 });
@@ -652,4 +664,109 @@ describe('Translate now', () => {
     expect(messages.current?.action).toBeUndefined();
   });
 
+});
+
+describe('Termbase: synonyms', () => {
+  const markSynonyms = () => within(bulk()).queryByRole('button', { name: 'Mark as synonyms' });
+  const notice = () => screen.queryByText('Joined as synonyms');
+  async function join(first = 'vivienda', second = 'seguro') {
+    await tickTerm(first);
+    await tickTerm(second);
+    await fireEvent.click(markSynonyms()!);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+  }
+
+  it('marks two ticked rows as synonyms of the first in list order', async () => {
+    await mount();
+    await tickTerm('seguro');
+    expect(markSynonyms()).toBeNull();
+    await tickTerm('vivienda'); // ticked second, listed first
+    await fireEvent.click(markSynonyms()!);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(writes()).toEqual([expect.objectContaining({
+      method: 'POST', path: '/api/projects/7/translations/10/join', body: { concept_ids: [11] },
+    })]);
+    expect(screen.getByText('abitazione is now approved')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Bulk actions' })).toBeNull();
+    expect(listCalls()).toHaveLength(2);
+    expect(panelHeading()).toBeNull();
+    // The bulk bar is gone: the focus is on the joined row, not lost.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'vivienda' })).toHaveFocus());
+  });
+
+  it('offers no synonyms for a ticked row without a concept', async () => {
+    rows.push({ ...row(9, 9, 'clavo', 'chiodo'), concept_id: null });
+    await mount();
+    await tickTerm('vivienda');
+    await tickTerm('clavo');
+    expect(markSynonyms()).toBeNull();
+  });
+
+  it('undoes a join with the rows of its answer, then reloads', async () => {
+    await mount();
+    await join();
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(writes().at(-1)).toMatchObject({
+      method: 'POST', path: '/api/projects/7/translations/restore', body: { rows: joined.undo },
+    });
+    await waitFor(() => expect(listCalls()).toHaveLength(3));
+  });
+
+  it('drops the notice when dismissed, and on a project change', async () => {
+    await mount();
+    await join();
+    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
+    expect(notice()).toBeNull();
+    await join();
+    corpusStore.currentId = 3;
+    await waitFor(() => expect(notice()).toBeNull());
+  });
+
+  it('keeps the joined concept open when the one shown is taken into it', async () => {
+    await mount();
+    await open('seguro');
+    await join();
+    expect(route.params.concept).toBe('10');
+    expect(panelHeading()).toHaveTextContent('vivienda');
+  });
+
+  it('joins another concept sharing a translation when asked: Same meaning?', async () => {
+    await mount();
+    await open('seguro');
+    const same = screen.getByRole('button', { name: 'Same meaning?' });
+    expect(same).toHaveAccessibleDescription(/protección/);
+    expect(writes()).toEqual([]);
+    joined = { ...joined, concept_id: 11 };
+    await fireEvent.click(same);
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(writes()).toEqual([expect.objectContaining({
+      path: '/api/projects/7/translations/11/join', body: { concept_ids: [12] },
+    })]);
+    expect(route.params.concept).toBe('11');
+  });
+
+  it('closes only the synonym box on Escape, then the panel', async () => {
+    await mount();
+    await open('seguro');
+    await fireEvent.click(screen.getByRole('button', { name: '+ Add synonym' }));
+    await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Synonym' }), { key: 'Escape' });
+    expect(screen.queryByRole('combobox', { name: 'Synonym' })).toBeNull();
+    expect(panelHeading()).toHaveTextContent('seguro');
+    await fireEvent.keyDown(screen.getByRole('button', { name: '+ Add synonym' }), { key: 'Escape' });
+    await waitFor(() => expect(panelHeading()).toBeNull());
+  });
+
+  it('leaves another concept open when a join answers after the panel moved on', async () => {
+    let answer!: () => void;
+    joinGate = new Promise((r) => (answer = r));
+    await mount();
+    await open('seguro');
+    await fireEvent.click(screen.getByRole('button', { name: 'Same meaning?' }));
+    await open('arnés');
+    joined = { ...joined, concept_id: 11 };
+    answer();
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(panelHeading()).toHaveTextContent('arnés');
+  });
 });

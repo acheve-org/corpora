@@ -12,6 +12,7 @@
   import Button from './Button.svelte';
   import ConceptTranslations from './ConceptTranslations.svelte';
   import Dialog from './Dialog.svelte';
+  import SynonymBar from './SynonymBar.svelte';
 
   /** One concept beside the list. The parent keys it by concept id. */
   interface Props {
@@ -24,7 +25,7 @@
     onclose(): void;
     onjoined(r: JoinResult): void;
   }
-  let { project, concept, all, shared, onchanged, onopen, onclose }: Props = $props();
+  let { project, concept, all, shared, onchanged, onopen, onclose, onjoined }: Props = $props();
 
   let heading: HTMLElement | undefined = $state();
   let confirmOpen = $state(false);
@@ -94,7 +95,9 @@
     </div>
   </header>
 
-  <ConceptTranslations {project} {concept} {all} {shared} {onchanged} {onopen} />
+  {#if editable}<SynonymBar project={project.id} {concept} {all} {onchanged} {onjoined} />{/if}
+
+  <ConceptTranslations {project} {concept} {all} {shared} {onchanged} {onopen} {onjoined} />
 </section>
 
 <Dialog bind:open={confirmOpen} title={t('tb.confirmTitle')}>

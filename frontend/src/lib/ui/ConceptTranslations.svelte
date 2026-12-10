@@ -14,13 +14,14 @@
     candidateError,
     candidateLines,
     compare,
+    joinConcepts,
     MAX_CANDIDATES,
     removeCandidate,
     setStatus,
     TRANSLATION_STATUSES,
     verdictKey,
   } from '../translations.svelte';
-  import type { CompareRow, ConcordanceLine, Project } from '../types';
+  import type { CompareRow, ConcordanceLine, JoinResult, Project } from '../types';
 
   /** The concept's translations: measured in the Target corpus, decided, added; and the lines of one of them. */
   interface Props {
@@ -30,8 +31,9 @@
     shared: Map<string, number[]>;
     onchanged(): Promise<void>;
     onopen(id: number): void;
+    onjoined(r: JoinResult): void;
   }
-  let { project, concept, all, shared, onchanged, onopen }: Props = $props();
+  let { project, concept, all, shared, onchanged, onopen, onjoined }: Props = $props();
   const uid = $props.id();
   const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -58,6 +60,7 @@
   let compareSeq = 0;
   let linesSeq = 0;
   let gone = false;
+  let joining = false;
 
   $effect(() => {
     const terms = comparedTerms;
@@ -169,6 +172,21 @@
     if (!gone) await keepFocus();
   }
 
+  /** *Same meaning?*: the user says the other concept's terms are synonyms of these. */
+  async function sameMeaning(other: number): Promise<void> {
+    if (joining) return;
+    joining = true;
+    const joined = onjoined;
+    addBox?.focus(); // the button goes with the join
+    try {
+      joined(await joinConcepts(project.id, concept.id, [other]));
+    } catch (err) {
+      messages.say(candidateError(err), 'err');
+    } finally {
+      joining = false;
+    }
+  }
+
   /** The other concepts a translation serves. */
   const others = (key: string) =>
     (shared.get(key) ?? [])
@@ -235,10 +253,20 @@
             <td>{#if r}<span class="verdict {r.domain.replace(/ /g, '-')}">{t(verdictKey(r.domain))}</span>{/if}</td>
             <td>
               {#each also as c (c.id)}
-                <button type="button" class="cname also" onclick={() => onopen(c.id)}>
-                  {c.terms.join(' · ')}
-                  {#if approvedIn(c, x.key)}<span aria-hidden="true">✓</span><span class="sr-only">{t('badge.approved')}</span>{/if}
-                </button>
+                <span class="other">
+                  <button type="button" class="cname also" id="{uid}-also-{i}-{c.id}" onclick={() => onopen(c.id)}>
+                    {c.terms.join(' · ')}
+                    {#if approvedIn(c, x.key)}<span aria-hidden="true">✓</span><span class="sr-only">{t('badge.approved')}</span>{/if}
+                  </button>
+                  {#if editable && c.id > 0}
+                    <button
+                      type="button"
+                      class="same"
+                      aria-describedby="{uid}-also-{i}-{c.id}"
+                      onclick={() => void sameMeaning(c.id)}>{t('tb.sameMeaning')}</button
+                    >
+                  {/if}
+                </span>
               {:else}
                 <span class="muted">—</span>
               {/each}
@@ -394,8 +422,18 @@
     background: transparent;
     border: none;
   }
+  .other {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    white-space: nowrap;
+  }
+  .same {
+    height: auto;
+    padding: 0 var(--s-2);
+    font-size: var(--fs-small);
+  }
   .also {
-    display: block;
     font-weight: normal;
     text-align: left;
     text-decoration: underline;
