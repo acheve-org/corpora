@@ -37,6 +37,7 @@ Thresholds: 4.5:1 = AA (normal text), 7:1 = AAA. All pairs are at least AA.
 | button text on accent | `--accent-fg` on `--accent` | 5.55 (AA) | 9.10 (AAA) |
 | accent on bg | `--accent` on `--bg` | 5.01 (AA) | 7.79 (AAA) |
 | danger on bg | `--danger` on `--bg` | 5.94 (AA) | 7.14 (AAA) |
+| area-target on bg | `--area-target` on `--bg` | 5.41 (AA) | 5.97 (AA) |
 | status-candidate on bg | `--status-candidate` on `--bg` | 5.36 (AA) | 8.82 (AAA) |
 | status-approved on bg | `--status-approved` on `--bg` | 6.44 (AA) | 8.55 (AAA) |
 | status-forbidden on bg | `--status-forbidden` on `--bg` | 5.94 (AA) | 7.14 (AAA) |

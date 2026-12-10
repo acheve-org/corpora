@@ -40,6 +40,7 @@ const pairs: [string, string, string][] = [
   ['--accent-fg', '--accent', 'button text on accent'],
   ['--accent', '--bg', 'accent on bg'],
   ['--danger', '--bg', 'danger on bg'],
+  ['--area-target', '--bg', 'area-target on bg'],
   ['--status-candidate', '--bg', 'status-candidate on bg'],
   ['--status-approved', '--bg', 'status-approved on bg'],
   ['--status-forbidden', '--bg', 'status-forbidden on bg'],

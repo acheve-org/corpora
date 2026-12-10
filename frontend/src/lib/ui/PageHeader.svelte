@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import { route, hrefFor, sideOfRoute, sideParams } from '../router.svelte';
-  import { BACK_LINKS, SCOPE_SCREENS, stepOf } from '../nav';
+  import { AREA_GROUPS, BACK_LINKS, SCOPE_SCREENS, areaOf, stepOf, type AreaId } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import { languageName, workingContext } from '../context.svelte';
   import ContextHeader from './ContextHeader.svelte';
@@ -22,11 +22,38 @@
     const side = sideOfRoute(route.params);
     return { side, lang: languageName(side === 'target' ? p.tgt_lang : p.src_lang) };
   });
+  // Step 3 has no tab row: a line says which area, side and tool this is. Its group also colours the context band.
+  const place = $derived.by(() => {
+    const p = workingContext()?.project;
+    const area = areaOf(route.screen, sideOfRoute(route.params));
+    if (!p || !area) return null;
+    const group = AREA_GROUPS.find((g) => g.areas.includes(area))!.id;
+    return { group, ...lineOf(area, p.src_lang, p.tgt_lang) };
+  });
+
+  /** The line's parts: the area's name, what it covers, and the screen within it (where the area has several). */
+  function lineOf(area: AreaId, src: string, tgt: string): { name: string; of: string; screen?: string } {
+    const screen = t('nav.' + route.screen);
+    const pair = `${src} → ${tgt}`;
+    switch (area) {
+      case 'source-analysis':
+        return { name: t('where.source-analysis'), of: languageName(src), screen };
+      case 'target-documents':
+        return { name: t('where.target-documents'), of: languageName(tgt) };
+      case 'target-analysis':
+        return { name: t('where.target-analysis'), of: languageName(tgt), screen };
+      case 'target-terms':
+        return { name: t('nav.candidates'), of: languageName(tgt) };
+      case 'entries':
+      case 'translations':
+        return { name: t('tree.termbase'), of: pair, screen };
+    }
+  }
   const showScope = $derived(SCOPE_SCREENS.includes(route.screen) && corpusStore.currentId !== null);
 </script>
 
 <header class="head">
-  <ContextHeader>{#if showScope}<ScopeControl />{/if}</ContextHeader>
+  <ContextHeader group={place?.group}>{#if showScope}<ScopeControl />{/if}</ContextHeader>
   <h1 class="sr-only">{t(title)}</h1>
   <!-- The back link takes the place of the tabs: the extras (Add documents, Read) are not screens of their own. -->
   {#if back}
@@ -38,6 +65,10 @@
           <span class="chip">{t(`side.${adding.side}`)} · {adding.lang}</span>
         </span>
       {/if}
+    </div>
+  {:else if place}
+    <div class="where" data-testid="where" data-group={place.group}>
+      <b>{place.name}</b> · {place.of}{#if place.screen}{' › ' + place.screen}{/if}
     </div>
   {:else}<TabStrip step={stepId} />{/if}
 </header>
@@ -51,6 +82,19 @@
   .backrow {
     padding: var(--s-2) var(--page-pad);
     font-size: var(--fs-small);
+  }
+  .where {
+    padding: var(--s-2) var(--page-pad);
+    overflow-wrap: anywhere; /* wraps on a narrow screen, never scrolls sideways */
+  }
+  .where[data-group='source'] b {
+    color: var(--accent);
+  }
+  .where[data-group='target'] b {
+    color: var(--area-target);
+  }
+  .where[data-group='termbase'] b {
+    color: var(--status-candidate);
   }
   .backrow {
     display: flex;
