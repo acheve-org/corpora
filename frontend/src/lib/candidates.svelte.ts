@@ -99,11 +99,14 @@ function load(key: string): Candidate[] {
 // Bumped on every write: storage itself is not reactive.
 const writes = $state({ count: 0 });
 
-/** How many words wait in a project's *Target terms* for a language, whichever corpus is current (reactive). */
-export function waitingCount(project: number, lang: string): number {
+/** The words in a project's *Target terms* for a language, whichever side is current (reactive). */
+export function targetWords(project: number, lang: string): Candidate[] {
   void writes.count;
-  return load(keyFor(project, lang)).length;
+  return load(keyFor(project, lang));
 }
+
+/** How many words wait there. */
+export const waitingCount = (project: number, lang: string): number => targetWords(project, lang).length;
 
 export const basket = $state<{ key: string; items: Candidate[] }>({ key: '', items: [] });
 

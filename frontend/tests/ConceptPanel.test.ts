@@ -1,0 +1,304 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Termbase from '../src/screens/Termbase.svelte';
+import { lastBenchConcept, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
+import { sendToCandidates, syncBasket, type Candidate } from '../src/lib/candidates.svelte';
+import { groupConcepts, suggestions } from '../src/lib/concepts';
+import { corpusStore } from '../src/lib/corpus.svelte';
+import { fmtDateTime, setLang } from '../src/lib/i18n';
+import { messages } from '../src/lib/messages.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
+import { go, route } from '../src/lib/router.svelte';
+import { termStore } from '../src/lib/term.svelte';
+import type { Term } from '../src/lib/types';
+import { project } from './fixtures';
+
+const w = (item: string, freq: number): Candidate => ({
+  item, freq, pos: '', origin: 'frequency', measure: 'frequency', score: freq, example: '',
+});
+const row = (id: number, concept_id: number | null, src_term: string, tgt_term: string, status = 'candidate', over: Partial<Term> = {}): Term => ({
+  id, concept_id, project_id: 7, project: 'Acme', src_lang: 'es', tgt_lang: 'it', src_term, tgt_term, pos: '', status,
+  domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '', origin: 'manual',
+  updated: `2026-01-0${id % 10} 12:00:00`, ...over,
+});
+
+interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
+let calls: Call[];
+let rows: Term[];
+let refusal: { status: number; detail: unknown } | null;
+let compareGate: Promise<void> | null;
+
+const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => structuredClone(body) });
+
+// What the Target corpus holds: hits, docs, domain and base form.
+const MEASURE: Record<string, { base_form: string; hits: number; per_million: number; docs: number; domain: string }> = {
+  protezione: { base_form: 'protezione', hits: 57, per_million: 120.5, docs: 19, domain: 'domain' },
+  assicurazioni: { base_form: 'assicurazione', hits: 3, per_million: 6.2, docs: 2, domain: 'general' },
+};
+const measure = (c: string) => MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found' };
+
+const corpus = (id: number, role: 'source' | 'target') => ({
+  id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id: 7, is_reference: 0, role, docs: 1, tokens: 10,
+});
+
+const basketKey = 'corpora.candidates.7.it';
+const keep = (...words: Candidate[]) => localStorage.setItem(basketKey, JSON.stringify(words));
+
+beforeEach(() => {
+  setLang('en');
+  localStorage.clear();
+  calls = [];
+  refusal = null;
+  compareGate = null;
+  rows = [
+    row(3, 11, 'seguro', 'protezione'), row(7, 11, 'seguro', 'assicurazioni'),
+    row(4, 12, 'protección', 'protezione', 'approved'), row(6, 14, 'arnés', 'imbracatura'),
+  ];
+  corpusStore.list = [corpus(1, 'source'), corpus(2, 'target')];
+  corpusStore.currentId = 1;
+  corpusStore.loaded = true;
+  projectStore.list = [project({ id: 7 })];
+  messages.clear();
+  termStore.open = false;
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    const u = new URL(url, 'http://x');
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ method, path: u.pathname, params: u.searchParams, body });
+    const p = u.pathname;
+    if (p === '/api/terms') return res(200, rows);
+    if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 3, items: [] });
+    let m = /^\/api\/projects\/7\/translations\/(\d+)\/candidates$/.exec(p);
+    if (m && method === 'POST') {
+      if (refusal) return res(refusal.status, { detail: refusal.detail });
+      rows = [...rows, row(100 + calls.length, Number(m[1]), 'seguro', body.candidate)];
+      return res(201, { id: 100 + calls.length, tgt_term: body.candidate, status: 'candidate' });
+    }
+    m = /^\/api\/projects\/7\/translations\/\d+\/candidates\/(\d+)$/.exec(p);
+    if (m) {
+      if (refusal) return res(refusal.status, { detail: refusal.detail });
+      const id = Number(m[1]);
+      if (method === 'DELETE') {
+        rows = rows.filter((r) => r.id !== id);
+        return { ok: true, status: 204, statusText: '', json: async () => null };
+      }
+      rows = rows.map((r) => (r.id === id ? { ...r, status: body.status } : r));
+      return res(200, { candidates: [] });
+    }
+    if (p === '/api/projects/7/compare') {
+      if (compareGate) await compareGate;
+      const found = (body.candidates as string[]).map((c) => ({ candidate: c, total_docs: 41, ...measure(c) }));
+      const total = found.reduce((s, r) => s + r.hits, 0);
+      return res(200, { rows: found.map((r) => ({ ...r, share: total ? r.hits / total : 0 })) });
+    }
+    if (p === '/api/corpora/2/concordance') {
+      const q = u.searchParams.get('q');
+      return res(200, { total: 57, lines: [{ doc_id: 5, doc: 'Guida', pos: 3, left: `prima di ${q}`, node: q, right: 'disponibile' }] });
+    }
+    if (/^\/api\/projects\/7\/translations\/\d+$/.test(p)) return res(200, { entry: { example: '' }, candidates: [] });
+    if (/^\/api\/corpora\/\d+\/parallel$/.test(p)) return res(200, { documents: 0 });
+    return res(404, { detail: 'nope' });
+  }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  corpusStore.list = [];
+  corpusStore.currentId = null;
+  projectStore.list = [];
+  localStorage.clear();
+  syncBasket();
+  go('termbase');
+});
+
+const compareCalls = () => calls.filter((c) => c.path === '/api/projects/7/compare');
+const writes = () => calls.filter((c) => c.method !== 'GET' && c.path !== '/api/projects/7/compare');
+const panel = () => screen.getByRole('heading', { level: 2 }).closest('section') as HTMLElement;
+const table = () => within(panel()).getByRole('table');
+const rowOf = (name: string) =>
+  within(table()).getAllByRole('row').find((r) => within(r).queryByRole('button', { name }))!;
+const box = () => screen.getByRole('textbox', { name: 'Add a translation' }) as HTMLInputElement;
+const status = (term: string) => screen.getByRole('combobox', { name: `Status of ${term}` }) as HTMLSelectElement;
+const enter = async (value: string) => {
+  await fireEvent.input(box(), { target: { value } });
+  await fireEvent.keyDown(box(), { key: 'Enter' });
+};
+
+async function mount(concept: number) {
+  go('termbase', { concept: String(concept) });
+  render(Termbase);
+  await screen.findByRole('heading', { level: 2 });
+}
+
+describe('suggestions', () => {
+  it('orders suggestions: unused first, by frequency; its own translations left out', () => {
+    const words = [w('imbracatura', 34), w('rinvio', 29), w('Protezione', 90), w('sicura', 40)];
+    const cs = groupConcepts([row(3, 11, 'seguro', 'protezione'), row(6, 14, 'arnés', 'imbracatura')], new Map());
+    expect(suggestions(words, cs[0], cs)).toEqual([
+      { item: 'sicura', usedFor: '' }, { item: 'rinvio', usedFor: '' }, { item: 'imbracatura', usedFor: 'arnés' },
+    ]);
+  });
+});
+
+describe('the concept panel: translations', () => {
+  it('measures the translations in the target texts and shows the lines of the first one found', async () => {
+    await mount(11);
+    await waitFor(() => expect(within(rowOf('protezione')).getByText('57')).toBeInTheDocument());
+    expect(compareCalls()[0].body).toEqual({ candidates: ['protezione', 'assicurazioni'] });
+    const top = rowOf('protezione');
+    for (const text of ['120.5', '19/41', '95%', 'domain']) expect(within(top).getByText(text)).toBeInTheDocument();
+    // The base form only when it is not what was typed.
+    expect(within(rowOf('assicurazioni')).getByText('assicurazione')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('disponibile')).toBeInTheDocument());
+    const lines = calls.find((c) => c.path === '/api/corpora/2/concordance')!;
+    expect([lines.params.get('q'), lines.params.get('unit'), lines.params.get('limit')]).toEqual(['protezione', 'lemma', '20']);
+    expect(panel()).not.toHaveTextContent('Saved:');
+  });
+
+  it('shows the lines of the translation clicked, with a way to all of them on the Target side', async () => {
+    await mount(11);
+    await waitFor(() => expect(screen.getByText('disponibile')).toBeInTheDocument());
+    await fireEvent.click(within(table()).getByRole('button', { name: 'assicurazioni' }));
+    await waitFor(() => expect(screen.getByText('prima di assicurazione')).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: 'All lines (57) in the Concordance' }));
+    await waitFor(() => expect(route.screen).toBe('concordance'));
+    expect(route.params).toEqual({ q: 'assicurazione', unit: 'lemma', side: 'target' });
+    expect(corpusStore.currentId).toBe(2);
+  });
+
+  it('says which other terms a translation serves, and opens them', async () => {
+    await mount(11);
+    expect(lastBenchConcept).toBe(11);
+    await fireEvent.click(within(rowOf('protezione')).getByRole('button', { name: /protección/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('protección'));
+    expect(route.params.concept).toBe('12');
+    expect(lastBenchConcept).toBe(12);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).toHaveFocus());
+  });
+
+  it('saves a status at once, with no Save button', async () => {
+    await mount(11);
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Status of protezione' }), { target: { value: 'approved' } });
+    await waitFor(() => expect(calls).toContainEqual(expect.objectContaining({
+      method: 'PATCH', path: '/api/projects/7/translations/11/candidates/3', body: { status: 'approved' } })));
+    expect(screen.queryByRole('button', { name: /save|skip/i })).toBeNull();
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/terms')).toHaveLength(2));
+    // A status is no reason to measure again.
+    expect(compareCalls()).toHaveLength(1);
+  });
+
+  it('puts the status back and says why when it is refused', async () => {
+    await mount(11);
+    refusal = { status: 409, detail: 'Not that one' };
+    await fireEvent.change(status('protezione'), { target: { value: 'approved' } });
+    await waitFor(() => expect(status('protezione').value).toBe('candidate'));
+    expect(messages.current).toMatchObject({ text: 'Not that one', kind: 'err' });
+  });
+
+  it('removes every row of a translation, then measures what is left', async () => {
+    rows.push(row(8, 11, 'cierre', 'Protezione'));
+    await mount(11);
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove protezione' }));
+    await waitFor(() => expect(compareCalls()).toHaveLength(2));
+    expect(writes().map((c) => [c.method, c.path])).toEqual([
+      ['DELETE', '/api/projects/7/translations/11/candidates/3'],
+      ['DELETE', '/api/projects/7/translations/11/candidates/8'],
+    ]);
+    expect(compareCalls()[1].body).toEqual({ candidates: ['assicurazioni'] });
+  });
+
+  it('edits the row of a translation in the term dialog', async () => {
+    await mount(11);
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit assicurazioni' }));
+    expect(termStore.open).toBe(true);
+    expect(termStore).toMatchObject({ editingId: 7 });
+  });
+
+  it('compares only the first 10 translations, and says so', async () => {
+    rows = Array.from({ length: 12 }, (_, i) => row(20 + i, 11, 'seguro', `word${i}`));
+    await mount(11);
+    await waitFor(() => expect(compareCalls()).toHaveLength(1));
+    expect(compareCalls()[0].body!.candidates).toEqual(Array.from({ length: 10 }, (_, i) => `word${i}`));
+    expect(screen.getByText('Only the first 10 translations are compared.')).toBeInTheDocument();
+    expect(within(table()).getAllByRole('row')).toHaveLength(13);
+  });
+
+  it('adds a translation with Enter; a refusal is said in the interface language', async () => {
+    await mount(11);
+    await enter('  sicura ');
+    await waitFor(() => expect(rowOf('sicura')).toBeDefined());
+    expect(writes()[0]).toMatchObject({ method: 'POST', path: '/api/projects/7/translations/11/candidates', body: { candidate: 'sicura' } });
+    expect(box().value).toBe('');
+    refusal = { status: 409, detail: { message: 'x', code: 'candidate_exists' } };
+    await new Promise((r) => setTimeout(r, 0)); // the first add is over
+    await enter('sicura');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That candidate is already there');
+    expect(box().value).toBe('sicura');
+  });
+
+  it('shows where the concept comes from and when it last changed', async () => {
+    rows[1] = { ...rows[1], origin: 'keyness' };
+    await mount(11);
+    expect(within(panel()).getByText('Origin: manual, keyness')).toBeInTheDocument();
+    expect(within(panel()).getByText(`Modified: ${fmtDateTime('2026-01-07 12:00:00')}`)).toBeInTheDocument();
+  });
+});
+
+describe('the concept panel: suggestions', () => {
+  it('offers the Target terms, and adds the one clicked', async () => {
+    keep(w('imbracatura', 34), w('sicura', 40), w('protezione', 90));
+    await mount(11);
+    const offered = within(screen.getByRole('group', { name: 'From your Target terms: click to add' })).getAllByRole('button');
+    expect(offered.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['+ sicura', '+ imbracatura used for arnés']);
+    await fireEvent.click(offered[0]);
+    await waitFor(() => expect(writes()[0]).toMatchObject({
+      method: 'POST', path: '/api/projects/7/translations/11/candidates', body: { candidate: 'sicura' },
+    }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '+ sicura' })).toBeNull());
+  });
+
+  it('shows a word saved while the panel is open', async () => {
+    await mount(11);
+    corpusStore.currentId = 2;
+    sendToCandidates([w('rinvio', 29)]);
+    expect(await screen.findByRole('button', { name: '+ rinvio' })).toBeInTheDocument();
+  });
+
+  it('says how to get suggestions when there are none, with a way to the Target word list', async () => {
+    await mount(11);
+    expect(screen.getByText('No suggestions yet. Save words with “→ Terms” on the Target side and they appear here.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Target word list' })).toHaveAttribute('href', '#/frequency?side=target');
+  });
+});
+
+describe('the concept panel: edges', () => {
+  it('offers nothing that needs a concept for a row without one', async () => {
+    rows = [row(9, null, 'clavo', 'chiodo')];
+    keep(w('sicura', 40));
+    setLastBenchConcept(11);
+    await mount(-9);
+    await waitFor(() => expect(compareCalls()).toHaveLength(1));
+    expect(within(table()).getByText('Candidate')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit chiodo' })).toBeInTheDocument();
+    for (const name of ['Remove chiodo', '+ sicura']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(within(panel()).queryByRole('combobox')).toBeNull();
+    expect(within(panel()).queryByRole('textbox')).toBeNull();
+    expect(lastBenchConcept).toBe(11);
+    expect(calls.some((c) => c.path.includes('-9'))).toBe(false);
+  });
+
+  it('ignores what arrives for a concept no longer shown', async () => {
+    let answer!: () => void;
+    compareGate = new Promise((r) => (answer = r));
+    await mount(11);
+    await waitFor(() => expect(compareCalls()).toHaveLength(1));
+    compareGate = null;
+    await fireEvent.click(screen.getByRole('button', { name: 'arnés' }));
+    await waitFor(() => expect(compareCalls()).toHaveLength(2));
+    answer();
+    await new Promise((r) => setTimeout(r, 0));
+    // The first concept's lines are never asked for.
+    expect(calls.filter((c) => c.path === '/api/corpora/2/concordance')).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('arnés');
+  });
+});

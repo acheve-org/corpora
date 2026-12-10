@@ -75,6 +75,7 @@ beforeEach(() => {
     if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 3 } : { detail: 'refused' });
     if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
     if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+    if (p === '/api/projects/7/compare') return res(200, { rows: [] });
     return res(404, { detail: 'nope' });
   }));
 });
@@ -92,7 +93,8 @@ afterEach(() => {
 });
 
 const listCalls = () => calls.filter((c) => c.path === '/api/terms' && c.method === 'GET');
-const writes = () => calls.filter((c) => c.method !== 'GET');
+// The panel's comparison is a POST that only reads.
+const writes = () => calls.filter((c) => c.method !== 'GET' && !c.path.endsWith('/compare'));
 const bodyRows = () => screen.queryAllByRole('row').slice(1);
 /** The first source term of each row shown. */
 const firstTerms = () => bodyRows().map((r) => r.querySelector('button')!.textContent!.trim());
@@ -346,7 +348,8 @@ describe('Termbase: the panel', () => {
     __setViewportForTests({ stacked: true });
     await mount();
     await open('seguro');
-    expect(screen.queryByRole('table')).toBeNull();
+    // The list is gone from view (the panel has a table of its own).
+    expect(screen.queryByRole('checkbox', { name: 'Select seguro' })).toBeNull();
     expect(screen.queryByRole('toolbar')).toBeNull();
     await open('Back');
     expect(panelHeading()).toBeNull();

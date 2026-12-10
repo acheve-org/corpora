@@ -1,3 +1,4 @@
+import type { Candidate } from './candidates.svelte';
 import type { openTerm } from './term.svelte';
 import type { Term } from './types';
 
@@ -132,6 +133,23 @@ export function sortConcepts(concepts: Concept[], key: SortKey): Concept[] {
     updated: (a, b) => b.updated.localeCompare(a.updated) || byTerm(a, b),
   };
   return [...concepts].sort(compare[key]);
+}
+
+/**
+ * The words of *Target terms* that could translate `concept`: all but its own translations (any case). `usedFor` is the
+ * first term of another concept already translated by the word. Unused words come first, then the most frequent.
+ */
+export function suggestions(words: Candidate[], concept: Concept, all: Concept[]): { item: string; usedFor: string }[] {
+  const has = (c: Concept, key: string) => c.translations.some((x) => x.key === key);
+  return words
+    .filter((w) => !has(concept, w.item.toLowerCase()))
+    .map((w) => ({
+      item: w.item,
+      freq: w.freq ?? 0,
+      usedFor: all.find((c) => c.id !== concept.id && has(c, w.item.toLowerCase()))?.terms[0] ?? '',
+    }))
+    .sort((a, b) => Number(!!a.usedFor) - Number(!!b.usedFor) || b.freq - a.freq)
+    .map(({ item, usedFor }) => ({ item, usedFor }));
 }
 
 /** What the term dialog needs to edit a row. */
