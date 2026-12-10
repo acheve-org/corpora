@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { openScreen, railStep, startProject } from './helpers';
+import { createProject, openScreen, pickProject, railStep, startProject, unique } from './helpers';
 
 // Words chosen to lemmatise predictably with the small (sm) spaCy models the e2e run uses: "portaledge" and
 // "tenda pensile" keep their written forms as lemmas in context (it_core_news_sm turns "amaca" into "amaco" in
@@ -83,4 +83,49 @@ test('settle a term: compare translations in the target documents, approve one, 
   await expect(steps.getByRole('listitem', { name: 'Texts' })).toContainText('1 document to translate');
   await expect(steps.getByRole('listitem', { name: 'Terminology' })).toContainText(`1 entry, 1 settled · ${TARGET.length} target documents`);
   await expect(steps.getByRole('listitem', { name: 'Validate' })).toContainText('No saved validation yet');
+});
+
+// The list beside the panel at 1400px, and a phone: neither is wide enough for the table's columns.
+test('a translation\'s status, edit and remove are in view without scrolling sideways', async ({ page }) => {
+  const name = unique('Narrow');
+  const project = await createProject(page.request, { name });
+  for (const src_term of ['hamaca de pared', 'plataforma colgante']) {
+    const made = await page.request.post('/api/terms', {
+      data: { project_id: project.id, src_term, tgt_term: 'tenda pensile da parete' },
+    });
+    expect(made.ok(), await made.text()).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/#/projects');
+  await page.reload();
+  await pickProject(page, name);
+  await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
+  await openScreen(page, 'Terms & translations');
+  await page.getByRole('button', { name: 'hamaca de pared', exact: true }).click();
+  const heading = page.getByRole('heading', { level: 2, name: 'hamaca de pared' });
+  await expect(heading).toBeVisible();
+  const panel = page.locator('section').filter({ has: heading });
+  const controls = [
+    panel.getByRole('combobox', { name: 'Status of tenda pensile da parete' }),
+    panel.getByRole('button', { name: 'Edit tenda pensile da parete' }),
+    panel.getByRole('button', { name: 'Remove tenda pensile da parete' }),
+  ];
+
+  for (const width of [1400, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    // Measure only once the panes follow the new width: below 900px the panel takes the list's place, with Back.
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible({ visible: width < 900 });
+    await expect(panel.getByRole('button', { name: 'Same meaning?' })).toBeVisible();
+    const edge = await panel.boundingBox();
+    for (const control of controls) {
+      const box = await control.boundingBox();
+      expect(box!.x, `left edge at ${width}px`).toBeGreaterThanOrEqual(edge!.x);
+      expect(box!.x + box!.width, `right edge at ${width}px`).toBeLessThanOrEqual(Math.min(edge!.x + edge!.width, width));
+    }
+    const hidden = await panel.getByRole('table').evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+    expect(hidden, `sideways scroll at ${width}px`).toBe(0);
+    // Nor does a cell spill onto the next line.
+    const spilled = await panel.getByRole('cell').evaluateAll((cells) => cells.filter((c) => c.scrollHeight > c.clientHeight + 1).length);
+    expect(spilled, `overflowing cells at ${width}px`).toBe(0);
+  }
 });

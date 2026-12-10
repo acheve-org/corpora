@@ -169,25 +169,28 @@
 
 {#if concept.translations.length}
   <div class="scroll">
-    <table class:busy={comparing}>
-      <thead>
-        <tr>
-          <th>{t('tr.col.translation')}</th>
-          <th class="num">{t('tr.col.hits')}</th>
-          <th class="num">{t('tr.col.docs')}</th>
-          <th>{t('tr.col.share')}</th>
-          <th>{t('tr.col.domain')}</th>
-          <th>{t('tr.col.also')}</th>
-          <th>{t('tr.col.status')}</th>
-          <th><span class="sr-only">{t('tr.col.actions')}</span></th>
+    <!-- The roles say what the elements do already: restated because the narrow layout changes their `display`,
+         which makes some browsers forget that this is a table. -->
+    <!-- svelte-ignore a11y_no_redundant_roles -->
+    <table class:busy={comparing} role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader">{t('tr.col.translation')}</th>
+          <th role="columnheader" class="num">{t('tr.col.hits')}</th>
+          <th role="columnheader" class="num">{t('tr.col.docs')}</th>
+          <th role="columnheader">{t('tr.col.share')}</th>
+          <th role="columnheader">{t('tr.col.domain')}</th>
+          <th role="columnheader">{t('tr.col.also')}</th>
+          <th role="columnheader">{t('tr.col.status')}</th>
+          <th role="columnheader"><span class="sr-only">{t('tr.col.actions')}</span></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {#each concept.translations as x, i (x.key)}
           {@const r = measured.get(x.key)}
           {@const also = others(x.key)}
-          <tr class:shown={shownKey === x.key}>
-            <td>
+          <tr role="row" class:shown={shownKey === x.key}>
+            <td role="cell" class="name">
               <button type="button" class="cname" aria-pressed={shownKey === x.key} onclick={() => (shownKey = x.key)}
                 >{x.term}</button
               >
@@ -196,26 +199,28 @@
               {/if}
             </td>
             {#if i >= MAX_CANDIDATES}
-              <td class="num muted" colspan="3">—</td>
+              <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>—</td>
             {:else if !r}
-              <td class="num muted" colspan="3">…</td>
+              <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>…</td>
             {:else if r.hits === 0}
-              <td colspan="3">
+              <td role="cell" class="none" colspan="3">
                 <span class="nf">{t('tr.notFound')}</span>
                 <span class="hint">{t('tr.notFoundHint')}</span>
               </td>
             {:else}
-              <td class="num"><span>{fmt(r.hits)}</span> · <span class="muted">{fmt(r.per_million)}</span></td>
-              <td class="num">{fmt(r.docs)}/{fmt(r.total_docs)}</td>
-              <td>
+              <td role="cell" class="num" data-label={t('tr.col.hits')}
+                ><span>{fmt(r.hits)}</span> · <span class="muted">{fmt(r.per_million)}</span></td
+              >
+              <td role="cell" class="num" data-label={t('tr.col.docs')}>{fmt(r.docs)}/{fmt(r.total_docs)}</td>
+              <td role="cell" data-label={t('tr.col.share')}>
                 <span class="share">
                   <span class="sbar" aria-hidden="true"><span style:width="{r.share * 100}%"></span></span>
                   <span>{percent(r.share)}</span>
                 </span>
               </td>
             {/if}
-            <td>{#if r}<span class="verdict {r.domain.replace(/ /g, '-')}">{t(verdictKey(r.domain))}</span>{/if}</td>
-            <td>
+            <td role="cell" data-label={r ? t('tr.col.domain') : undefined}>{#if r}<span class="verdict {r.domain.replace(/ /g, '-')}">{t(verdictKey(r.domain))}</span>{/if}</td>
+            <td role="cell" class="uses" data-label={t('tr.col.also')}>
               {#each also as c (c.id)}
                 <span class="other">
                   <button type="button" class="cname also" id="{uid}-also-{i}-{c.id}" onclick={() => onopen(c.id)}>
@@ -235,7 +240,7 @@
                 <span class="muted">—</span>
               {/each}
             </td>
-            <td>
+            <td role="cell" class="status" data-label={t('tr.col.status')}>
               {#if editable}
                 <select
                   value={x.status}
@@ -248,7 +253,7 @@
                 {t(`badge.${x.status}`)}
               {/if}
             </td>
-            <td class="tools">
+            <td role="cell" class="tools">
               <button
                 type="button"
                 class="icon"
@@ -328,8 +333,9 @@
     color: var(--muted);
     font-size: var(--fs-small);
   }
-  /* The panel is narrow: the table scrolls inside it. */
+  /* The table's layout follows the width of the panel, not of the window (see the container query below). */
   .scroll {
+    container-type: inline-size;
     overflow-x: auto;
   }
   table {
@@ -368,9 +374,9 @@
   }
   .other {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s-2);
-    white-space: nowrap;
   }
   .same {
     height: auto;
@@ -455,6 +461,63 @@
     background: transparent;
     border: 1px dashed var(--accent);
     border-radius: 999px; /* literal: a pill */
+  }
+  /* Too narrow for the columns: each translation is a block, its values labelled with the column names and in the
+     table's order, with the status and the buttons on its last line. */
+  @container (max-width: 64rem) {
+    table,
+    tbody {
+      display: block;
+    }
+    /* Out of sight, still the names of the columns to a screen reader. */
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--s-1) var(--s-3);
+      padding: var(--s-2);
+      border-bottom: 1px solid var(--line);
+    }
+    tr.shown {
+      background: var(--panel);
+    }
+    td {
+      min-width: 0;
+      height: auto; /* a row's height is the table's business: here it would let wrapped content spill */
+      padding: 0;
+      border: none;
+      overflow-wrap: anywhere;
+    }
+    td[data-label]::before {
+      /* The empty alternative text: a screen reader has the column's name already. */
+      content: attr(data-label) / '';
+      margin-right: var(--s-1);
+      color: var(--muted);
+      font-size: var(--fs-small);
+      font-weight: normal;
+    }
+    .name,
+    .none,
+    .uses {
+      flex-basis: 100%;
+    }
+    .share {
+      display: inline-flex;
+    }
+    .sbar {
+      flex: none;
+      width: 3rem;
+    }
+    .tools {
+      margin-left: auto;
+    }
   }
   .add {
     width: 100%;
