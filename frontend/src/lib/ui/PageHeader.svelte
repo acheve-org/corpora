@@ -44,6 +44,10 @@
         return { name: t('where.target-analysis'), of: languageName(tgt), screen };
       case 'target-terms':
         return { name: t('nav.candidates'), of: languageName(tgt) };
+      case 'source-dropped':
+        return { name: t('where.source-dropped'), of: languageName(src) };
+      case 'target-dropped':
+        return { name: t('where.target-dropped'), of: languageName(tgt) };
       case 'entries':
       case 'translations':
         return { name: t('tree.termbase'), of: pair, screen };

@@ -288,6 +288,8 @@ describe('areaHref', () => {
     expect(areaHref('target-documents')).toBe('#/sources?side=target');
     expect(areaHref('target-terms')).toBe('#/candidates?side=target');
     expect(areaHref('entries')).toBe('#/termbase');
+    expect(areaHref('source-dropped')).toBe('#/dropped?side=source');
+    expect(areaHref('target-dropped')).toBe('#/dropped?side=target');
     go('concordance', { side: 'target', q: 'sosta' });
     go('ngrams', { side: 'source' });
     go('sources', { side: 'target' });

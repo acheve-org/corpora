@@ -70,9 +70,11 @@ The rail lists step 3's areas as a tree, grouped by side:
 | Group | Area | Screens |
 |---|---|---|
 | *Source · es* | *Analysis* | Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms |
+| | *Dropped words* (with their number) | The Source side's [stop list](termbase.md#reviewing-candidates) |
 | *Target · it* | *Documents* (with their number) | The Target side's *Sources*, with *Add documents* and *Read* |
 | | *Analysis* | The same tools |
 | | *Terms* (with the number of words waiting) | *Target terms* |
+| | *Dropped words* (with their number) | The Target side's stop list |
 | *Termbase* | *Entries* | The termbase |
 | | *Translations* (*settled/total*) | The [bench](termbase.md#translations) |
 
@@ -81,7 +83,7 @@ The rail lists step 3's areas as a tree, grouped by side:
 - The Source documents belong to step 2 only. Step 3 remembers its last side separately from step 2, which is always
   the Source side.
 - A line above the work area names the place: *Source analysis · Spanish › Frequency list*, *Target documents ·
-  Italian*, *Target terms · Italian*, *Termbase · es → it › Entries*. The context header gets a top edge in the group's
+  Italian*, *Target terms · Italian*, *Source dropped words · Spanish*, *Termbase · es → it › Entries*. The context header gets a top edge in the group's
   colour (teal for Source, coral for Target, amber for Termbase). On *Add documents* and *Read* the back link takes
   the line's place, and *Documents* stays marked in the tree.
 

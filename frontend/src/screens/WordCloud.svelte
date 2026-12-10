@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from '../lib/api';
+  import { isDropped } from '../lib/candidates.svelte';
   import { scopeParams } from '../lib/corpus.svelte';
   import { layoutCloud, type CloudItem } from '../lib/cloud';
+  import { droppedWords, loadDropped } from '../lib/dropped.svelte';
   import { initialParams, keynessMemo, toInt, useRunner } from '../lib/explore.svelte';
   import { t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -43,6 +45,12 @@
     { value: 'keyness', label: t('ex.cloud.src.keyness') },
   ]);
 
+  /** How many rows to ask for so that `n` are left once the dropped ones are out (the server's own ceiling). */
+  async function withDropped(id: number, n: number): Promise<number> {
+    await loadDropped(id);
+    return Math.min(n + (droppedWords(id)?.length ?? 0), 3000);
+  }
+
   function run(): void {
     const n = toInt(count, 80, 10, 200);
     count = n;
@@ -55,15 +63,19 @@
         return;
       }
       load = async (id) => {
-        const rows = await get<KeynessRow[]>(`/api/corpora/${id}/keyness`, { ...memo, pos: p, limit: n, ...scopeParams() });
-        return rows.filter((r) => r.ll > 0).map((r) => ({ word: r.item, weight: r.ll }));
+        const scope = scopeParams();
+        const limit = await withDropped(id, n);
+        const rows = await get<KeynessRow[]>(`/api/corpora/${id}/keyness`, { ...memo, pos: p, limit, ...scope });
+        return rows.filter((r) => r.ll > 0 && !isDropped(r)).slice(0, n).map((r) => ({ word: r.item, weight: r.ll }));
       };
     } else {
       load = async (id) => {
+        const scope = scopeParams();
+        const limit = await withDropped(id, n);
         const rows = await get<FrequencyRow[]>(`/api/corpora/${id}/frequency`, {
-          pos: p, exclude_stop: true, limit: n, min_freq: 1, ...scopeParams(),
+          pos: p, exclude_stop: true, limit, min_freq: 1, ...scope,
         });
-        return rows.map((r) => ({ word: r.item, weight: r.freq }));
+        return rows.filter((r) => !isDropped(r)).slice(0, n).map((r) => ({ word: r.item, weight: r.freq }));
       };
     }
     runner.exec(load, (r) => {

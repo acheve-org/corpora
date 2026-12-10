@@ -5,7 +5,7 @@
   import { t } from '../lib/i18n';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
-  import DroppedWords from '../lib/ui/DroppedWords.svelte';
+  import DroppedLink from '../lib/ui/DroppedLink.svelte';
   import ReviewActions from '../lib/ui/ReviewActions.svelte';
   import ReviewControls from '../lib/ui/ReviewControls.svelte';
   import ReviewStatus from '../lib/ui/ReviewStatus.svelte';
@@ -148,7 +148,7 @@
     emptyText={shown.length ? t('ex.noFilterMatch') : t('common.noResults')}
   />
 </div>
-{#if review}<DroppedWords />{/if}
+{#if review}<DroppedLink />{/if}
 
 <style>
   .strip {

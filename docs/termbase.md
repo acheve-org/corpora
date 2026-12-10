@@ -32,14 +32,14 @@ An entry is a (source term, translation) pair.
 
 ## Reviewing candidates
 
-Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides.
+Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides. The *Word cloud* and *Related terms* always leave dropped words out.
 
 | Control | Behaviour |
 |---|---|
 | **In termbase** badge | Single words match by lemma, phrases by word forms. Any status counts. |
 | *Only not in termbase* | Hides terms already present. |
 | **Drop** | Adds to the project's stop list (per project and language, case-insensitive: a project has one per side). Hidden in that project only. |
-| *Show dropped*, **Restore** | Undo, here or in *Dropped words (n)*, a closed section under each table and under *Target terms*. |
+| *Show dropped*, **Restore** | Undo, here or on *Dropped words*, one list per side (newest first, with a filter), reached from the tree or from the *Dropped words (n) →* link under each table. |
 | **→ Terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
 | **Accept** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). |
 

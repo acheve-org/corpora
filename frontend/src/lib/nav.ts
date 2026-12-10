@@ -29,10 +29,10 @@ export const ANALYSIS_TOOLS: readonly ScreenId[] = [
 ];
 
 /** Step 3's tools on the Source side (the texts to translate). */
-export const SOURCE_TOOLS: readonly ScreenId[] = ANALYSIS_TOOLS;
+export const SOURCE_TOOLS: readonly ScreenId[] = [...ANALYSIS_TOOLS, 'dropped'];
 
-/** Step 3's tools on the Target side: its documents first (the Sources screen for that side), *Target terms* last. */
-export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...ANALYSIS_TOOLS, 'candidates'];
+/** Step 3's tools on the Target side: its documents first (the Sources screen for that side), then *Target terms*. */
+export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...ANALYSIS_TOOLS, 'candidates', 'dropped'];
 
 /** Step 3's screens that cover both sides. */
 export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];
@@ -44,14 +44,15 @@ export const SIDED_SCREENS: readonly ScreenId[] = [
 
 /** A place in step 3: what the rail's tree links to. */
 export type AreaId =
-  | 'source-analysis' | 'target-documents' | 'target-analysis' | 'target-terms' | 'entries' | 'translations';
+  | 'source-analysis' | 'source-dropped' | 'target-documents' | 'target-analysis' | 'target-terms' | 'target-dropped'
+  | 'entries' | 'translations';
 
 export type GroupId = 'source' | 'target' | 'termbase';
 
 /** Step 3's areas, grouped by side, in the tree's order. */
 export const AREA_GROUPS: readonly { id: GroupId; areas: readonly AreaId[] }[] = [
-  { id: 'source', areas: ['source-analysis'] },
-  { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms'] },
+  { id: 'source', areas: ['source-analysis', 'source-dropped'] },
+  { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
   { id: 'termbase', areas: ['entries', 'translations'] },
 ];
 
@@ -117,6 +118,7 @@ export function areaOf(screen: ScreenId, side: Side): AreaId | null {
   if (screen === 'termbase') return 'entries';
   if (screen === 'translations') return 'translations';
   if (ANALYSIS_TOOLS.includes(screen)) return side === 'target' ? 'target-analysis' : 'source-analysis';
+  if (screen === 'dropped') return side === 'target' ? 'target-dropped' : 'source-dropped';
   if (side !== 'target') return null;
   if (screen === 'candidates') return 'target-terms';
   return SOURCES_PAGES.includes(screen) ? 'target-documents' : null;

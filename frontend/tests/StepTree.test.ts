@@ -1,8 +1,10 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StepTree from '../src/lib/ui/StepTree.svelte';
-import { removeCandidates, sendToCandidates, syncBasket, type Candidate } from '../src/lib/candidates.svelte';
+import {
+  removeCandidates, sendToCandidates, STOPLIST_CHANGED, syncBasket, type Candidate,
+} from '../src/lib/candidates.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { setLang } from '../src/lib/i18n';
 import { progressStore } from '../src/lib/progress.svelte';
@@ -47,9 +49,9 @@ describe('StepTree', () => {
     render(StepTree);
     expect(names('Source · es')).toEqual([
       'Analysis', 'Frequency list', 'Concordance', 'Collocations', 'N-grams', 'Dispersion plot', 'Keyness',
-      'Word cloud', 'Related terms',
+      'Word cloud', 'Related terms', 'Dropped words',
     ]);
-    expect(group('Target · it').getAllByRole('link')).toHaveLength(3); // closed analysis
+    expect(group('Target · it').getAllByRole('link')).toHaveLength(4); // closed analysis
     expect(group('Termbase').getByRole('link', { name: 'Entries' })).toHaveAttribute('href', '#/termbase');
   });
 
@@ -59,7 +61,7 @@ describe('StepTree', () => {
     const analysis = group('Target · it').getByRole('link', { name: 'Analysis' });
     const nested = within(analysis.closest('li')!).getByRole('list');
     expect(within(nested).getAllByRole('listitem')).toHaveLength(8);
-    expect(group('Source · es').getAllByRole('link').map((a) => a.textContent!.trim())).toEqual(['Analysis']);
+    expect(names('Source · es')).toEqual(['Analysis', 'Dropped words']);
   });
 
   it('marks only the current place', async () => {
@@ -121,6 +123,25 @@ describe('StepTree', () => {
     expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
   });
 
+  it('counts each side\'s dropped words, and follows the stop list', async () => {
+    let source = [{ term: 'plazo', created: '' }, { term: 'obra', created: '' }];
+    vi.stubGlobal('fetch', async (path: string) => ({
+      ok: true, status: 200, statusText: 'ok', json: async () => (path.includes('/corpora/1/') ? source : []),
+    }));
+    go('dropped', { side: 'target' });
+    render(StepTree);
+    expect(await group('Source · es').findByRole('link', { name: 'Dropped words 2' })).toHaveAttribute(
+      'href',
+      '#/dropped?side=source',
+    );
+    expect(current()).toHaveLength(1);
+    expect(group('Target · it').getByRole('link', { name: 'Dropped words' })).toBe(current()[0]);
+    source = [...source, { term: 'fianza', created: '' }];
+    window.dispatchEvent(new CustomEvent(STOPLIST_CHANGED));
+    expect(await group('Source · es').findByRole('link', { name: 'Dropped words 3' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('works with no project', () => {
     projectStore.list = [];
     corpusStore.list = [];
@@ -128,8 +149,8 @@ describe('StepTree', () => {
     go('termbase');
     render(StepTree);
     expect(screen.getAllByRole('group')).toHaveLength(3);
-    expect(names('Source')).toEqual(['Analysis']);
-    expect(names('Target')).toEqual(['Documents', 'Analysis', 'Terms']);
+    expect(names('Source')).toEqual(['Analysis', 'Dropped words']);
+    expect(names('Target')).toEqual(['Documents', 'Analysis', 'Terms', 'Dropped words']);
     expect(names('Termbase')).toEqual(['Entries', 'Translations']);
   });
 
@@ -139,10 +160,10 @@ describe('StepTree', () => {
     setLang('es');
     await tick();
     expect(names('Base terminológica')).toEqual(['Entradas', 'Traducciones']);
-    expect(names('Destino · it')).toEqual(['Documentos 31', 'Análisis', 'Términos']);
+    expect(names('Destino · it')).toEqual(['Documentos 31', 'Análisis', 'Términos', 'Palabras descartadas']);
     setLang('it');
     await tick();
     expect(names('Base terminologica')).toEqual(['Voci', 'Traduzioni']);
-    expect(names('Arrivo · it')).toEqual(['Documenti 31', 'Analisi', 'Termini']);
+    expect(names('Arrivo · it')).toEqual(['Documenti 31', 'Analisi', 'Termini', 'Parole scartate']);
   });
 });
