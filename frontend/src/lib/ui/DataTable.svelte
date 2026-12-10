@@ -494,7 +494,8 @@
   .body.selected .pin {
     background: var(--accent-soft);
   }
-  /* the pinned cells would paint over the grid's focus outline: draw its right and bottom edges on them */
+  /* the pinned cells would paint over the grid's focus outline: draw its right and bottom edges on them. In a virtual
+     table the last child is the bottom spacer only while the grid's bottom is out of view; at the end it is a row. */
   .grid:focus-visible .pin:last-child {
     box-shadow: inset -2px 0 0 var(--accent);
   }

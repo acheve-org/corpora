@@ -12,7 +12,7 @@ export interface Flagged {
   dropped?: boolean;
 }
 
-/** A target-language word kept in *Target terms* ("→ Target terms"). */
+/** A target-language word kept in *Target terms* ("→ Terms" on a row). */
 export interface Candidate {
   item: string;
   pos: string;

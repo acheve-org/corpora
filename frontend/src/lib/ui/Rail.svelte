@@ -117,7 +117,6 @@
         title={t(s.label)}
         data-step={s.id}
         aria-current={active !== s.id ? undefined : s.id === 'termbase' ? 'true' : 'page'}
-        aria-expanded={viewport.stacked && s.id === 'termbase' ? over : undefined}
         onclick={s.id === 'termbase' ? () => (over = viewport.stacked) : undefined}
       >
         <!-- The name first (then "done", then the progress): shown as number, icon, name. -->

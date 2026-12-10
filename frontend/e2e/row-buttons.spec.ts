@@ -79,8 +79,8 @@ test('at 1280x800 every row button on the Target side is in view without scrolli
   await openScreen(page, 'Frequency list', 'target');
   await page.getByRole('button', { name: 'Show', exact: true }).click();
   const grid = page.getByRole('grid');
-  // Add as candidate for…, → Target terms, Drop, and Correct… (the lemma).
-  const send = grid.getByRole('button', { name: '→ Target terms' });
+  // Add as candidate for…, → Terms, Drop, and Correct… (the lemma).
+  const send = grid.getByRole('button', { name: '→ Terms' });
   await expect(send.first()).toBeVisible();
   for (const code of ['EN', 'ES', 'IT'] as const) {
     await setInterfaceLanguage(page, code);

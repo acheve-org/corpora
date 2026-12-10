@@ -9,6 +9,7 @@ import {
 } from '../src/lib/candidates.svelte';
 import { addToChosen, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
+import { setLang, t } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { termStore } from '../src/lib/term.svelte';
@@ -154,21 +155,37 @@ describe('the row actions of an analysis table', () => {
     expect(addButton()).toBeInTheDocument();
   });
 
-  it('the Source side has no → Target terms button', () => {
+  it('the Source side has no → Terms button', () => {
     render(ReviewActions, props);
     expect(names()).toEqual(['+ Term', 'Drop']);
   });
 
-  it('the Target side has Add as candidate for…, → Target terms and Drop', () => {
+  it('the Target side has Add as candidate for…, → Terms and Drop', () => {
     corpusStore.currentId = 2;
     render(ReviewActions, props);
-    // Short on the row, in full as the accessible name; the tooltip says what each does.
+    // Short on the row; the candidate button is named in full, and the tooltips say what each does.
     expect(names()).toEqual(['Candidate for…', '→ Terms', 'Drop']);
     expect(screen.getByRole('button', { name: 'Add as candidate for…' })).toHaveAttribute('title', 'Add as candidate for…');
-    expect(screen.getByRole('button', { name: '→ Target terms' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '→ Terms' })).toHaveAttribute(
       'title',
       'Keep this word in Target terms to review it later',
     );
+  });
+
+  it.each(['en', 'es', 'it'] as const)('%s: each button name contains the text it shows (label in name)', (lang) => {
+    corpusStore.currentId = 2;
+    setLang(lang);
+    try {
+      render(ReviewActions, props);
+      for (const button of screen.getAllByRole('button')) {
+        const shown = button.textContent!.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        expect(button).toHaveAccessibleName(new RegExp(shown, 'i'));
+      }
+      // The empty Target terms page names the button as the rows show it.
+      expect(t('cand.emptyHint')).toContain(t('cand.sendShort'));
+    } finally {
+      setLang('en');
+    }
   });
 });
 

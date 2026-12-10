@@ -162,6 +162,8 @@ describe('Rail', () => {
 
     const step3 = () => screen.getByRole('link', { name: 'Terminology' });
     const tree = () => screen.queryByRole('group', { name: 'Termbase' });
+    /** Open over the page. */
+    const isOver = () => document.querySelector('.rail')!.classList.contains('over');
 
     /** Opens the rail over the page from step 3. */
     async function open(): Promise<void> {
@@ -173,10 +175,11 @@ describe('Rail', () => {
       go('keyness');
       render(Rail);
       expect(tree()).toBeNull();
-      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+      expect(isOver()).toBe(false);
       await open();
-      expect(step3()).toHaveAttribute('aria-expanded', 'true');
-      // Step 3 again keeps it open.
+      expect(isOver()).toBe(true);
+      // Not a disclosure: step 3 again keeps it open, so it announces no expanded state.
+      expect(step3()).not.toHaveAttribute('aria-expanded');
       await fireEvent.click(step3());
       await new Promise((r) => setTimeout(r, 10));
       expect(tree()).not.toBeNull();
@@ -188,7 +191,7 @@ describe('Rail', () => {
       await fireEvent.click(screen.getByRole('link', { name: 'Validate' }));
       await waitFor(() => expect(route.screen).toBe('validate'));
       expect(tree()).toBeNull();
-      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+      expect(isOver()).toBe(false);
     });
 
     it('narrow: choosing a tool closes the rail', async () => {
@@ -230,14 +233,14 @@ describe('Rail', () => {
       await open();
       go('validate');
       await tick();
-      expect(step3()).toHaveAttribute('aria-expanded', 'false');
+      expect(isOver()).toBe(false);
     });
 
     it('narrow: step 3 chosen from another step opens the rail', async () => {
       go('validate');
       render(Rail);
       await open();
-      expect(step3()).toHaveAttribute('aria-expanded', 'true');
+      expect(isOver()).toBe(true);
     });
 
     it('narrow: choosing another step closes the rail', async () => {
@@ -245,7 +248,7 @@ describe('Rail', () => {
       render(Rail);
       await open();
       await fireEvent.click(screen.getByRole('link', { name: 'Texts' }));
-      await waitFor(() => expect(step3()).toHaveAttribute('aria-expanded', 'false'));
+      await waitFor(() => expect(isOver()).toBe(false));
     });
 
     it('narrow: Escape closes it and focuses step 3', async () => {
@@ -309,7 +312,7 @@ describe('Rail', () => {
       await open();
       __setViewportForTests({ stacked: false });
       await tick();
-      expect(step3()).not.toHaveAttribute('aria-expanded');
+      expect(isOver()).toBe(false);
       __setViewportForTests({ stacked: true });
       await tick();
       expect(tree()).toBeNull();

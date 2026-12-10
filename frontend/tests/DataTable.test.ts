@@ -22,6 +22,8 @@ const header = (name: string) => screen.getByRole('columnheader', { name });
 const grid = () => screen.getByRole('grid');
 
 describe('DataTable', () => {
+  afterEach(() => __setViewportForTests({ narrow: false }));
+
   it('sorts numbers numerically, then desc, then restores original order', async () => {
     render(DataTable<R>, { columns, rows: mk(['a', 'b', 'c'], [10, 9, 100]), rowKey });
     expect(texts(1)).toEqual(['10', '9', '100']);
@@ -53,7 +55,6 @@ describe('DataTable', () => {
     __setViewportForTests({ narrow: true });
     await tick();
     expect(cells().some((c) => c.classList.contains('pin'))).toBe(false);
-    __setViewportForTests({ narrow: false });
   });
 
   it('sorts strings accent-insensitively', async () => {
@@ -318,6 +319,16 @@ describe('DataTable fit mode', () => {
 });
 
 describe('DataTable virtual scrolling', () => {
+  // The pinned cells draw the focus outline's bottom edge with `.body:last-child`.
+  it('ends with a row, not a spacer, once the last row is reached', async () => {
+    render(DataTable<R>, { columns, rows: mk(Array.from({ length: 1000 }, (_, i) => `w${i}`)), rowKey });
+    expect(grid().lastElementChild).toHaveClass('spacer');
+    await fireEvent.keyDown(grid(), { key: 'End' });
+    await tick();
+    expect(grid().lastElementChild).toHaveClass('body');
+    expect(grid().lastElementChild).toHaveAttribute('aria-rowindex', '1001');
+  });
+
   const big = (n: number): R[] => Array.from({ length: n }, (_, i) => ({ id: i, word: `w${String(i).padStart(5, '0')}`, n: i }));
   const dt = () => document.querySelector('.dt') as HTMLElement;
   const spacers = () => [...document.querySelectorAll<HTMLElement>('.spacer')].map((e) => parseFloat(e.style.height));
