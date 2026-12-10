@@ -45,7 +45,7 @@
   const shown = $derived(visible(rows));
 
   const columns = $derived<Column<Row>[]>([
-    { key: '_status', label: t('cand.col.status'), sortable: false, width: '11.5rem',
+    { key: '_status', label: t('cand.col.status'), sortable: false, width: '13rem',
       value: (r) => (isDropped(r) ? 'dropped' : inTermbase(r) ? 'in termbase' : 'candidate') },
     { key: 'item', label: t('cand.col.term'), width: 'minmax(12rem, 2fr)' },
     { key: 'pos', label: t('ex.col.pos'), width: '6rem' },

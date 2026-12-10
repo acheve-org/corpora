@@ -119,13 +119,17 @@ test('the In termbase badge fits its column in Spanish and Italian', async ({ pa
   await page.getByRole('button', { name: 'Show', exact: true }).click();
   await page.getByRole('row', { name: /parque/ }).getByRole('button', { name: '+ Term' }).click();
   const badge = page.locator('.badge.intb').first();
+  // The interface uses the system font, and Linux's is wider than macOS's.
+  await page.addStyleTag({ content: '.badge.intb { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
   for (const [code, label] of [['ES', 'En la base terminológica'], ['IT', 'Nella base terminologica']] as const) {
     await setInterfaceLanguage(page, code);
     await expect(badge).toHaveText(label);
-    const clipped = await badge.evaluate((el) => {
-      const cell = el.closest('[role=gridcell]')!;
-      return cell.scrollWidth > cell.clientWidth;
+    // Room to spare, not a bare fit: widths differ by a few pixels between platforms.
+    const spare = await badge.evaluate((el) => {
+      const cell = el.closest('[role=gridcell]') as HTMLElement;
+      const pad = getComputedStyle(cell);
+      return cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width;
     });
-    expect(clipped, code).toBe(false);
+    expect(spare, code).toBeGreaterThanOrEqual(16);
   }
 });
