@@ -468,6 +468,7 @@ class RestoreRow(BaseModel):
     id: int = Field(ge=1, le=2**53)
     concept_id: ConceptNumber
     status: str
+    joined_status: str
 
 
 class RestoreIn(BaseModel):
