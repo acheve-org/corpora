@@ -281,3 +281,98 @@ def test_concept_rows_crosses_source_terms_and_translations():
     assert home in got and flat in got and lone in got                 # stored rows come back as they are
     assert got[0] == {**flat, "tgt_term": "abitazione", "status": "approved", "tgt_gender": "feminine",
                       "notes": "on abitazione"}
+
+
+# --------------------------------------------------------------------------- renaming in a concept
+def synonyms(client, *pairs, status="candidate"):
+    """A project with one concept holding `pairs` (source term, translation); its id and the rows' ids."""
+    pid = project(client)
+    first = add(client, project_id=pid, src_term=pairs[0][0], tgt_term=pairs[0][1], status=status)
+    others = [add(client, project_id=pid, src_term=s, tgt_term=t, status=status, concept_id=first["concept_id"])
+              for s, t in pairs[1:]]
+    return pid, [first["id"], *(o["id"] for o in others)]
+
+
+def patch(client, term_id, **fields):
+    r = client.patch(f"/api/terms/{term_id}", json=fields)
+    assert r.status_code == 200, r.text
+
+
+def pairs(client, pid):
+    return sorted((t["src_term"], t["tgt_term"]) for t in rows(client, pid))
+
+
+def test_renaming_a_translation_renames_it_on_every_synonym(client):
+    pid, (one, two, _) = synonyms(client, ("vivienda", "abitazione"), ("domicilio", "Abitazione"), ("hogar", "casa"))
+    with db.session() as conn:
+        conn.execute("UPDATE terms SET evidence='{}', tgt_context='Una abitazione.', tgt_note='n' WHERE id=?", (two,))
+    patch(client, one, tgt_term="alloggio", tgt_gender="masculine")
+    assert pairs(client, pid) == [("domicilio", "alloggio"), ("hogar", "casa"), ("vivienda", "alloggio")]
+    sibling = next(t for t in rows(client, pid) if t["id"] == two)
+    # measured and quoted for the old word; the other fields are the row's own
+    assert (sibling["evidence"], sibling["tgt_context"], sibling["tgt_note"], sibling["tgt_gender"]) == ("", "", "n", "")
+
+
+def test_a_change_of_case_in_a_translation_reaches_the_synonyms(client):
+    pid, (one, two) = synonyms(client, ("vivienda", "abitazione"), ("domicilio", "abitazione"))
+    with db.session() as conn:
+        conn.execute("UPDATE terms SET tgt_context='Una abitazione.' WHERE id=?", (two,))
+    patch(client, one, tgt_term="Abitazione")
+    assert pairs(client, pid) == [("domicilio", "Abitazione"), ("vivienda", "Abitazione")]
+    assert next(t for t in rows(client, pid) if t["id"] == two)["tgt_context"] == "Una abitazione."
+
+
+def test_clearing_a_translation_clears_only_that_row(client):
+    pid, (one, _) = synonyms(client, ("vivienda", "abitazione"), ("domicilio", "abitazione"))
+    patch(client, one, tgt_term="")
+    assert pairs(client, pid) == [("domicilio", "abitazione"), ("vivienda", "")]
+
+
+def test_giving_an_empty_row_a_translation_leaves_other_empty_rows_alone(client):
+    pid, (one, _) = synonyms(client, ("vivienda", ""), ("domicilio", ""))
+    patch(client, one, tgt_term="casa")
+    assert pairs(client, pid) == [("domicilio", ""), ("vivienda", "casa")]
+
+
+def test_a_synonym_that_already_has_the_new_translation_loses_the_old_row(client):
+    pid, (one, two, three) = synonyms(client, ("vivienda", "abitazione"), ("domicilio", "abitazione"),
+                                      ("domicilio", "alloggio"))
+    patch(client, three, status="approved")
+    patch(client, one, tgt_term="Alloggio")
+    assert pairs(client, pid) == [("domicilio", "alloggio"), ("vivienda", "Alloggio")]
+    assert [t["status"] for t in rows(client, pid)] == ["approved", "approved"]          # the stronger of the two
+    with db.session() as conn:
+        assert conn.execute("SELECT deleted_at FROM terms WHERE id=?", (two,)).fetchone()[0]    # in the Trash
+
+
+def test_renaming_a_source_term_renames_it_on_all_its_rows(client):
+    pid, (one, _, _) = synonyms(client, ("vivienda", "abitazione"), ("Vivienda", "casa"), ("domicilio", "casa"))
+    patch(client, one, src_term="morada")
+    assert pairs(client, pid) == [("domicilio", "casa"), ("morada", "abitazione"), ("morada", "casa")]
+
+
+def test_a_source_term_renamed_onto_a_synonym_does_not_repeat_a_pair(client):
+    pid, (one, two, _) = synonyms(client, ("vivienda", "abitazione"), ("vivienda", "casa"), ("domicilio", "casa"))
+    patch(client, one, src_term="domicilio")
+    assert pairs(client, pid) == [("domicilio", "abitazione"), ("domicilio", "casa")]
+    with db.session() as conn:
+        assert conn.execute("SELECT deleted_at FROM terms WHERE id=?", (two,)).fetchone()[0]
+
+
+def test_a_trashed_entry_does_not_block_a_synonyms_new_name(client):
+    pid, (one, _) = synonyms(client, ("vivienda", "abitazione"), ("domicilio", "abitazione"))
+    gone = add(client, project_id=pid, src_term="domicilio", tgt_term="alloggio", status="candidate")
+    assert client.post("/api/terms/delete", json={"ids": [gone["id"]]}).status_code == 200
+    patch(client, one, tgt_term="alloggio")
+    assert pairs(client, pid) == [("domicilio", "alloggio"), ("vivienda", "alloggio")]
+
+
+def test_renaming_leaves_other_concepts_and_rows_without_one_alone(client):
+    pid, (one,) = synonyms(client, ("vivienda", "abitazione"))
+    other = add(client, project_id=pid, src_term="piso", tgt_term="abitazione")
+    patch(client, one, tgt_term="casa")
+    assert pairs(client, pid) == [("piso", "abitazione"), ("vivienda", "casa")]
+    with db.session() as conn:
+        conn.execute("UPDATE terms SET concept_id=NULL")
+    patch(client, other["id"], src_term="vivienda", tgt_term="appartamento")
+    assert pairs(client, pid) == [("vivienda", "appartamento"), ("vivienda", "casa")]

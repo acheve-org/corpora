@@ -277,6 +277,37 @@ def set_row_status(conn, ids: list[int], status: str) -> None:
                      [(status, i, status) for i in ids])
 
 
+def rename_in_concept(conn, old, changes: dict) -> None:
+    """Carries the edit `changes` made to the row `old` (as it was before) to the other live rows of its concept: a
+    translation renamed to another non-empty one is renamed on every row that had it, and a renamed source term on
+    every row that had that (any case, both). A row whose new pair is already in the termbase goes to the Trash
+    instead. Nothing else of those rows changes, but what was measured and quoted for a translation that is now
+    another word. A row without a concept has no others."""
+    renames = {name: changes[name] for name in ("src_term", "tgt_term")
+               if changes.get(name) and old[name] and changes[name] != old[name]}
+    if not renames or old["concept_id"] is None:
+        return
+    others = conn.execute("""SELECT * FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=? AND concept_id=?
+                             AND id<>? AND deleted_at IS NULL ORDER BY id""",
+                          [old[k] for k in ("project_id", "src_lang", "tgt_lang", "concept_id", "id")]).fetchall()
+    for r in others:
+        new = {name: value for name, value in renames.items() if r[name].lower() == old[name].lower()}
+        if not new:
+            continue
+        key = (r["project_id"], r["src_lang"], r["tgt_lang"], new.get("src_term", r["src_term"]),
+               new.get("tgt_term", r["tgt_term"]))
+        if conn.execute("""SELECT 1 FROM terms WHERE project_id=? AND src_lang=? AND tgt_lang=?
+                           AND lower(src_term)=lower(?) AND lower(tgt_term)=lower(?) AND id<>?
+                           AND deleted_at IS NULL""", (*key, r["id"])).fetchone():
+            trash.trash_terms(conn, [r["id"]])
+            continue
+        drop_trashed_twin(conn, *key, keep_id=r["id"])
+        if "tgt_term" in new and new["tgt_term"].lower() != r["tgt_term"].lower():
+            new |= {"evidence": "", "tgt_context": ""}
+        cols = ", ".join(f"{c}=?" for c in new)
+        conn.execute(f"UPDATE terms SET {cols}, updated=CURRENT_TIMESTAMP WHERE id=?", [*new.values(), r["id"]])
+
+
 def strongest_status(rows: list[dict]) -> str:
     return min((r["status"] for r in rows), key=STRENGTH.__getitem__)
 
