@@ -158,7 +158,7 @@ describe('Termbase empty', () => {
 describe('Candidates empty', () => {
   it('links to the Frequency list', async () => {
     render(Candidates);
-    expect(screen.getByText('No candidates yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency?side=source'); // the side Candidates is on
+    expect(screen.getByText('No target terms yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency?side=source'); // the side the page is on
   });
 });

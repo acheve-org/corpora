@@ -24,14 +24,14 @@ export const STEPS: readonly Step[] = [
 
 const EXPLORE: readonly ScreenId[] = [
   'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-  'equivalents', 'lookup', 'candidates',
+  'equivalents', 'lookup',
 ];
 
 /** Step 3's tools on the Source side (the texts to translate). */
 export const SOURCE_TOOLS: readonly ScreenId[] = EXPLORE;
 
-/** Step 3's tools on the Target side: its documents first (the Sources screen for that side). */
-export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...EXPLORE];
+/** Step 3's tools on the Target side: its documents first (the Sources screen for that side), *Target terms* last. */
+export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...EXPLORE, 'candidates'];
 
 /** Step 3's screens that cover both sides. */
 export const SHARED_TOOLS: readonly ScreenId[] = ['termbase', 'translations'];

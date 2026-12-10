@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n';
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
+  import DroppedWords from '../lib/ui/DroppedWords.svelte';
   import ReviewActions from '../lib/ui/ReviewActions.svelte';
   import ReviewControls from '../lib/ui/ReviewControls.svelte';
   import ReviewStatus from '../lib/ui/ReviewStatus.svelte';
@@ -27,9 +28,9 @@
     unit?: string;
     onterm?: (r: Row) => void;
     /**
-     * Candidate review (T02): adds the status column, the drop / send-to-candidates buttons and the
-     * "only not in termbase" / "show dropped" switches. `origin` is the termbase origin of an accepted term,
-     * `measure` names the score column `score` (a key of the row).
+     * Candidate review (T02): adds the status column, the row actions (`ReviewActions`), the
+     * "only not in termbase" / "show dropped" switches and the dropped words. `origin` is the termbase origin of an
+     * added term, `measure` names the score column `score` (a key of the row).
      */
     review?: { origin: string; measure?: string; score?: string };
     /** Adds a *Correct lemma* button to each row. */
@@ -44,11 +45,12 @@
   const STATUS_KEY = '_status';
   /**
    * Width of the `TERM_KEY` column, wide enough for its buttons in the longest locale (Spanish): with review,
-   * three buttons whose first is `+ Term`, *Add as candidate for…* or absent; without, that one button alone.
+   * *Add as candidate for…*, *→ Target terms* and *Drop* (Target), or `+ Term` and *Drop* (Source); without,
+   * `+ Term` or *Add as candidate for…* alone.
    */
   const termWidth = (): string => {
     const action = termAction();
-    if (review) return action === 'candidate' ? '25.5rem' : action === 'term' ? '18.5rem' : '13rem';
+    if (review) return action === 'candidate' ? '28.5rem' : '13rem';
     return action === 'candidate' ? '12rem' : '6rem';
   };
   const flagged = (r: Row) => r as Row & Flagged;
@@ -145,6 +147,7 @@
     emptyText={shown.length ? t('ex.noFilterMatch') : t('common.noResults')}
   />
 </div>
+{#if review}<DroppedWords />{/if}
 
 <style>
   .strip {

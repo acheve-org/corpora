@@ -75,6 +75,9 @@ export const TERM_POS = ['noun', 'verb', 'adjective', 'adverb', 'properNoun', 'o
 export const GENDERS = ['masculine', 'feminine', 'neuter', 'other'];
 export const NUMBERS = ['singular', 'plural', 'dual', 'mass', 'other'];
 
+/** The termbase part of speech of a UPOS tag or a termbase value; '' for anything else. */
+const termPos = (pos = ''): string => POS_MAP[pos] ?? (TERM_POS.includes(pos) ? pos : '');
+
 const blank = (): TermDraft => ({
   src_term: '', tgt_term: '', status: 'candidate', pos: '', domain: '', definition: '', notes: '',
   context: '', context_source: '', tgt_context: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
@@ -126,13 +129,12 @@ export function openTerm(args: OpenTermArgs): void {
     if (!p) messages.say(t('corpus.selectFirst'), 'err');
     return;
   }
-  const pos = args.pos ? (POS_MAP[args.pos] ?? (TERM_POS.includes(args.pos) ? args.pos : '')) : '';
   termStore.draft = {
     ...blank(),
     src_term: args.source,
     tgt_term: args.target ?? '',
     status: args.status ?? 'candidate',
-    pos,
+    pos: termPos(args.pos),
     domain: args.domain ?? '',
     definition: args.definition ?? '',
     notes: args.notes ?? '',
@@ -243,8 +245,47 @@ export function setTranslation(value: string): void {
   d.tgt_term = value;
 }
 
-/** Fired on `window` after a term was added or updated, so open lists can reload. */
+/** Fired on `window` after a term was added or updated, so open lists can reload; `detail.src_term` is its word. */
 export const TERM_SAVED = 'term-saved';
+
+const termSaved = (src_term: string) =>
+  window.dispatchEvent(new CustomEvent(TERM_SAVED, { detail: { src_term } }));
+
+/** The saved message's *Translate now* link to a new entry. */
+const translateNow = (concept: number | null | undefined): MessageAction | undefined =>
+  concept == null
+    ? undefined
+    : { label: t('term.translateNow'), href: hrefFor('translations', { concept: String(concept) }) };
+
+type Saved = { id: number; concept_id: number | null };
+
+// Words `addTerm` is saving: a second click on the same row must not save them twice.
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, nothing renders from it
+const adding = new Set<string>();
+
+/**
+ * Adds a word to the project's termbase at once, as a candidate with no translation (the analysis tables' *+ Term*:
+ * no dialog). Only on the Source side; returns true when the entry was saved.
+ */
+export async function addTerm(args: { source: string; pos?: string; origin: string }): Promise<boolean> {
+  const p = projectOf(corpusStore.current);
+  if (!p || termAction() !== 'term' || adding.has(args.source)) return false;
+  adding.add(args.source);
+  try {
+    const saved = await post<Saved>('/api/terms', {
+      project_id: p.id, src_term: args.source, tgt_term: '', status: 'candidate',
+      pos: termPos(args.pos), origin: args.origin,
+    });
+    messages.say(t('term.saved'), 'ok', translateNow(saved?.concept_id));
+    termSaved(args.source);
+    return true;
+  } catch (err) {
+    messages.say(err instanceof Error ? err.message : String(err), 'err');
+    return false;
+  } finally {
+    adding.delete(args.source);
+  }
+}
 
 /** POSTs the draft (PATCHes it when editing); returns true on success (the dialog then closes). */
 export async function saveTerm(): Promise<boolean> {
@@ -260,19 +301,17 @@ export async function saveTerm(): Promise<boolean> {
     if (id !== null) {
       await patch(`/api/terms/${id}`, body);
     } else {
-      const saved = await post<{ id: number; concept_id: number | null }>('/api/terms', {
+      const saved = await post<Saved>('/api/terms', {
         ...body,
         project_id: ctx.project_id,
         origin: ctx.origin,
         ...(ctx.concept_id !== undefined ? { concept_id: ctx.concept_id } : {}),
       });
-      if (ctx.concept_id === undefined && saved?.concept_id != null) {
-        action = { label: t('term.translateNow'), href: hrefFor('translations', { concept: String(saved.concept_id) }) };
-      }
+      if (ctx.concept_id === undefined) action = translateNow(saved?.concept_id);
     }
     messages.say(t(id !== null ? 'term.updated' : 'term.saved'), 'ok', action);
     termStore.open = false;
-    window.dispatchEvent(new CustomEvent(TERM_SAVED));
+    termSaved(body.src_term);
     return true;
   } catch (err) {
     messages.say(err instanceof Error ? err.message : String(err), 'err');

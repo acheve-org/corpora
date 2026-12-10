@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
-  import { go, hrefFor, lastSide, route, sideOfRoute, sideParams, stepHref, type ScreenId } from '../router.svelte';
+  import { go, hrefFor, lastSide, replace, route, sideOfRoute, sideParams, stepHref, type ScreenId } from '../router.svelte';
   import { ALIGNED_ONLY, SIDED_SCREENS, STEPS, stepOf, stepTabs, type StepId } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import { loadSession } from '../session.svelte';
@@ -50,6 +50,12 @@
   $effect(() => {
     if (!corpusStore.loaded) return;
     if (ALIGNED_ONLY.includes(route.screen) && !corpusStore.aligned) go('concordance', sideParams());
+  });
+
+  // *Target terms* has no Source side: an old Source candidates address lands on the termbase's entries.
+  $effect(() => {
+    if (!corpusStore.loaded) return;
+    if (route.screen === 'candidates' && sideOfRoute(route.params) === 'source') replace('termbase');
   });
 </script>
 

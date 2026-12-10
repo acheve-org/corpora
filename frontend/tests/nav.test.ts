@@ -49,7 +49,7 @@ describe('nav model', () => {
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
       'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'termbase', 'translations',
+      'termbase', 'translations',
     ]);
   });
 
@@ -78,7 +78,8 @@ describe('nav model', () => {
   it('toolOnSide keeps a tool the other side has, otherwise falls back', () => {
     expect(toolOnSide('concordance', 'target')).toBe('concordance');
     expect(toolOnSide('sources', 'source')).toBe('frequency');
-    expect(toolOnSide('candidates', 'source')).toBe('candidates');
+    expect(toolOnSide('candidates', 'source')).toBe('frequency');
+    expect(toolOnSide('candidates', 'target')).toBe('candidates');
   });
 
   it('the extras of Sources link back to it', () => {

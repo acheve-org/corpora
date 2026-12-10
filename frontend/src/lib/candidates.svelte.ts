@@ -3,8 +3,7 @@ import { openCandidateFor } from './candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore, termAction } from './corpus.svelte';
 import { t } from './i18n';
 import { messages } from './messages.svelte';
-import { projectOf } from './projects.svelte';
-import { openTerm, TERM_SAVED, termStore } from './term.svelte';
+import { TERM_SAVED } from './term.svelte';
 
 /** What the candidate tables get from the API for each row (all optional: older results lack them). */
 export interface Flagged {
@@ -13,7 +12,7 @@ export interface Flagged {
   dropped?: boolean;
 }
 
-/** A term kept in the Candidates table ("send to candidates"). */
+/** A target-language word kept in *Target terms* ("→ Target terms"). */
 export interface Candidate {
   item: string;
   pos: string;
@@ -24,7 +23,6 @@ export interface Candidate {
   score: number | null;
   freq: number | null;
   example: string;
-  translation: string;
 }
 
 /** The comparison key of a term: lowercase, single spaces (as the stop list stores it). */
@@ -44,9 +42,9 @@ if (typeof window !== 'undefined') {
     changes.dropped = {};
     changes.added = {};
   });
-  // A term saved from the dialog is in the termbase now: flag it in every list without a reload.
-  window.addEventListener(TERM_SAVED, () => {
-    const k = normTerm(termStore.draft.src_term);
+  // A saved term is in the termbase now: flag it in every list without a reload.
+  window.addEventListener(TERM_SAVED, (e) => {
+    const k = normTerm((e as CustomEvent<{ src_term?: string }>).detail?.src_term ?? '');
     if (k) changes.added[k] = true;
   });
 }
@@ -79,7 +77,7 @@ export const STOPLIST_CHANGED = 'stoplist-changed';
 export const dropTerms = (items: string[]) => setDropped(items, true);
 export const restoreTerms = (items: string[]) => setDropped(items, false);
 
-// ------------------------------------------------------------------ the Candidates table (kept in the browser)
+// ------------------------------------------------------------------ Target terms (kept in the browser)
 const storageKey = (): string => {
   const c = corpusStore.current;
   return c ? `corpora.candidates.${c.project_id ?? 'none'}.${c.lang}` : '';
@@ -111,14 +109,14 @@ function persist(): void {
   }
 }
 
-export function sendToCandidates(entries: Omit<Candidate, 'translation'>[]): number {
+export function sendToCandidates(entries: Candidate[]): number {
   syncBasket();
   const have: Record<string, true> = Object.fromEntries(basket.items.map((c) => [normTerm(c.item), true]));
   let added = 0;
   for (const e of entries) {
     if (have[normTerm(e.item)]) continue;
     have[normTerm(e.item)] = true;
-    basket.items.push({ ...e, translation: '' });
+    basket.items.push(e);
     added++;
   }
   persist();
@@ -132,44 +130,9 @@ export function removeCandidates(items: string[]): void {
   persist();
 }
 
-export function setTranslation(item: string, translation: string): void {
-  const c = basket.items.find((x) => normTerm(x.item) === normTerm(item));
-  if (c) {
-    c.translation = translation;
-    persist();
-  }
-}
-
-/**
- * Accept: saved directly when a translation was typed, otherwise the add-term dialog opens prefilled. On the Target
- * side the word becomes a candidate translation of an entry instead: the *Add as candidate for…* picker opens.
- * True only when a term was saved here.
- */
-export async function accept(c: Candidate): Promise<boolean> {
-  const p = projectOf(corpusStore.current);
-  const action = termAction();
-  if (!p || !action) return false;
-  if (action === 'candidate') {
-    openCandidateFor(c.item);
-    return false;
-  }
-  const tr = c.translation.trim();
-  if (!tr) {
-    openTerm({ source: c.item, pos: c.pos, origin: c.origin === 'ngram' ? 'ngram' : c.origin, example: c.example });
-    return false;
-  }
-  try {
-    await post('/api/terms', {
-      project_id: p.id, src_term: c.item, tgt_term: tr, pos: c.pos,
-      status: 'approved', origin: c.origin, context: c.example,
-    });
-  } catch (err) {
-    say(err);
-    return false;
-  }
-  changes.added[normTerm(c.item)] = true;
-  messages.say(t('term.saved'), 'ok');
-  return true;
+/** Accept: the *Add as candidate for…* picker opens, to add the word as a candidate translation of an entry. */
+export function accept(c: Candidate): void {
+  if (termAction() === 'candidate') openCandidateFor(c.item);
 }
 
 /** `in_termbase` / `dropped` of the basket's terms as of now. */

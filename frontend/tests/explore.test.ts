@@ -185,15 +185,23 @@ describe('Frequency', () => {
     expect(firstCol()).toEqual(['perro']);
   });
 
-  it('opens the term dialog for a row', async () => {
+  it('+ Term adds the row to the termbase, without a dialog, and the row reads In termbase', async () => {
+    body.terms = { status: 200, body: { id: 1, concept_id: 2 } };
     render(Frequency);
     await click('Show');
     await waitFor(() => expect(bodyRows()).toHaveLength(3));
     await fireEvent.click(screen.getAllByRole('button', { name: '+ Term' })[0]);
-    expect(termStore.open).toBe(true);
-    expect(termStore.draft.src_term).toBe('casa');
-    expect(termStore.draft.pos).toBe('noun');
-    expect(termStore.ctx?.origin).toBe('frequency');
+    await waitFor(() => expect(within(bodyRows()[0]).getByText('In termbase')).toBeInTheDocument());
+    expect(within(bodyRows()[0]).queryByRole('button', { name: '+ Term' })).toBeNull();
+    expect(hits('terms')).toHaveLength(1);
+    expect(termStore.open).toBe(false);
+  });
+
+  it('lists the dropped words under the table', async () => {
+    body.rejections = { status: 200, body: [{ term: 'obra', created: '' }] };
+    render(Frequency);
+    await click('Show');
+    expect(await screen.findByText('Dropped words (1)')).toBeInTheDocument();
   });
 
   it('on the Target side offers Add as candidate for… instead of + Term, and keeps Drop', async () => {

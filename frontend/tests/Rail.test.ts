@@ -122,6 +122,22 @@ describe('Rail', () => {
     expect(screen.getByRole('link', { name: 'Termbase' })).toHaveAttribute('href', '#/sources?side=target');
   });
 
+  it('an old Source candidates address lands on Entries', async () => {
+    corpusStore.loaded = true;
+    go('candidates', { side: 'source' });
+    render(Rail);
+    await tick();
+    expect(window.location.hash).toBe('#/termbase');
+  });
+
+  it('keeps Target candidates', async () => {
+    corpusStore.loaded = true;
+    go('candidates', { side: 'target' });
+    render(Rail);
+    await tick();
+    expect(window.location.hash).toBe('#/candidates?side=target');
+  });
+
   describe('step marks', () => {
     afterEach(() => {
       corpusStore.list = [];

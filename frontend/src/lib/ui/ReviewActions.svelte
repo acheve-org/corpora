@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { type Candidate, dropTerms, isDropped, restoreTerms, sendToCandidates } from '../candidates.svelte';
+  import { type Candidate, dropTerms, inTermbase, isDropped, restoreTerms, sendToCandidates } from '../candidates.svelte';
   import { openCandidateFor } from '../candidateFor.svelte';
   import { termAction } from '../corpus.svelte';
   import { t } from '../i18n';
-  import { openTerm } from '../term.svelte';
+  import { addTerm } from '../term.svelte';
 
   interface Props {
     item: string;
     pos?: string;
     origin: string;
-    /** The candidate's score, its measure and frequency, kept when it is sent to the Candidates table. */
+    /** The word's score, its measure and frequency, kept when it is sent to *Target terms*. */
     measure?: string;
     score?: number | null;
     freq?: number | null;
@@ -22,20 +22,22 @@
     e.stopPropagation();
     fn();
   };
-  const candidate = (): Omit<Candidate, 'translation'> => ({ item, pos, origin, measure, score, freq, example });
+  const candidate = (): Candidate => ({ item, pos, origin, measure, score, freq, example });
 </script>
 
 <span class="actions">
   {#if termAction() === 'term'}
-    <button type="button" title={t('cc.addTermHint')} onclick={stop(() => openTerm({ source: item, pos, origin }))}
-      >{t('cc.addTerm')}</button
-    >
+    {#if !inTermbase(flags)}
+      <button type="button" title={t('cc.addTermHint')} onclick={stop(() => void addTerm({ source: item, pos, origin }))}
+        >{t('cc.addTerm')}</button
+      >
+    {/if}
   {:else if termAction() === 'candidate'}
     <button type="button" title={t('cf.actionHint')} onclick={stop(() => openCandidateFor(item))}>{t('cf.action')}</button>
+    <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate()]))}
+      >{t('cand.send')}</button
+    >
   {/if}
-  <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate()]))}
-    >{t('cand.send')}</button
-  >
   {#if isDropped(flags)}
     <button type="button" title={t('cand.restoreHint')} onclick={stop(() => restoreTerms([item]))}
       >{t('cand.restore')}</button
