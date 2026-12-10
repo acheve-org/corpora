@@ -6,6 +6,9 @@ from . import nlp, termhits, trash
 # approved = the preferred term, admitted = an acceptable alternative, superseded = obsolete, forbidden = do not use
 STATUSES = ("candidate", "approved", "admitted", "superseded", "forbidden")
 NEEDS_TRANSLATION = ("approved", "admitted", "superseded", "forbidden")
+_STRENGTH = {s: i for i, s in enumerate(("approved", "forbidden", "admitted", "superseded", "candidate"))}
+# what a row says about its translation; everything else it says is about its source term (or the concept)
+_TRANSLATION_FIELDS = ("tgt_term", "status", "tgt_context", "tgt_gender", "tgt_number", "tgt_note", "notes")
 POS_VALUES = ("noun", "verb", "adjective", "adverb", "properNoun", "other")   # TBX-Basic partOfSpeech values
 ORIGINS = ("manual", "frequency", "keyness", "collocation", "ngram", "concordance", "equivalent", "job")
 UPOS_TO_TBX = {"NOUN": "noun", "VERB": "verb", "AUX": "verb", "ADJ": "adjective", "ADV": "adverb",
@@ -218,6 +221,34 @@ def list_terms(conn, project: str = "", statuses: tuple[str, ...] = (), q: str =
             WHERE {' AND '.join(where)} ORDER BY {order}lower(t.src_term), lower(t.tgt_term), t.id LIMIT ?""",
         [*params, limit]).fetchall()
     return [dict(r) for r in rows]
+
+
+def concept_rows(rows: list[dict]) -> list[dict]:
+    """Every source term of a concept with every translation of it, sorted by the two. A stored pair is returned as
+    it is; a missing one is made of a row of the source term and, for the translation, of the row with the strongest
+    status. A concept without translations keeps its rows; otherwise rows without one are dropped."""
+    concepts: dict[tuple, list[dict]] = {}
+    for r in rows:
+        key = (r["project_id"], r["src_lang"], r["tgt_lang"], r["concept_id"] or r["src_term"].lower())
+        concepts.setdefault(key, []).append(r)
+    out: list[dict] = []
+    for members in concepts.values():
+        translations: dict[str, dict] = {}
+        for r in sorted(members, key=lambda r: _STRENGTH[r["status"]]):
+            if r["tgt_term"]:
+                translations.setdefault(r["tgt_term"].lower(), r)
+        if not translations:
+            out += members
+            continue
+        sources: dict[str, dict] = {}
+        for r in sorted(members, key=lambda r: not r["tgt_term"]):          # a stored pair says the most
+            sources.setdefault(r["src_term"].lower(), r)
+        stored = {(r["src_term"].lower(), r["tgt_term"].lower()): r for r in members}
+        for src, source in sources.items():
+            for tgt, translation in translations.items():
+                out.append(stored.get((src, tgt))
+                           or {**source, **{k: translation[k] for k in _TRANSLATION_FIELDS if k in translation}})
+    return sorted(out, key=lambda r: (r["src_term"].lower(), r["tgt_term"].lower()))
 
 
 def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str | None = None) -> int:

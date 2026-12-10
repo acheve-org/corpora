@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 
 from corpora import db, termbase, termexport
 
+from .test_api import make_project
 from .test_migrations import stop_at
 from .test_projects import project
 from .test_termimport import do_import
@@ -208,12 +209,15 @@ def test_spreadsheet_round_trip_keeps_concepts_and_term_data(client, concept):
     assert {"src_gender", "tgt_note", "concept"} <= set(pre["mapping"])
     r = do_import(client, "t.xlsx", data, project_id=str(other), mapping=pre["mapping"])
     assert r.status_code == 200 and r.json()["rejected"] == 0, r.text
-    assert shape(client, other) == shape(client, concept)
-    a = {t["src_term"]: t for t in rows(client, concept)}
-    b = {t["src_term"]: t for t in rows(client, other)}
-    for term_ in a:
-        assert {k: b[term_][k] for k in ("src_number", "tgt_number", "src_note", "tgt_note")} == \
-               {k: a[term_][k] for k in ("src_number", "tgt_number", "src_note", "tgt_note")}
+    want = shape(client, concept)                  # the export completes the concept: domicilio gets "casa" too
+    housing = next(g for g in want if g[0][0] == "domicilio")
+    housing.insert(1, ("domicilio", "casa", "masculine", "feminine"))
+    assert shape(client, other) == want
+    a = {(t["src_term"], t["tgt_term"]): t for t in rows(client, concept)}
+    b = {(t["src_term"], t["tgt_term"]): t for t in rows(client, other)}
+    for pair_ in a:
+        assert {k: b[pair_][k] for k in ("src_number", "tgt_number", "src_note", "tgt_note")} == \
+               {k: a[pair_][k] for k in ("src_number", "tgt_number", "src_note", "tgt_note")}
 
 
 def test_tbx_round_trip_keeps_synonyms_together_and_genders(client, concept):
@@ -248,3 +252,32 @@ def test_deleted_rows_do_not_hold_a_concept_open(client):
     client.delete(f"/api/terms/{first['id']}")
     again = add(client, project_id=pid, tgt_term="casa")
     assert again["concept_id"] != first["concept_id"]
+
+
+# --------------------------------------------------------------------------- the concept's translations in exports
+def test_export_gives_every_synonym_the_concepts_translations(client):
+    p = make_project(client)
+    base = {"project_id": p["id"], "src_term": "vivienda", "tgt_term": "abitazione", "status": "approved"}
+    concept = client.post("/api/terms", json=base).json()["concept_id"]
+    client.post("/api/terms", json={"project_id": p["id"], "src_term": "domicilio", "concept_id": concept})
+    text = client.get("/api/terms/export", params={"format": "csv", "project": p["id"]}).text
+    assert "domicilio" in text and text.count("abitazione") == 2
+
+
+def test_concept_rows_crosses_source_terms_and_translations():
+    def row(src, tgt, status="approved", concept=1, **fields):
+        return {"project_id": 1, "src_lang": "es", "tgt_lang": "it", "concept_id": concept, "src_term": src,
+                "tgt_term": tgt, "status": status, "src_gender": "", "tgt_gender": "", "notes": "", **fields}
+
+    home = row("vivienda", "abitazione", src_gender="feminine", tgt_gender="feminine", notes="on abitazione")
+    flat = row("domicilio", "alloggio", "forbidden", src_gender="masculine", tgt_gender="masculine", notes="no")
+    empty = row("Vivienda", "", "candidate")
+    lone = row("pared", "", "candidate", concept=2)
+    got = termbase.concept_rows([home, flat, empty, lone])
+    assert [(r["src_term"], r["tgt_term"], r["status"]) for r in got] == [
+        ("domicilio", "abitazione", "approved"), ("domicilio", "alloggio", "forbidden"),
+        ("pared", "", "candidate"),
+        ("vivienda", "abitazione", "approved"), ("vivienda", "alloggio", "forbidden")]
+    assert home in got and flat in got and lone in got                 # stored rows come back as they are
+    assert got[0] == {**flat, "tgt_term": "abitazione", "status": "approved", "tgt_gender": "feminine",
+                      "notes": "on abitazione"}

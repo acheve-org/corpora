@@ -222,3 +222,21 @@ def test_annotate_text_has_no_character_limit():
     assert len(paragraphs) == 1500
     assert paragraphs[0]["text"] == "Il contratto è firmato."
     assert [t["form"] for t in paragraphs[0]["tokens"]][:2] == ["Il", "contratto"]
+
+
+def test_a_synonym_shows_the_translations_of_its_concept(client):
+    cid = make_corpus(client, "es", "syn")
+    concept = term(client, cid, src_term="vivienda", tgt_term="abitazione")["concept_id"]
+    term(client, cid, src_term="domicilio", tgt_term="", status="candidate", concept_id=concept)
+    [mark] = check(client, cid, "El domicilio está cerrado.")["lines"][0]["marks"]
+    assert mark["translations"] == ["abitazione"]
+
+
+def test_approved_beats_forbidden_for_one_translation_of_a_concept(client):
+    cid = make_corpus(client, "es", "clash")
+    concept = term(client, cid, src_term="vivienda", tgt_term="alloggio")["concept_id"]
+    term(client, cid, src_term="domicilio", tgt_term="Alloggio", status="forbidden", concept_id=concept)
+    [mark] = check(client, cid, "El domicilio está cerrado.")["lines"][0]["marks"]
+    assert mark["translations"] == ["alloggio"] and mark["forbidden"] == []
+    [mark] = check(client, cid, "L'alloggio è chiuso.", lang="it")["lines"][0]["marks"]
+    assert mark["kind"] == "term"

@@ -1966,14 +1966,17 @@ _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
 @app.get("/api/terms/export")
 def export_terms(format: str = "tbx", project: str = "", status: str = "approved,admitted"):
     """Download the termbase as `tbx` (ISO 30042:2019), `tbx2` (ISO 30042:2008, most CAT tools),
-    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates."""
+    `xlsx` or `csv`. By default approved and admitted entries; add `candidate` to status to include candidates.
+    Every source term of a concept comes with every translation of the concept."""
     if format not in _EXPORTS:
         raise HTTPException(400, f"format must be one of {', '.join(_EXPORTS)}")
     try:
         with db.session() as conn:
-            rows = termbase.list_terms(conn, project, tuple(x for x in status.split(",") if x))
+            rows = termbase.list_terms(conn, project, limit=-1)          # all: a pair may come from two rows
     except termbase.TermError as exc:
         raise _term_error(exc) from exc
+    wanted = {x for x in status.split(",") if x}
+    rows = [r for r in termbase.concept_rows(rows) if not wanted or r["status"] in wanted]
     if format == "csv":
         body = termexport.to_csv(rows).encode("utf-8")
     elif format == "xlsx":

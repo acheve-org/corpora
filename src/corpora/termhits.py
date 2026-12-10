@@ -6,9 +6,10 @@ single or multi-word, so inflected forms (*contratti* for *contratto*) and phras
 language of the text being marked:
 
   * the text is in the entry's source language: its source term is a hit (`term`); the approved translations
-    and the forbidden ones are carried along for the tooltip;
+    and the forbidden ones of its concept (so of every synonym of it) are carried along for the tooltip;
   * the text is in the entry's target language: a `forbidden` translation is flagged (`forbidden`, with the
-    approved alternatives), an `approved` translation is a hit (`term`). On request (`variants=True`) the other
+    approved alternatives), an `approved` translation is a hit (`term`); a translation approved anywhere in a
+    concept is never forbidden in it. On request (`variants=True`) the other
     translations (`admitted`, `superseded`, `candidate`) are found too (`variant`), and every hit reports the
     statuses of its entries.
 
@@ -54,7 +55,7 @@ def _index(conn, project_id: int | None, lang: str, variants: bool = False) -> t
     the longest key. With `variants`, the admitted, superseded and candidate translations are entries too.
     Rebuilt only when the termbase changed."""
     rows = [dict(r) for r in conn.execute(
-        """SELECT id, src_term, tgt_term, status, src_lang, tgt_lang FROM terms
+        """SELECT id, concept_id, src_term, tgt_term, status, src_lang, tgt_lang FROM terms
            WHERE project_id=? AND (src_lang=? OR tgt_lang=?) AND deleted_at IS NULL
            ORDER BY id""",
         (project_id, lang, lang))]
@@ -62,15 +63,17 @@ def _index(conn, project_id: int | None, lang: str, variants: bool = False) -> t
     cached = _INDEX.get((project_id, lang, variants))
     if cached and cached[0] == fingerprint:
         return cached[1], cached[2]
-    # the approved / forbidden translations of each source term (per language pair)
-    approved: dict[tuple, list[str]] = defaultdict(list)
-    forbidden: dict[tuple, list[str]] = defaultdict(list)
+    # the approved / forbidden translations of each concept (per language pair): lower case -> as first written
+    approved: dict[tuple, dict[str, str]] = defaultdict(dict)
+    forbidden: dict[tuple, dict[str, str]] = defaultdict(dict)
+
+    def concept(r: dict) -> tuple:
+        return r["src_lang"], r["tgt_lang"], r["concept_id"] or r["src_term"].lower()
+
     for r in rows:
-        key = (r["src_lang"], r["tgt_lang"], r["src_term"].lower())
-        if r["tgt_term"] and r["status"] == "approved" and r["tgt_term"] not in approved[key]:
-            approved[key].append(r["tgt_term"])
-        if r["tgt_term"] and r["status"] == "forbidden" and r["tgt_term"] not in forbidden[key]:
-            forbidden[key].append(r["tgt_term"])
+        if r["tgt_term"] and r["status"] in ("approved", "forbidden"):
+            same = approved if r["status"] == "approved" else forbidden
+            same[concept(r)].setdefault(r["tgt_term"].lower(), r["tgt_term"])
     matched = ("approved", "forbidden", *(_VARIANT_STATUSES if variants else ()))
     _lemmatise([r["src_term"] for r in rows if r["src_lang"] == lang]
                + [r["tgt_term"] for r in rows if r["tgt_lang"] == lang and r["status"] in matched], lang)
@@ -85,14 +88,18 @@ def _index(conn, project_id: int | None, lang: str, variants: bool = False) -> t
                 index[key].append(info)
 
     for r in rows:
-        pair = (r["src_lang"], r["tgt_lang"], r["src_term"].lower())
+        key = concept(r)
+        good = list(approved[key].values())
         if r["src_lang"] == lang:
+            bad = [t for low, t in forbidden[key].items() if low not in approved[key]]
             add(r["src_term"], {"id": r["id"], "kind": "term", "term": r["src_term"], "of": "",
-                                "translations": approved[pair], "forbidden": forbidden[pair], "status": r["status"]})
+                                "translations": good, "forbidden": bad, "status": r["status"]})
         if r["tgt_lang"] == lang and r["tgt_term"] and r["status"] in matched:
             kind = {"approved": "term", "forbidden": "forbidden"}.get(r["status"], "variant")
+            if r["tgt_term"].lower() in approved[key]:
+                kind = "term"
             add(r["tgt_term"], {"id": r["id"], "kind": kind, "term": r["tgt_term"], "of": r["src_term"],
-                                "translations": approved[pair] if kind != "term" else [], "forbidden": [],
+                                "translations": good if kind != "term" else [], "forbidden": [],
                                 "status": r["status"]})
     longest = max((len(k) for k in index), default=0)
     _INDEX[(project_id, lang, variants)] = (fingerprint, dict(index), longest)
