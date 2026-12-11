@@ -221,8 +221,12 @@
       align-self: center;
     }
   }
-  /* A phone: the filter wraps to its own line, under the name. */
+  /* A phone: the name keeps its line (the pair and the progress go under it), and so does the filter. */
   @media (max-width: 699px) {
+    .row {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
     .extra {
       margin-left: 0;
     }
