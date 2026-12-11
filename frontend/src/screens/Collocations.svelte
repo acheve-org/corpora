@@ -45,17 +45,17 @@
 
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<CollocationRow>[]>(() => [
-    { key: 'item', label: t('ex.col.collocate'), width: 'minmax(12rem, 2fr)' },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'cooc', label: t('ex.col.cooc'), num: true },
-    { key: 'freq', label: t('ex.col.corpusFreq'), num: true },
-    { key: 'docs', label: t('ex.col.docs'), num: true },
-    { key: 'logdice', label: t('ex.col.logdice'), num: true },
-    { key: 'mi', label: t('ex.col.mi'), num: true },
-    { key: 'tscore', label: t('ex.col.tscore'), num: true },
-    { key: 'll', label: t('ex.col.ll'), num: true },
+    { key: 'item', label: t('ex.col.collocate'), hint: t('colhelp.collocate'), width: 'minmax(12rem, 2fr)' },
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
+    { key: 'cooc', label: t('ex.col.cooc'), hint: t('colhelp.cooc'), num: true },
+    { key: 'freq', label: t('ex.col.corpusFreq'), hint: t('colhelp.corpusFreq'), num: true },
+    { key: 'docs', label: t('ex.col.docs'), hint: t('colhelp.collocDocs'), num: true },
+    { key: 'logdice', label: t('ex.col.logdice'), hint: t('colhelp.logdice'), num: true },
+    { key: 'mi', label: t('ex.col.mi'), hint: t('colhelp.mi'), num: true },
+    { key: 'tscore', label: t('ex.col.tscore'), hint: t('colhelp.tscore'), num: true },
+    { key: 'll', label: t('ex.col.ll'), hint: t('colhelp.ll'), num: true },
     ...(result?.withRef
-      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), num: true } as Column<CollocationRow>]
+      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), hint: t('colhelp.basePerM'), num: true } as Column<CollocationRow>]
       : []),
   ]);
 

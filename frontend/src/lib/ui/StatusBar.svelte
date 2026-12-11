@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { activity } from '../activity.svelte';
   import { jobs, jobWhat, jobWhere } from '../jobs.svelte';
   import { messages } from '../messages.svelte';
@@ -49,7 +50,7 @@
     {/if}
   </div>
   {#if messages.current?.kind === 'err'}
-    <button type="button" class="dismiss" aria-label={t('status.dismiss')} onclick={dismiss}>×</button>
+    <button type="button" class="dismiss" aria-label={t('status.dismiss')} onclick={dismiss}><Icon name="close" /></button>
   {/if}
   {#if jobs.running}
     <div class="jobs" bind:this={jobsEl} data-testid="jobs">

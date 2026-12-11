@@ -8,8 +8,8 @@ import { __setViewportForTests } from '../src/lib/viewport.svelte';
 
 type R = { id: number; word: string; n: number };
 const columns: Column<R>[] = [
-  { key: 'word', label: 'Word', value: (r) => r.word },
-  { key: 'n', label: 'Count', num: true, value: (r) => r.n },
+  { key: 'word', label: 'Word', hint: '', value: (r) => r.word },
+  { key: 'n', label: 'Count', hint: '', num: true, value: (r) => r.n },
 ];
 const rowKey = (r: R) => r.id;
 const mk = (words: string[], ns: number[] = []): R[] =>
@@ -36,25 +36,6 @@ describe('DataTable', () => {
     await fireEvent.click(header('Count'));
     expect(texts(1)).toEqual(['10', '9', '100']);
     expect(header('Count')).toHaveAttribute('aria-sort', 'none');
-  });
-
-  it('pins the last columns that ask for it, each clear of those after it, but not on a narrow screen', async () => {
-    const pinned: Column<R>[] = [
-      columns[0],
-      { ...columns[1], width: '20rem', pin: 'end' },
-      { key: 'id', label: 'Id', width: '8rem', pin: 'end' },
-    ];
-    render(DataTable<R>, { columns: pinned, rows: mk(['a']), rowKey });
-    const cells = () => [...bodyRows()[0].querySelectorAll<HTMLElement>('[role="gridcell"]')];
-    expect(cells().map((c) => c.classList.contains('pin'))).toEqual([false, true, true]);
-    expect(cells()[1]).toHaveClass('pin-first');
-    expect(cells()[1].style.right).toBe('calc(8rem)');
-    expect(cells()[2].style.right).toBe('0px');
-    expect(header('Count')).toHaveClass('pin');
-
-    __setViewportForTests({ narrow: true });
-    await tick();
-    expect(cells().some((c) => c.classList.contains('pin'))).toBe(false);
   });
 
   it('sorts strings accent-insensitively', async () => {
@@ -265,12 +246,12 @@ describe('DataTable', () => {
   });
 });
 
-describe('DataTable fit mode', () => {
+describe('DataTable fits its pane', () => {
   const sized: Column<R>[] = [
-    { key: 'word', label: 'Word', width: 'minmax(12rem, 2fr)', value: (r) => r.word },
-    { key: 'n', label: 'Count', num: true, width: '6rem', value: (r) => r.n },
-    { key: 'id', label: 'Id', width: '1.5fr', value: (r) => r.id },
-    { key: 'x', label: 'X', value: () => 'x' },
+    { key: 'word', label: 'Word', hint: 'The word.', width: 'minmax(12rem, 2fr)', value: (r) => r.word },
+    { key: 'n', label: 'Count', hint: 'How many.', num: true, width: '6rem', value: (r) => r.n },
+    { key: 'id', label: 'Id', hint: '', width: '1.5fr', value: (r) => r.id },
+    { key: 'x', label: 'X', hint: '', value: () => 'x' },
   ];
   const dt = () => document.querySelector('.dt') as HTMLElement;
   const templates = () => screen.getAllByRole('row').slice(0, 2).map((r) => r.style.gridTemplateColumns);
@@ -278,7 +259,7 @@ describe('DataTable fit mode', () => {
   afterEach(() => __setViewportForTests({ narrow: false }));
 
   it('fits the width: every column may shrink to 0 and plain cells carry their text as a title', () => {
-    render(DataTable<R>, { columns: sized, rows: mk(['alpha'], [7]), rowKey, fit: true });
+    render(DataTable<R>, { columns: sized, rows: mk(['alpha'], [7]), rowKey });
     expect(dt()).toHaveClass('fit');
     for (const tpl of templates()) {
       // the DOM serialises the 0 minimum as `0px`
@@ -288,29 +269,22 @@ describe('DataTable fit mode', () => {
     const cells = bodyRows()[0].querySelectorAll('[role="gridcell"]');
     expect(cells[0]).toHaveAttribute('title', 'alpha');
     expect(cells[1]).toHaveAttribute('title', '7');
-    expect(header('Word')).toHaveAttribute('title', 'Word');
-    expect(header('Count')).toHaveAttribute('title', 'Count');
+    expect(header('Word')).toHaveAttribute('title', 'The word.');
+    expect(header('Count')).toHaveAttribute('title', 'How many.');
   });
 
-  it('without fit the columns and cells are unchanged', () => {
+  it('on a phone the columns keep their widths and the table scrolls sideways', () => {
+    __setViewportForTests({ narrow: true });
     render(DataTable<R>, { columns: sized, rows: mk(['alpha'], [7]), rowKey });
     expect(dt()).not.toHaveClass('fit');
     for (const tpl of templates()) expect(tpl).toBe('minmax(12rem, 2fr) 6rem 1.5fr 1fr');
     expect(bodyRows()[0].querySelector('[role="gridcell"]')).not.toHaveAttribute('title');
-    expect(header('Word')).not.toHaveAttribute('title');
-  });
-
-  it('is ignored below 640px: the table scrolls sideways as before', () => {
-    __setViewportForTests({ narrow: true });
-    render(DataTable<R>, { columns: sized, rows: mk(['alpha'], [7]), rowKey, fit: true });
-    expect(dt()).not.toHaveClass('fit');
-    for (const tpl of templates()) expect(tpl).toBe('minmax(12rem, 2fr) 6rem 1.5fr 1fr');
-    expect(bodyRows()[0].querySelector('[role="gridcell"]')).not.toHaveAttribute('title');
+    expect(header('Word')).toHaveAttribute('title', 'The word.');
   });
 
   it('cells drawn by a cell snippet carry their cell value as a title', () => {
     const probe = { selected: null, set: () => {}, setFilter: () => {}, setRows: () => {} };
-    render(Host, { rows: mk(['alpha'], [7]), columns: sized, probe, fit: true });
+    render(Host, { rows: mk(['alpha'], [7]), columns: sized, probe });
     expect(dt()).toHaveClass('fit');
     const cells = bodyRows()[0].querySelectorAll('[role="gridcell"]');
     expect(cells[0]).toHaveAttribute('title', 'alpha');
@@ -319,7 +293,6 @@ describe('DataTable fit mode', () => {
 });
 
 describe('DataTable virtual scrolling', () => {
-  // The pinned cells draw the focus outline's bottom edge with `.body:last-child`.
   it('ends with a row, not a spacer, once the last row is reached', async () => {
     render(DataTable<R>, { columns, rows: mk(Array.from({ length: 1000 }, (_, i) => `w${i}`)), rowKey });
     expect(grid().lastElementChild).toHaveClass('spacer');
@@ -408,8 +381,8 @@ describe('DataTable virtual scrolling', () => {
 
 describe('rowMatchesFilter', () => {
   const cols: Column<R>[] = [
-    { key: 'word', label: 'Word', value: (r) => r.word },
-    { key: 'n', label: 'Count', num: true, value: (r) => r.n },
+    { key: 'word', label: 'Word', hint: '', value: (r) => r.word },
+    { key: 'n', label: 'Count', hint: '', num: true, value: (r) => r.n },
   ];
   const row: R = { id: 1, word: 'Élan vital', n: 42 };
 
@@ -438,7 +411,7 @@ describe('rowMatchesFilter', () => {
   });
 
   it('falls back to the row property when a column has no value function', () => {
-    const plain: Column<R>[] = [{ key: 'word', label: 'Word' }];
+    const plain: Column<R>[] = [{ key: 'word', label: 'Word', hint: '' }];
     expect(rowMatchesFilter(row, plain, 'vital')).toBe(true);
   });
 });
@@ -447,8 +420,8 @@ describe('DataTable filter cache', () => {
   it('does not re-evaluate column values when only the filter text changes', async () => {
     const word = vi.fn((r: R) => r.word);
     const cols: Column<R>[] = [
-      { key: 'word', label: 'Word', value: word },
-      { key: 'n', label: 'Count', num: true, value: (r) => r.n },
+      { key: 'word', label: 'Word', hint: '', value: word },
+      { key: 'n', label: 'Count', hint: '', num: true, value: (r) => r.n },
     ];
     const rows = mk(Array.from({ length: 300 }, (_, i) => `w${i}`));
     const probe = { selected: null, set() {}, setFilter() {}, setRows() {} } as {

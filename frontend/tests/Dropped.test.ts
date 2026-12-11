@@ -62,7 +62,7 @@ afterEach(() => {
 });
 
 const words = () =>
-  screen.queryAllByRole('row').map((r) => r.textContent!).filter((t) => t.includes('Restore'));
+  screen.queryAllByRole('row').filter((r) => r.querySelector('[data-restore]')).map((r) => r.textContent!);
 const restoreButton = (word: string) =>
   screen.getByRole('button', { name: `Restore ${word}` });
 

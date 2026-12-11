@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tick, type Snippet } from 'svelte';
   import { t } from '../i18n';
   import { isActive } from '../jobs.svelte';
@@ -92,14 +93,14 @@
         <span aria-live="polite">{label}</span>
       </button>
       {#if phase === 'done'}
-        <button type="button" class="x" aria-label={t('jobs.sum.dismiss')} title={t('jobs.sum.dismiss')} onclick={close}>×</button>
+        <button type="button" class="x" aria-label={t('jobs.sum.dismiss')} title={t('jobs.sum.dismiss')} onclick={close}><Icon name="close" /></button>
       {/if}
     </span>
     {#if open}
       <div class="pop" role="dialog" aria-label={t('jobs.label')} use:dismiss={{ close: () => (open = false), trigger }}>
         <div class="head">
           <strong>{t('jobs.label')}</strong>
-          <button type="button" class="x" aria-label={t('dup.close')} onclick={closePopover}>×</button>
+          <button type="button" class="x" aria-label={t('dup.close')} onclick={closePopover}><Icon name="close" /></button>
         </div>
         <ul class="jobs">
           {#each [...jobs].reverse() as j (j.id)}{@render row(j)}{/each}

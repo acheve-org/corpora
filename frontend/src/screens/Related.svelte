@@ -36,10 +36,10 @@
 
   const sourceOptions = $derived(SOURCES.map((s) => ({ value: s, label: t(`rel.source.${s}`) })));
   const columns = $derived<Column<RelatedRow>[]>([
-    { key: 'item', label: t('rel.col.item'), width: 'minmax(12rem, 2fr)' },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'similarity', label: t('rel.col.similarity'), num: true },
-    { key: 'freq', label: t('rel.col.freq'), num: true, value: (r) => r.freq ?? '' },
+    { key: 'item', label: t('rel.col.item'), hint: t('colhelp.related'), width: 'minmax(12rem, 2fr)' },
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
+    { key: 'similarity', label: t('rel.col.similarity'), hint: t('colhelp.similarity'), num: true },
+    { key: 'freq', label: t('rel.col.freq'), hint: t('colhelp.freq'), num: true, value: (r) => r.freq ?? '' },
   ]);
 
   function run(): void {

@@ -6,7 +6,7 @@
 - *+ Term* beside the concordance search, in *Related terms* and on *Terms & translations* opens the term dialog.
 - Select a concordance hit, press **Ctrl/Cmd+E** (dialog). Selected text in the hit becomes the term (or the translation, if in the target segment).
 - The dialog shows the project's pair and pre-fills term, part of speech, example sentence. *Find examples* lists whole sentences from the current side (respects the document filter).
-- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* (*Candidate for…* on a table row; [interface.md](interface.md#across-the-sides)).
+- Terms are created from words on the **Source** side only. On the Target side the same actions become *Add as candidate for…* (the **⇄** button on a table row; [interface.md](interface.md#across-the-sides)).
 - **Same lemma**: while you type the source term, the dialog lists entries whose term has the same lemmas (*pared* for *paredes*; phrases compare word by word). With a different translation, saving adds it to that entry's concept as a synonym; with the same translation (any case) it is a duplicate and is refused. A single word not in its base form gets a *Use "pared"* button. What you type is never rewritten. API: `GET /api/terms/lemma-matches?project_id=&src_term=`.
 
 ## Entries

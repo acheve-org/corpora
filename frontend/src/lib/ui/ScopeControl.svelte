@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onMount, tick } from 'svelte';
   import { corpusStore } from '../corpus.svelte';
   import { t } from '../i18n';
@@ -129,7 +130,7 @@
     <span class="chip">
       <span>{c.text}</span>
       <button type="button" class="x" aria-label={t('scope.remove', { name: c.text })} onclick={() => removeChip(c.key)}>
-        <span aria-hidden="true">×</span>
+        <Icon name="close" />
       </button>
     </span>
   {/each}

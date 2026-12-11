@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from './IconButton.svelte';
   import { onMount, untrack } from 'svelte';
   import type { Concept, Translation, TranslationRow } from '../concepts';
   import { CORPUS_CHANGED } from '../corpus.svelte';
@@ -183,9 +184,9 @@
     <table class="list">
       <thead>
         <tr>
-          <th>{t('tr.col.translation')}</th>
-          <th>{t('tb.col.translates')}</th>
-          <th class="num">{t('tb.col.hits')}</th>
+          <th title={t('colhelp.trTranslation')}>{t('tr.col.translation')}</th>
+          <th title={t('colhelp.trTranslates')}>{t('tb.col.translates')}</th>
+          <th class="num" title={t('colhelp.trTargetHits')}>{t('tb.col.hits')}</th>
         </tr>
       </thead>
       <tbody>
@@ -232,7 +233,7 @@
         <header>
           <div class="title">
             <h2 tabindex="-1" bind:this={heading} use:arrive>{open.term}</h2>
-            <Button onclick={onclose}><span aria-hidden="true">✕</span> {t('common.close')}</Button>
+            <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
           </div>
           <p class="note">
             {#if !m}
@@ -249,9 +250,9 @@
           <table class="uses">
             <thead>
               <tr>
-                <th>{t('tb.col.translates')}</th>
-                <th>{t('tr.col.status')}</th>
-                <th><span class="sr-only">{t('tr.col.actions')}</span></th>
+                <th title={t('colhelp.trTranslates')}>{t('tb.col.translates')}</th>
+                <th title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
+                <th title={t('colhelp.trActions')}><span class="sr-only">{t('tr.col.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -278,13 +279,12 @@
                   </td>
                   <td class="tools">
                     {#if concept.id > 0}
-                      <button
-                        type="button"
-                        class="icon"
+                      <IconButton
+                        icon="remove"
+                        label={t('tr.removeFor', { term: open.term, source })}
                         title={t('tr.removeFor', { term: open.term, source })}
-                        aria-label={t('tr.removeFor', { term: open.term, source })}
-                        onclick={() => void drop(concept, translation)}>×</button
-                      >
+                        onclick={() => void drop(concept, translation)}
+                      />
                       {#if concept.id !== target}
                         <button
                           type="button"
@@ -390,18 +390,8 @@
     text-align: left;
     border-bottom: 1px solid var(--line);
   }
-  .uses th {
-    color: var(--muted);
-    font-size: var(--fs-small);
-    font-weight: 600;
-  }
   .tools {
     white-space: nowrap;
-  }
-  .icon {
-    padding: 0 var(--s-2);
-    background: transparent;
-    border-color: transparent;
   }
   .same {
     height: auto;

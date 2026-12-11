@@ -208,7 +208,7 @@
     />
     <div class="row">
       <Button variant="primary" disabled={busy} onclick={uploadFiles}>{t('base.upload')}</Button>
-      <Button variant="danger" disabled={busy} onclick={() => (delOpen = true)}>{t('common.delete')}</Button>
+      <Button icon="remove" variant="danger" disabled={busy} onclick={() => (delOpen = true)}>{t('common.delete')}</Button>
     </div>
     {#if logs.length}
       <ul class="jobs" aria-live="polite" aria-label={t('jobs.label')}>
