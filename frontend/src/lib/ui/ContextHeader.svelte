@@ -8,7 +8,8 @@
   import { route, screenHref, sideOfRoute } from '../router.svelte';
   import NavIcon from './NavIcon.svelte';
 
-  let { group, children }: { group?: GroupId; children?: Snippet } = $props();
+  /** `actions` stay in the band's top-right corner, whatever the rest wraps to. */
+  let { group, children, actions }: { group?: GroupId; children?: Snippet; actions?: Snippet } = $props();
 
   const ctx = $derived(workingContext());
   const onProjects = $derived(route.screen === 'projects');
@@ -19,50 +20,52 @@
 </script>
 
 <div class="band" data-group={group}>
-  <div class="working" role="group" aria-label={t('ctx.working')}>
-    {#if ctx?.project}
-      {@const p = ctx.project}
-      <div class="text">
-        <span class="label">{t('ctx.working')}</span>
-        <div class="row">
-          <span class="name" title={p.name}>{p.name}</span>
-          <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">{p.src_lang} → {p.tgt_lang}</span>
-          {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
-          {#if showProgress}
-            <span class="progress" data-testid="step-progress">
-              <span class="ptext"
-                >{t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) })}</span
-              >
-              <span class="bar" aria-hidden="true"
-                ><span style:width="{progressStore.total ? (progressStore.settled / progressStore.total) * 100 : 0}%"
-                ></span></span
-              >
-            </span>
-          {/if}
+  <div class="content">
+    <div class="working" role="group" aria-label={t('ctx.working')}>
+      {#if ctx?.project}
+        {@const p = ctx.project}
+        <div class="text">
+          <span class="label">{t('ctx.working')}</span>
+          <div class="row">
+            <span class="name" title={p.name}>{p.name}</span>
+            <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">{p.src_lang} → {p.tgt_lang}</span>
+            {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
+            {#if showProgress}
+              <span class="progress" data-testid="step-progress">
+                <span class="ptext"
+                  >{t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) })}</span
+                >
+                <span class="bar" aria-hidden="true"
+                  ><span style:width="{progressStore.total ? (progressStore.settled / progressStore.total) * 100 : 0}%"
+                  ></span></span
+                >
+              </span>
+            {/if}
+          </div>
         </div>
-      </div>
-      <a
-        class="gear"
-        href={screenHref('projects')}
-        aria-label={t('ctx.change')}
-        title={t('ctx.change')}
-        aria-current={onProjects ? 'page' : undefined}><NavIcon name="gear" /></a
-      >
-    {:else}
-      <span class="empty">{t('ctx.none')}</span>
-      <a class="choose" href={screenHref('projects')} aria-current={onProjects ? 'page' : undefined}
-        >{t('ctx.choose')}</a
-      >
-    {/if}
+        <a
+          class="change"
+          href={screenHref('projects')}
+          aria-label={t('ctx.change')}
+          title={t('ctx.change')}
+          aria-current={onProjects ? 'page' : undefined}><NavIcon name="switch" /></a
+        >
+      {:else}
+        <span class="empty">{t('ctx.none')}</span>
+        <a class="choose" href={screenHref('projects')} aria-current={onProjects ? 'page' : undefined}
+          >{t('ctx.choose')}</a
+        >
+      {/if}
+    </div>
+    {#if children}<div class="extra">{@render children()}</div>{/if}
   </div>
-  {#if children}<div class="extra">{@render children()}</div>{/if}
+  {#if actions}<div class="actions">{@render actions()}</div>{/if}
 </div>
 
 <style>
   .band {
     position: relative; /* anchors the scope panel */
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--s-3);
     padding: 12px var(--page-pad);
@@ -83,6 +86,19 @@
   }
   .band[data-group='termbase'] {
     border-top-color: var(--status-candidate);
+  }
+  /* Not positioned: the scope panel anchors to the band. */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+    min-width: 0;
+  }
+  .actions {
+    flex: none;
+    align-self: flex-start;
   }
   .working {
     display: flex;
@@ -155,7 +171,7 @@
   .aligned::first-letter {
     text-transform: uppercase;
   }
-  .gear,
+  .change,
   .choose {
     flex: none;
     box-sizing: border-box;
@@ -164,7 +180,7 @@
     background: var(--bg);
     color: var(--muted);
   }
-  .gear {
+  .change {
     display: grid;
     place-items: center;
     width: 30px;
@@ -175,11 +191,11 @@
     text-decoration: none;
     white-space: nowrap;
   }
-  .gear:hover,
+  .change:hover,
   .choose:hover {
     color: var(--fg);
   }
-  .gear[aria-current='page'],
+  .change[aria-current='page'],
   .choose[aria-current='page'] {
     border-color: var(--accent);
     background: var(--accent-soft);
@@ -191,5 +207,28 @@
   .extra {
     margin-left: auto;
     min-width: 0;
+  }
+  /* With room for one row, level with the icons: a long project name is cut short rather than wrapping. */
+  @media (min-width: 700px) {
+    .content {
+      flex-wrap: nowrap;
+    }
+    .extra {
+      flex: none;
+      max-width: 50%;
+    }
+    .actions {
+      align-self: center;
+    }
+  }
+  /* A phone: the name keeps its line (the pair and the progress go under it), and so does the filter. */
+  @media (max-width: 699px) {
+    .row {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .extra {
+      margin-left: 0;
+    }
   }
 </style>

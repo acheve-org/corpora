@@ -17,7 +17,6 @@ describe('nav model', () => {
   it('the steps are Project, Texts, Termbase, Validate and Settings, numbered 1 to 4', () => {
     expect(STEPS.map((s) => s.id)).toEqual(['project', 'texts', 'termbase', 'validate', 'settings']);
     expect(STEPS.map((s) => s.n)).toEqual([1, 2, 3, 4, undefined]);
-    expect(STEPS.filter((s) => s.bottom).map((s) => s.id)).toEqual(['settings']);
   });
 
   it('every screen belongs to a step', () => {

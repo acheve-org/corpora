@@ -154,7 +154,9 @@ async function openTab(page: Page, name: string): Promise<void> {
 export async function openScreen(page: Page, name: string, side: Side = 'source'): Promise<void> {
   const step = STEP_OF[name];
   if (!step) throw new Error(`Unknown screen: ${name}`);
-  await railStep(page, step).click();
+  // Settings is an icon in the header, not a step of the rail.
+  if (step === 'Settings') await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  else await railStep(page, step).click();
   if (step === 'Terminology') {
     if (AREAS[name]) {
       await area(page, ...AREAS[name]).click();
@@ -175,7 +177,7 @@ export async function openScreen(page: Page, name: string, side: Side = 'source'
 
 const LANG_BUTTON = { EN: 'English', ES: 'Español', IT: 'Italiano' } as const;
 
-/** Switches the interface language through the rail Menu. */
+/** Switches the interface language through the header Menu. */
 export async function setInterfaceLanguage(page: Page, code: 'EN' | 'ES' | 'IT'): Promise<void> {
   const menu = page.getByRole('button', { name: /^(Menu|Menú|Menù)$/ });
   await menu.click();

@@ -5,6 +5,7 @@
   import { corpusStore } from '../corpus.svelte';
   import { languageName, workingContext } from '../context.svelte';
   import ContextHeader from './ContextHeader.svelte';
+  import HeaderActions from './HeaderActions.svelte';
   import ScopeControl from './ScopeControl.svelte';
   import TabStrip from './TabStrip.svelte';
 
@@ -56,7 +57,10 @@
 </script>
 
 <header class="head">
-  <ContextHeader group={place?.group}>{#if showScope}<ScopeControl />{/if}</ContextHeader>
+  <ContextHeader group={place?.group}>
+    {#if showScope}<ScopeControl />{/if}
+    {#snippet actions()}<HeaderActions />{/snippet}
+  </ContextHeader>
   <h1 class="sr-only">{t(title)}</h1>
   <!-- The back link takes the place of the tabs: the extras (Add documents, Read) are not screens of their own. -->
   {#if back}

@@ -127,9 +127,11 @@ test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page
   // The tree is taller than the window: the nav scrolls to its last link.
   await area(page, 'Termbase', 'Terms & translations').scrollIntoViewIfNeeded();
   await expect(area(page, 'Termbase', 'Terms & translations')).toBeInViewport({ ratio: 1 });
-  await expect(menu).toBeInViewport({ ratio: 1 });
-  await useMenu();
-  await expect(group).toBeVisible(); // Escape closed the Menu only
+  await menu.click();
+  await expect(group).toHaveCount(0); // a press outside the rail closes it
+  await expect(dark).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await step3.click();
 
   await page.keyboard.press('Escape');
   await expect(group).toHaveCount(0);

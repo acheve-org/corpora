@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import HeaderActions from '../src/lib/ui/HeaderActions.svelte';
 import Rail from '../src/lib/ui/Rail.svelte';
 import { catalogues, fmt, fmtDateTime, LANGS, setLang, t } from '../src/lib/i18n';
 import { en } from '../src/lib/locales/en';
@@ -64,8 +65,8 @@ describe('language switch', () => {
     expect(screen.getByRole('link', { name: 'Testi' })).toBe(link);
   });
 
-  it('is offered in the rail menu, names each language in itself, and marks the current one', async () => {
-    render(Rail);
+  it('is offered in the header menu, names each language in itself, and marks the current one', async () => {
+    render(HeaderActions);
     await fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const group = screen.getByRole('group', { name: 'Language' });
     expect(group.querySelectorAll('button')).toHaveLength(LANGS.length);

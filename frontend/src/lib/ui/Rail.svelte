@@ -14,7 +14,6 @@
   import { dismiss } from './dismiss';
   import Logo from './Logo.svelte';
   import NavIcon from './NavIcon.svelte';
-  import RailMenu from './RailMenu.svelte';
   import StepTree from './StepTree.svelte';
 
   const active = $derived(stepOf(route.screen, sideOfRoute(route.params)));
@@ -108,11 +107,10 @@
     <span class="sr">{t('app.name')}</span>
   </div>
   <nav aria-label={t('nav.label')}>
-    {#each STEPS as s (s.id)}
+    {#each STEPS.filter((s) => s.n) as s (s.id)}
       {@const done = stepDone(s.id)}
       <a
         href={railHref(s.id)}
-        class:bottom={s.bottom}
         class:active={active === s.id}
         title={t(s.label)}
         data-step={s.id}
@@ -158,7 +156,6 @@
       {#if s.id === 'termbase' && active === 'termbase' && !collapsed}<StepTree />{/if}
     {/each}
   </nav>
-  <RailMenu {collapsed} {over} />
 </aside>
 
 <style>
@@ -169,7 +166,6 @@
     min-height: 0;
     background: var(--rail-bg);
     color: var(--rail-fg);
-    overflow: visible; /* the menu's popover opens beside the rail */
   }
   .rail.collapsed {
     width: 56px;
@@ -188,7 +184,7 @@
     --logo-left: var(--rail-accent);
     --logo-right: var(--rail-accent-2);
   }
-  /* A short window scrolls the steps and the tree; the brand and the menu stay. */
+  /* A short window scrolls the steps and the tree; the brand stays. */
   nav {
     position: relative;
     display: flex;
@@ -212,9 +208,6 @@
     text-decoration: none;
     border-left: 3px solid transparent;
   }
-  nav > a.bottom {
-    margin-top: auto;
-  }
   nav > a:hover {
     color: var(--rail-fg);
     background: var(--rail-hover);
@@ -234,10 +227,6 @@
     display: flex;
     align-items: center;
     gap: var(--s-2);
-  }
-  /* A step without a number keeps its icon in line with the others. */
-  .bottom .icon {
-    padding-left: calc(18px + var(--s-2));
   }
   .n {
     width: 18px;
@@ -294,9 +283,6 @@
     flex-direction: column;
     gap: 2px;
     padding: var(--s-2) 0;
-  }
-  .collapsed .bottom .icon {
-    padding-left: 0;
   }
   .collapsed .n {
     position: absolute;
