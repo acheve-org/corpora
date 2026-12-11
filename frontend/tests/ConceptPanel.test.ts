@@ -115,7 +115,9 @@ const writes = () => calls.filter((c) => c.method !== 'GET' && c.path !== '/api/
 const panel = () => screen.getByRole('heading', { level: 2 }).closest('section') as HTMLElement;
 const table = () => within(panel()).getByRole('table');
 const rowOf = (name: string) =>
-  within(table()).getAllByRole('row').find((r) => within(r).queryByRole('button', { name }))!;
+  within(table()).getAllByRole('row').find((r) => within(r).queryByText(name, { selector: '.cname' }))!;
+const toggle = (term: string) => within(table()).getByRole('button', { name: `Lines of “${term}”` });
+const linesOf = (term: string) => within(table()).queryByRole('region', { name: `Lines of “${term}”` });
 const box = () => screen.getByRole('textbox', { name: 'Add a translation' }) as HTMLInputElement;
 const status = (term: string) => screen.getByRole('combobox', { name: `Status of ${term}` }) as HTMLSelectElement;
 const enter = async (value: string) => {
@@ -155,15 +157,62 @@ describe('the concept panel: translations', () => {
     expect(within(table()).getAllByRole('row')).toHaveLength(2);
   });
 
-  it('shows the lines of the translation clicked, with a way to all of them on the Target side', async () => {
+  it('opens the first translation found; others open beside it, with a way to all their lines on the Target side', async () => {
     await mount(11);
     await waitFor(() => expect(screen.getByText('disponibile')).toBeInTheDocument());
-    await fireEvent.click(within(table()).getByRole('button', { name: 'assicurazioni' }));
+    expect(toggle('protezione')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('protezione')).toHaveTextContent('Lines');
+    expect(toggle('assicurazioni')).toHaveAttribute('aria-expanded', 'false');
+    // Directly under its translation.
+    expect(rowOf('protezione').nextElementSibling).toContainElement(linesOf('protezione'));
+    await fireEvent.click(toggle('assicurazioni'));
     await waitFor(() => expect(screen.getByText('prima di assicurazione')).toBeInTheDocument());
-    await fireEvent.click(screen.getByRole('button', { name: 'All lines (57) in the Concordance' }));
+    expect(screen.getByText('prima di protezione')).toBeInTheDocument();
+    await fireEvent.click(within(linesOf('assicurazioni')!).getByRole('button', { name: 'All lines (57) in the Concordance' }));
     await waitFor(() => expect(route.screen).toBe('concordance'));
     expect(route.params).toEqual({ q: 'assicurazione', unit: 'lemma', side: 'target' });
     expect(corpusStore.currentId).toBe(2);
+  });
+
+  it('keeps what is open, and what is closed, when the translations are measured again', async () => {
+    await mount(11);
+    await waitFor(() => expect(linesOf('protezione')).not.toBeNull());
+    await fireEvent.click(toggle('assicurazioni'));
+    await enter('sicura');
+    await waitFor(() => expect(compareCalls()).toHaveLength(2));
+    await waitFor(() => expect(rowOf('sicura')).toHaveTextContent('Not found'));
+    expect(linesOf('protezione')).not.toBeNull();
+    expect(linesOf('assicurazioni')).not.toBeNull();
+    await fireEvent.click(toggle('protezione'));
+    await fireEvent.click(toggle('assicurazioni'));
+    expect(linesOf('protezione')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove sicura' }));
+    await waitFor(() => expect(compareCalls()).toHaveLength(3));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(linesOf('protezione')).toBeNull();
+    expect(linesOf('assicurazioni')).toBeNull();
+  });
+
+  it('leaves the open lines alone, without asking again, when another translation is added', async () => {
+    await mount(11);
+    await waitFor(() => expect(linesOf('protezione')).not.toBeNull());
+    await fireEvent.click(toggle('assicurazioni'));
+    await waitFor(() => expect(screen.getByText('prima di assicurazione')).toBeInTheDocument());
+    const asked = () => calls.filter((c) => c.path === '/api/corpora/2/concordance').length;
+    expect(asked()).toBe(2);
+    await enter('sicura');
+    await waitFor(() => expect(rowOf('sicura')).toHaveTextContent('Not found'));
+    expect(asked()).toBe(2);
+    expect(screen.getByText('prima di protezione')).toBeInTheDocument();
+    expect(screen.getByText('prima di assicurazione')).toBeInTheDocument();
+  });
+
+  it('offers no lines for a translation the target texts lack', async () => {
+    rows = [row(3, 11, 'seguro', 'riparo')];
+    await mount(11);
+    await waitFor(() => expect(rowOf('riparo')).toHaveTextContent('Not found in the target documents'));
+    expect(within(table()).queryByRole('button', { name: /^Lines of/ })).toBeNull();
+    expect(within(panel()).queryByRole('region', { name: /^Lines of/ })).toBeNull();
   });
 
   it('says which other terms a translation serves, and opens them', async () => {

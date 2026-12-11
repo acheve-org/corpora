@@ -7,17 +7,21 @@
   import { candidateLines } from '../translations.svelte';
   import type { CompareRow, ConcordanceLine, Project } from '../types';
 
-  /** The first lines of a translation in the Target corpus; `row` is its measure, once known. */
-  let { project, term, row }: { project: Project; term: string; row: CompareRow | undefined } = $props();
+  /** The first lines of a translation in the Target corpus; `row` is its measure, once known.
+   *  `inline`: under the translation's own row, which names it already, so the heading is not shown. */
+  let { project, term, row, inline = false }: { project: Project; term: string; row: CompareRow | undefined; inline?: boolean } = $props();
 
   const uid = $props.id();
   let lines = $state.raw<ConcordanceLine[]>([]);
   let total = $state(0);
   let seq = 0;
 
+  // What the lines depend on, as a value: measuring again gives a new `row` that usually says the same.
+  const asked = $derived(row && row.hits > 0 ? `${row.hits}\n${row.base_form}` : '');
+
   $effect(() => {
-    const r = row;
-    untrack(() => void load(r));
+    void asked;
+    untrack(() => void load(row));
   });
 
   async function load(r: CompareRow | undefined): Promise<void> {
@@ -47,8 +51,8 @@
 </script>
 
 <section class="lines" aria-labelledby="{uid}-lines">
-  <div class="lh">
-    <h3 id="{uid}-lines">{t('tr.lines', { term })}</h3>
+  <div class="lh" class:inline>
+    <h3 id="{uid}-lines" class:sr-only={inline}>{t('tr.lines', { term })}</h3>
     {#if row && row.hits > 0}
       <!-- A button, not a link: the address cannot carry the working side, so a new tab would search the current one. -->
       <button type="button" class="more" onclick={() => void openConcordance(row.base_form)}
@@ -82,6 +86,11 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s-2);
+  }
+  /* Inline, with no heading to share the line with, the way to all of them follows the lines. */
+  .inline {
+    order: 1;
+    justify-content: flex-start;
   }
   h3 {
     margin: 0;
