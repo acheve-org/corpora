@@ -518,13 +518,17 @@ export interface TranslationHeader {
 }
 
 /** A row of the worklist: a concept, its hits in the Source corpus and how far it is. */
-export interface WorklistItem extends TranslationHeader {
-  source_hits: number;
-  source_docs: number;
+/** An entry of the termbase, as it is named in a list. */
+export interface TermEntry extends TranslationHeader {
   /** Distinct translations of the concept (any status). */
   candidates: number;
   /** One of its translations is approved. */
   settled: boolean;
+}
+
+export interface WorklistItem extends TermEntry {
+  source_hits: number;
+  source_docs: number;
 }
 
 export interface Worklist {

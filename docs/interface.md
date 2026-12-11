@@ -99,7 +99,7 @@ Overview have no side (*Check text* checks against the working side, and its hea
 - ***Add as candidate for…*** On the Target side a word never becomes a new term. The actions that create a term
   from a word on the Source side become *Add as candidate for…*: *+ Term* in Concordance and the analysis
   tables (the row button **⇄**), Ctrl/Cmd+E, and *Use for…* in *Target terms*. It opens a picker of the project's termbase entries
-  (a search box and the list); the default is the entry last opened in the termbase in this session.
+  (a search box and the list, A to Z); the default is the entry last opened in the termbase in this session.
   *Add* adds the word as a `candidate` translation of the chosen entry, with the panel's rules: the empty pair is
   filled first, at most 10, no duplicate in any case. A refusal is shown in the status line and the picker stays
   open. The confirmation offers *Open the term*.

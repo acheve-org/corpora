@@ -5,6 +5,7 @@ import type {
   ConcordanceResult,
   DomainVerdict,
   JoinResult,
+  TermEntry,
   TranslationCandidate,
   TranslationEntry,
   Worklist,
@@ -29,6 +30,10 @@ export const LINES = 20;
 const base = (project: number) => `/api/projects/${project}/translations`;
 
 export const loadWorklist = (project: number, filter: WorkFilter) => get<Worklist>(base(project), { filter });
+
+/** Every entry of the termbase, unordered, without the search of the Source texts: quick enough to pick from. */
+export const loadEntries = async (project: number): Promise<TermEntry[]> =>
+  (await get<{ items: TermEntry[] }>(`${base(project)}/entries`)).items;
 
 /** The worklist's totals alone (settled of all entries) and every translation, without the search of the Source texts. */
 export const loadProgress = (project: number) =>

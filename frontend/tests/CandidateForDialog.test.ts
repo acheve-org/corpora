@@ -40,7 +40,7 @@ beforeEach(() => {
     const method = init?.method ?? 'GET';
     const u = new URL(url, 'http://x');
     calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (u.pathname === '/api/projects/7/translations') return res(200, worklist);
+    if (u.pathname === '/api/projects/7/translations/entries') return res(200, { items: worklist.items });
     if (u.pathname === '/api/projects/7/translations/progress') return res(200, { settled: worklist.settled, total: worklist.total });
     if (/^\/api\/projects\/7\/translations\/\d+\/candidates$/.test(u.pathname) && method === 'POST') return res(addReply.status, addReply.body);
     if (u.pathname === '/api/corpora/1/reports') return res(200, []);
@@ -69,11 +69,11 @@ async function openFor(word = 'portaledge') {
 }
 
 describe('CandidateForDialog', () => {
-  it('lists every worklist entry of the project, and the search narrows them by source term', async () => {
+  it('lists every entry of the project A to Z, without the frequency worklist, and the search narrows them', async () => {
     await openFor();
-    expect(calls.find((c) => c.path === '/api/projects/7/translations')!.params.get('filter')).toBe('all');
+    expect(calls.map((c) => c.path)).toEqual(['/api/projects/7/translations/entries']);
     expect(entries().map((b) => b.textContent)).toEqual([
-      expect.stringContaining('hamaca'), expect.stringContaining('cuerda'), expect.stringContaining('clavo'),
+      expect.stringContaining('clavo'), expect.stringContaining('cuerda'), expect.stringContaining('hamaca'),
     ]);
     const search = within(dialog()).getByPlaceholderText('Find an entry');
     await fireEvent.input(search, { target: { value: 'CUER' } });
@@ -83,6 +83,12 @@ describe('CandidateForDialog', () => {
     await fireEvent.input(search, { target: { value: 'coy' } });
     expect(entries()).toHaveLength(1);
     expect(entries()[0]).toHaveTextContent('hamaca');
+  });
+
+  it('sorts accented and capitalised terms by their letters', async () => {
+    worklist.items = [item(1, 'zueco'), item(2, 'árbol'), item(3, 'Buril')];
+    await openFor();
+    expect(entries().map((b) => b.querySelector('.term')!.textContent)).toEqual(['árbol', 'Buril', 'zueco']);
   });
 
   it('chooses the entry last opened by default, when it is in the list', async () => {
