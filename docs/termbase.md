@@ -67,7 +67,7 @@ Two views, *By source term* (default) and *By translation*.
 - 200 rows are shown at first; *Show more* adds 200.
 - The view, the filters, the order and what is open are in the address (`#/termbase?concept=12`). An old `#/translations?concept=12` address opens the same entry.
 
-**By translation**: one row per distinct translation (any case), A to Z, with the concepts it translates as chips (their status for it) and its hits in the Target documents (measured a few at a time: `…` until known). Concepts without a translation do not appear. Opening a row shows its hits and texts, then one line per concept (status, × to take the translation away from it, *Same meaning?*) and its concordance lines. A concept's name opens it in *By source term*.
+**By translation**: one row per distinct translation (any case), A to Z, with the concepts it translates as chips (their status for it) and its hits in the Target documents (measured a few at a time: `…` until known). Concepts without a translation do not appear. Opening a row shows its hits and texts (**Target** section), then one line per concept (status, × to take the translation away from it, *Same meaning?*; **Source** section) and its concordance lines (**Target** again). A concept's name opens it in *By source term*.
 
 ### The panel
 
