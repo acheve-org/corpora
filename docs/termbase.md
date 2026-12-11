@@ -76,12 +76,12 @@ Closed until you click a row; *Close* or Esc closes it. On a narrow screen (belo
 
 - **Top row**, for the whole entry: origin and last change, ***Edit details*** (opens the term dialog for the concept's first pair), ***Delete*** (asks first, then moves all the concept's pairs to the Trash) and *Close*.
 - **Source** section (teal edge, with the language): the source terms, part of speech and gender, *N in K texts to translate*, one example sentence (the entry's own, or the first found) and ***Synonyms*** ([below](#synonyms)).
-- **Target** section (coral edge, with the language): the box to add a translation, the translations table and the lines of one translation.
+- **Target** section (coral edge, with the language): the box to add a translation, and the translations table, where each translation can open its lines.
 - **Translations table**: one row per distinct translation, measured on the whole Target corpus (the document filter does not apply).
 
 | Column | Meaning |
 |---|---|
-| Translation | Click it to see its lines below. *→ form* when it was counted under its base form. |
+| Translation | *→ form* when it was counted under its base form. **Lines**, on a translation found in the Target documents, opens its lines under the row. |
 | Hits · /M | Occurrences, inflected forms included, and per million words of the Target corpus. |
 | Docs | Target documents it appears in, out of all (`11/41`). |
 | Share | Its hits as a share of all the translations' hits. |
@@ -93,7 +93,7 @@ Closed until you click a row; *Close* or Esc closes it. On a narrow screen (belo
 - **Adding**: type in *Type a translation*, above the translations, and press Enter. It is saved at once as a `candidate`; several words are allowed, the same one is not added twice (any case), at most 10 per concept. The first fills the concept's empty translation rather than adding a pair. A concept with more than 10 (joins, imports) compares only the first 10, and says so.
 - **Removing**: × moves the pairs with that translation to the Trash, except the last pair of a source term: that one is emptied instead, so the term stays.
 - **Matching**: a translation is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and one with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
-- **Lines**: the first 20 concordance lines of the chosen translation, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
+- **Lines**: the first 20 concordance lines of each translation opened (the first one found starts open; several can be open at once), and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
 - **Evidence**: adding a translation or changing its status here stores the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and, when there is none yet and one is found, a **target example sentence** (one already stored is never replaced). The table always shows live numbers; the stored evidence is never exported. Bulk changes and the term dialog do not measure. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
 - **Rejected translations**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
 - The target example sentence is *Target example* in the term dialog and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).

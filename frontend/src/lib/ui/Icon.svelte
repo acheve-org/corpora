@@ -9,6 +9,8 @@
     edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
     remove: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
     close: 'M6 6l12 12M18 6L6 18',
+    'chevron-down': 'M6 9l6 6 6-6',
+    'chevron-up': 'M6 15l6-6 6 6',
   };
   export type IconName = keyof typeof PATHS;
 </script>

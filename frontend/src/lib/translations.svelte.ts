@@ -24,7 +24,7 @@ export const MAX_CANDIDATES = 10;
 /** Whether the server will compare a translation: it refuses a whole request over one longer than 200 characters. */
 export const comparable = (term: string): boolean => [...term].length <= 200;
 
-/** Lines of the selected candidate shown under the table. */
+/** Lines shown for one candidate. */
 export const LINES = 20;
 
 const base = (project: number) => `/api/projects/${project}/translations`;

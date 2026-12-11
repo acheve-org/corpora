@@ -46,17 +46,24 @@ test('settle a term: compare translations in the target documents, approve one, 
 
   const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'hamaca' }) });
   const table = panel.getByRole('table');
-  const portaledge = table.getByRole('row').filter({ has: page.getByRole('button', { name: 'portaledge', exact: true }) });
-  const tenda = table.getByRole('row').filter({ has: page.getByRole('button', { name: 'tenda pensile', exact: true }) });
+  const portaledge = table.getByRole('row').filter({ has: page.locator('.cname', { hasText: 'portaledge' }) });
+  const tenda = table.getByRole('row').filter({ has: page.locator('.cname', { hasText: 'tenda pensile' }) });
   await expect(portaledge).toContainText('2/2');
   await expect(portaledge).toContainText('75%');
   await expect(tenda).toContainText('1/2');
   await expect(tenda).toContainText('25%');
   await expect(portaledge.getByRole('cell').nth(1)).toHaveText(/^3 · /);
 
-  // The lines of the first translation found show under the table, with a button to the full Concordance.
-  await expect(page.getByRole('heading', { name: 'Lines of “portaledge”' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'All lines (3) in the Concordance' })).toBeVisible();
+  // The lines of the first translation found are open under its row, with a button to the full Concordance;
+  // another translation's open beside them.
+  await expect(portaledge.getByRole('button', { name: 'Lines of “portaledge”' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(table.getByRole('button', { name: 'All lines (3) in the Concordance' })).toBeVisible();
+  await tenda.getByRole('button', { name: 'Lines of “tenda pensile”' }).click();
+  await expect(table.getByRole('region', { name: 'Lines of “tenda pensile”' }).getByRole('listitem')).toHaveCount(1);
+  await expect(table.getByRole('region', { name: 'Lines of “portaledge”' }).getByRole('listitem')).toHaveCount(3);
+
+  const sideways = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+  expect(sideways, 'sideways scroll with two translations open').toBe(0);
 
   // Each status is saved as it is chosen.
   await page.getByRole('combobox', { name: 'Status of portaledge' }).selectOption('approved');

@@ -1,7 +1,9 @@
 <script lang="ts">
   import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { termDraft, type Concept, type Translation } from '../concepts';
   import { languageName } from '../context.svelte';
   import { fmt, t } from '../i18n';
@@ -22,7 +24,7 @@
   import TargetTermPicker from './TargetTermPicker.svelte';
   import TranslationLines from './TranslationLines.svelte';
 
-  /** The concept's translations: measured in the Target corpus, decided, added; and the lines of one of them. */
+  /** The concept's translations: measured in the Target corpus, decided, added; and the lines of those opened. */
   interface Props {
     project: Project;
     concept: Concept;
@@ -46,8 +48,10 @@
   let measures = $state.raw<CompareRow[]>([]);
   let comparing = $state(false);
   const measured = $derived(new Map(measures.map((r) => [r.candidate.toLowerCase(), r])));
-  // The translation whose lines are shown (its key).
-  let shownKey = $state<string | null>(null);
+  // The translations whose lines are open (their keys).
+  const openKeys = new SvelteSet<string>();
+  // The first translation found opens by itself once; from then on only the user opens and closes.
+  let chosen = false;
   let draft = $state('');
   let addError = $state('');
   let adding = $state(false);
@@ -63,7 +67,7 @@
     untrack(() => void measure(terms ? terms.split('\n') : []));
   });
 
-  /** Measures the translations in the Target corpus; shows the lines of the one chosen, or of the first one found. */
+  /** Measures the translations in the Target corpus; the first time one is found, its lines open. */
   async function measure(terms: string[]): Promise<void> {
     const n = ++compareSeq;
     comparing = true;
@@ -71,13 +75,21 @@
       const rows = await compare(project.id, terms);
       if (n !== compareSeq) return;
       measures = rows;
-      const next = rows.find((r) => r.candidate.toLowerCase() === shownKey) ?? rows.find((r) => r.hits > 0);
-      shownKey = next?.candidate.toLowerCase() ?? null;
+      const first = chosen ? undefined : rows.find((r) => r.hits > 0);
+      if (first) {
+        openKeys.add(first.candidate.toLowerCase());
+        chosen = true;
+      }
     } catch (err) {
       if (n === compareSeq) messages.say(errMsg(err), 'err');
     } finally {
       if (n === compareSeq) comparing = false;
     }
+  }
+
+  function toggleLines(key: string): void {
+    chosen = true;
+    if (!openKeys.delete(key)) openKeys.add(key);
   }
 
   /** The button used may be gone with the change: the focus goes to the box rather than to the page. */
@@ -217,13 +229,22 @@
         {#each concept.translations as x, i (x.key)}
           {@const r = measured.get(x.key)}
           {@const also = others(x.key)}
-          <tr role="row" class:shown={shownKey === x.key}>
+          {@const found = i < MAX_CANDIDATES && !!r && r.hits > 0}
+          {@const open = found && openKeys.has(x.key)}
+          <tr role="row" class:open>
             <td role="cell" class="name">
-              <button type="button" class="cname" aria-pressed={shownKey === x.key} onclick={() => (shownKey = x.key)}
-                >{x.term}</button
-              >
+              <span class="cname">{x.term}</span>
               {#if r && r.base_form.toLowerCase() !== x.key}
                 <span class="base" title={t('tr.baseForm')}><span aria-hidden="true">→</span> <span>{r.base_form}</span></span>
+              {/if}
+              {#if found}
+                <button
+                  type="button"
+                  class="toggle"
+                  aria-expanded={open}
+                  aria-label={t('tr.lines', { term: x.term })}
+                  onclick={() => toggleLines(x.key)}>{t('tr.linesButton')} <Icon name={open ? 'chevron-up' : 'chevron-down'} /></button
+                >
               {/if}
             </td>
             {#if i >= MAX_CANDIDATES}
@@ -298,6 +319,13 @@
               {/if}
             </td>
           </tr>
+          {#if open}
+            <tr role="row" class="detail">
+              <td role="cell" colspan="8">
+                <TranslationLines {project} term={x.term} row={r} inline />
+              </td>
+            </tr>
+          {/if}
         {/each}
       </tbody>
     </table>
@@ -306,16 +334,6 @@
   <p class="note">{t('tr.footnote', { language: languageName(project.tgt_lang) })}</p>
 {:else if editable}
   <p class="note">{t('tr.noCandidates')}</p>
-{/if}
-
-{#if shownKey}
-  <TranslationLines
-    {project}
-    term={concept.translations.find((x) => x.key === shownKey)?.term ?? shownKey}
-    row={measured.get(shownKey)}
-  />
-{:else if concept.translations.length}
-  <p class="note">{t('tr.linesHint')}</p>
 {/if}
 
 <style>
@@ -347,8 +365,21 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  tr.shown td {
-    background: var(--panel);
+  /* An open translation and its lines read as one block. */
+  tr.open td {
+    border-bottom: none;
+  }
+  .detail td {
+    padding-top: 0;
+    padding-left: var(--s-3);
+    border-left: 2px solid var(--area-target); /* literal: the mark that ties the lines to their translation */
+  }
+  .toggle {
+    height: auto;
+    margin-left: var(--s-2);
+    padding: 0 var(--s-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
   }
   .cname {
     height: auto;
@@ -450,8 +481,8 @@
       padding: var(--s-2);
       border-bottom: 1px solid var(--line);
     }
-    tr.shown {
-      background: var(--panel);
+    tr.open {
+      border-bottom: none;
     }
     td {
       min-width: 0;
@@ -467,6 +498,11 @@
       color: var(--muted);
       font-size: var(--fs-small);
       font-weight: normal;
+    }
+    .detail td {
+      flex-basis: 100%;
+      padding-left: var(--s-2);
+      border-left: 2px solid var(--area-target);
     }
     .name,
     .none,
