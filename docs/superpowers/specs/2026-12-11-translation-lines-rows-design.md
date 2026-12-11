@@ -45,6 +45,6 @@ row tint is the only sign of what is selected. The screen is already crowded.
 
 ## Testing
 
-Component tests in `frontend/tests/Termbase.test.ts`: the default open row,
+Component tests in `frontend/tests/ConceptPanel.test.ts`: the default open row,
 opening a second one, closing, and no button on a translation that was not found.
 Check the real screen in both layouts.
