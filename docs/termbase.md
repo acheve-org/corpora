@@ -68,15 +68,15 @@ Two views, *By source term* (default) and *By translation*.
 - 200 rows are shown at first; *Show more* adds 200.
 - The view, the filters, the order and what is open are in the address (`#/termbase?concept=12`). An old `#/translations?concept=12` address opens the same entry.
 
-**By translation**: one row per distinct translation (any case), A to Z, with the concepts it translates as chips (their status for it) and its hits in the Target documents (measured a few at a time: `…` until known). Concepts without a translation do not appear. Opening a row shows its hits and texts, then one line per concept (status, × to take the translation away from it, *Same meaning?*) and its concordance lines. A concept's name opens it in *By source term*.
+**By translation**: one row per distinct translation (any case), A to Z, with the concepts it translates as chips (their status for it) and its hits in the Target documents (measured a few at a time: `…` until known). Concepts without a translation do not appear. Opening a row shows its hits and texts (**Target** section), then one line per concept (status, × to take the translation away from it, *Same meaning?*; **Source** section) and its concordance lines (**Target** again). A concept's name opens it in *By source term*.
 
 ### The panel
 
 Closed until you click a row; *Close* or Esc closes it. On a narrow screen (below 900 px) it takes the list's place, with *Back*.
 
-- **Header**: the source terms, part of speech and gender, *N in K texts to translate*, one example sentence (the entry's own, or the first found), origin and last change.
-- ***Edit details*** opens the term dialog for the concept's first pair. ***Delete*** asks first, then moves all the concept's pairs to the Trash.
-- ***Synonyms*** ([below](#synonyms)).
+- **Top row**, for the whole entry: origin and last change, ***Edit details*** (opens the term dialog for the concept's first pair), ***Delete*** (asks first, then moves all the concept's pairs to the Trash) and *Close*.
+- **Source** section (teal edge, with the language): the source terms, part of speech and gender, *N in K texts to translate*, one example sentence (the entry's own, or the first found) and ***Synonyms*** ([below](#synonyms)).
+- **Target** section (coral edge, with the language): the box to add a translation, the translations table and the lines of one translation.
 - **Translations table**: one row per distinct translation, measured on the whole Target corpus (the document filter does not apply).
 
 | Column | Meaning |

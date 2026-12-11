@@ -12,6 +12,7 @@
   import Button from './Button.svelte';
   import ConceptTranslations from './ConceptTranslations.svelte';
   import Dialog from './Dialog.svelte';
+  import SideBlock from './SideBlock.svelte';
   import SynonymBar from './SynonymBar.svelte';
 
   /** One concept beside the list. The parent keys it by concept id. */
@@ -73,18 +74,8 @@
 </script>
 
 <section class="concept">
-  <header>
-    <div class="title">
-      <h2 tabindex="-1" bind:this={heading}>{name}</h2>
-      <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
-    </div>
-    {#if grammar}<p class="note">{grammar}</p>{/if}
-    <p class="note">
-      {concept.docs === 1
-        ? t('tr.inTexts1', { n: fmt(concept.hits) })
-        : t('tr.inTexts', { n: fmt(concept.hits), k: fmt(concept.docs) })}
-    </p>
-    {#if example}<p class="example">{example}</p>{/if}
+  <!-- What belongs to the whole entry, not to one side. -->
+  <div class="top">
     <p class="note meta">
       {#if origins}<span>{t('tb.origin', { origin: origins })}</span>{/if}
       {#if concept.updated}<span>{t('tb.updatedOn', { date: fmtDateTime(concept.updated) })}</span>{/if}
@@ -92,12 +83,28 @@
     <div class="actions">
       <Button icon="edit" onclick={() => openTerm(termDraft(concept.rows[0]))}>{t('tb.editDetails')}</Button>
       <Button icon="remove" variant="danger" onclick={() => (confirmOpen = true)}>{t('tb.delete')}</Button>
+      <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
     </div>
-  </header>
+  </div>
 
-  {#if editable}<SynonymBar project={project.id} {concept} {all} {onchanged} {onjoined} />{/if}
+  <SideBlock side="source" lang={project.src_lang}>
+    <header>
+      <h2 tabindex="-1" bind:this={heading}>{name}</h2>
+      {#if grammar}<p class="note">{grammar}</p>{/if}
+      <p class="note">
+        {concept.docs === 1
+          ? t('tr.inTexts1', { n: fmt(concept.hits) })
+          : t('tr.inTexts', { n: fmt(concept.hits), k: fmt(concept.docs) })}
+      </p>
+      {#if example}<p class="example">{example}</p>{/if}
+    </header>
 
-  <ConceptTranslations {project} {concept} {all} {shared} {onchanged} {onopen} {onjoined} />
+    {#if editable}<SynonymBar project={project.id} {concept} {all} {onchanged} {onjoined} />{/if}
+  </SideBlock>
+
+  <SideBlock side="target" lang={project.tgt_lang}>
+    <ConceptTranslations {project} {concept} {all} {shared} {onchanged} {onopen} {onjoined} />
+  </SideBlock>
 </section>
 
 <Dialog bind:open={confirmOpen} title={t('tb.confirmTitle')}>
@@ -126,9 +133,10 @@
     flex-direction: column;
     gap: var(--s-1);
   }
-  .title {
+  .top {
     display: flex;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--s-2);
   }
@@ -152,5 +160,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-2);
+    margin-left: auto;
   }
 </style>

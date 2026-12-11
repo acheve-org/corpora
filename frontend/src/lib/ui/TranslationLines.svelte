@@ -90,7 +90,7 @@
   .more {
     height: auto;
     padding: 0;
-    color: var(--accent);
+    color: var(--area-target);
     text-decoration: underline;
     background: transparent;
     border: none;

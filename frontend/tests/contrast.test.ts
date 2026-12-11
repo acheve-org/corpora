@@ -3,6 +3,9 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import tableSrc from '../src/lib/ui/DataTable.svelte?raw';
 import languagesSrc from '../src/screens/Languages.svelte?raw';
+import translationsSrc from '../src/lib/ui/ConceptTranslations.svelte?raw';
+import linesSrc from '../src/lib/ui/TranslationLines.svelte?raw';
+import sideSrc from '../src/lib/ui/SideBlock.svelte?raw';
 import css from '../src/lib/styles/tokens.css?raw';
 import baseCss from '../src/lib/styles/base.css?raw';
 
@@ -52,6 +55,7 @@ const pairs: [string, string, string][] = [
   ['--fg', '--panel', 'fg on panel'],
   ['--muted', '--panel', 'muted on panel'],
   ['--accent', '--panel', 'accent on panel'],
+  ['--area-target', '--panel', 'area-target on panel'],
   ['--status-candidate', '--panel', 'status-candidate on panel'],
   ['--status-approved', '--panel', 'status-approved on panel'],
   ['--danger', '--panel', 'danger on panel'],
@@ -181,6 +185,20 @@ describe('the error dot on the Languages list', () => {
   it('draws its cross in --panel, which reads on the --danger disc in both themes', () => {
     expect(languagesSrc).toMatch(/\.dot \.x\s*\{[^}]*stroke:\s*var\(--panel\)/);
     for (const t of [light, dark]) expect(contrast(t['--danger'], t['--panel'])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('side colours in the term panel', () => {
+  it('the block edge and label take the colour of the side', () => {
+    expect(sideSrc).toMatch(/\[data-side='source'\][^{]*\{[^}]*var\(--accent\)/);
+    expect(sideSrc).toMatch(/\[data-side='target'\][^{]*\{[^}]*var\(--area-target\)/);
+    expect(sideSrc).toMatch(/border-top:\s*3px solid/);
+  });
+  it('Target things are coral; the names of other source terms stay teal', () => {
+    expect(translationsSrc).toMatch(/\.cname\s*\{[^}]*color:\s*var\(--area-target\)/);
+    expect(translationsSrc).toMatch(/\.sbar > span\s*\{[^}]*background:\s*var\(--area-target\)/);
+    expect(translationsSrc).toMatch(/\.also\s*\{[^}]*color:\s*var\(--accent\)/);
+    expect(linesSrc).toMatch(/\.more\s*\{[^}]*color:\s*var\(--area-target\)/);
   });
 });
 

@@ -18,6 +18,7 @@
   import type { CompareRow, JoinResult, Project } from '../types';
   import { viewport } from '../viewport.svelte';
   import Button from './Button.svelte';
+  import SideBlock from './SideBlock.svelte';
   import StatusChip from './StatusChip.svelte';
   import TranslationLines from './TranslationLines.svelte';
 
@@ -230,78 +231,84 @@
     {/if}
     {#key open.key}
       <section class="translation">
-        <header>
-          <div class="title">
-            <h2 tabindex="-1" bind:this={heading} use:arrive>{open.term}</h2>
-            <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
-          </div>
-          <p class="note">
-            {#if !m}
-              {pending(open)}
-            {:else if m.hits === 0}
-              {t('tr.notFound')}
-            {:else}
-              {t('tr.targetHits', { n: fmt(m.hits), k: fmt(m.docs), m: fmt(m.total_docs) })}
-            {/if}
-          </p>
-        </header>
+        <SideBlock side="target" lang={project.tgt_lang}>
+          <header>
+            <div class="title">
+              <h2 tabindex="-1" bind:this={heading} use:arrive>{open.term}</h2>
+              <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
+            </div>
+            <p class="note">
+              {#if !m}
+                {pending(open)}
+              {:else if m.hits === 0}
+                {t('tr.notFound')}
+              {:else}
+                {t('tr.targetHits', { n: fmt(m.hits), k: fmt(m.docs), m: fmt(m.total_docs) })}
+              {/if}
+            </p>
+          </header>
+        </SideBlock>
 
-        <div class="scroll">
-          <table class="uses">
-            <thead>
-              <tr>
-                <th title={t('colhelp.trTranslates')}>{t('tb.col.translates')}</th>
-                <th title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
-                <th title={t('colhelp.trActions')}><span class="sr-only">{t('tr.col.actions')}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each open.uses as { concept, translation } (concept.id)}
-                {@const source = concept.terms.join(' · ')}
+        <SideBlock side="source" lang={project.src_lang}>
+          <div class="scroll">
+            <table class="uses">
+              <thead>
                 <tr>
-                  <td>
-                    <button type="button" class="name link" id="{uid}-c{concept.id}" onclick={() => onconcept(concept.id)}
-                      >{source}</button
-                    >
-                  </td>
-                  <td>
-                    {#if concept.id > 0}
-                      <select
-                        value={translation.status}
-                        onchange={(e) => void saveStatus(concept, translation, e.currentTarget)}
-                        aria-label={t('tr.statusFor', { term: open.term, source })}
-                      >
-                        {#each TRANSLATION_STATUSES as s (s)}<option value={s}>{t(`badge.${s}`)}</option>{/each}
-                      </select>
-                    {:else}
-                      {t(`badge.${translation.status}`)}
-                    {/if}
-                  </td>
-                  <td class="tools">
-                    {#if concept.id > 0}
-                      <IconButton
-                        icon="remove"
-                        label={t('tr.removeFor', { term: open.term, source })}
-                        title={t('tr.removeFor', { term: open.term, source })}
-                        onclick={() => void drop(concept, translation)}
-                      />
-                      {#if concept.id !== target}
-                        <button
-                          type="button"
-                          class="same"
-                          aria-describedby="{uid}-c{concept.id}"
-                          onclick={() => void sameMeaning(concept.id)}>{t('tb.sameMeaning')}</button
-                        >
-                      {/if}
-                    {/if}
-                  </td>
+                  <th title={t('colhelp.trTranslates')}>{t('tb.col.translates')}</th>
+                  <th title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
+                  <th title={t('colhelp.trActions')}><span class="sr-only">{t('tr.col.actions')}</span></th>
                 </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {#each open.uses as { concept, translation } (concept.id)}
+                  {@const source = concept.terms.join(' · ')}
+                  <tr>
+                    <td>
+                      <button type="button" class="name link" id="{uid}-c{concept.id}" onclick={() => onconcept(concept.id)}
+                        >{source}</button
+                      >
+                    </td>
+                    <td>
+                      {#if concept.id > 0}
+                        <select
+                          value={translation.status}
+                          onchange={(e) => void saveStatus(concept, translation, e.currentTarget)}
+                          aria-label={t('tr.statusFor', { term: open.term, source })}
+                        >
+                          {#each TRANSLATION_STATUSES as s (s)}<option value={s}>{t(`badge.${s}`)}</option>{/each}
+                        </select>
+                      {:else}
+                        {t(`badge.${translation.status}`)}
+                      {/if}
+                    </td>
+                    <td class="tools">
+                      {#if concept.id > 0}
+                        <IconButton
+                          icon="remove"
+                          label={t('tr.removeFor', { term: open.term, source })}
+                          title={t('tr.removeFor', { term: open.term, source })}
+                          onclick={() => void drop(concept, translation)}
+                        />
+                        {#if concept.id !== target}
+                          <button
+                            type="button"
+                            class="same"
+                            aria-describedby="{uid}-c{concept.id}"
+                            onclick={() => void sameMeaning(concept.id)}>{t('tb.sameMeaning')}</button
+                          >
+                        {/if}
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </SideBlock>
 
-        <TranslationLines {project} term={open.term} row={m} />
+        <SideBlock side="target" lang={project.tgt_lang}>
+          <TranslationLines {project} term={open.term} row={m} />
+        </SideBlock>
       </section>
     {/key}
   </div>

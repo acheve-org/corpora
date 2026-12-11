@@ -354,7 +354,7 @@
     height: auto;
     padding: 0;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--area-target);
     background: transparent;
     border: none;
   }
@@ -369,7 +369,9 @@
     padding: 0 var(--s-2);
     font-size: var(--fs-small);
   }
+  /* Another concept's terms: Source, though listed among the translations. */
   .also {
+    color: var(--accent);
     font-weight: normal;
     text-align: left;
     text-decoration: underline;
@@ -403,7 +405,7 @@
   .sbar > span {
     display: block;
     height: 100%;
-    background: var(--accent);
+    background: var(--area-target);
   }
   .verdict {
     padding: 0 var(--s-1);

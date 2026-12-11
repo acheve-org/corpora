@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Termbase from '../src/screens/Termbase.svelte';
+import { ensureLanguageName } from '../src/lib/context.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
@@ -285,5 +286,18 @@ describe('Termbase: by translation', () => {
     expect(document.activeElement).toBe(panelHeading());
     await fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(screen.getByRole('row', { name: /abitazione/ })).toBeInTheDocument();
+  });
+});
+
+describe('the translation panel: sides', () => {
+  it('marks the panel Target, Source, Target, and names the languages once known', async () => {
+    await mountView();
+    await openPanel();
+    const groups = () => screen.getAllByRole('group', { name: /^(Source|Target) · / });
+    expect(groups().map((g) => g.dataset.side)).toEqual(['target', 'source', 'target']);
+    expect(within(groups()[0]).getByRole('heading', { level: 2 })).toHaveTextContent(/protezione/i);
+    expect(within(groups()[1]).getByRole('table')).toBeInTheDocument();
+    await ensureLanguageName();
+    await waitFor(() => expect(screen.getAllByRole('group', { name: 'Target · Italian' })).toHaveLength(2));
   });
 });

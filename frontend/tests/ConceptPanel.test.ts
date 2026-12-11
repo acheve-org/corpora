@@ -356,3 +356,28 @@ describe('the concept panel: from Target terms', () => {
       .toHaveAttribute('href', '#/frequency?side=target');
   });
 });
+
+const side = (name: 'Source' | 'Target') => within(panel()).getByRole('group', { name: new RegExp(`^${name} · `) });
+
+describe('the concept panel: sides', () => {
+  it('puts the term in the Source section, the translations in the Target one, and entry actions in neither', async () => {
+    await mount(11);
+    const [source, target] = [side('Source'), side('Target')];
+    expect(within(source).getByRole('heading', { level: 2 })).toHaveTextContent('seguro');
+    expect(within(source).getByRole('button', { name: '+ Add synonym' })).toBeInTheDocument();
+    expect(within(target).getByRole('table')).toBeInTheDocument();
+    expect(target.querySelector('input, select, button')).toBe(box()); // the add box comes first
+    for (const name of ['Edit details', 'Delete', 'Close']) {
+      const button = within(panel()).getByRole('button', { name });
+      expect(button.closest('[role="group"]')).toBeNull();
+    }
+  });
+
+  it('keeps both sections for a row without a concept', async () => {
+    rows = [row(3, null, 'seguro', 'protezione')];
+    await mount(-3);
+    expect(side('Source')).toHaveTextContent('seguro');
+    expect(side('Target')).toHaveTextContent('protezione');
+    expect(screen.queryByRole('textbox', { name: 'Add a translation' })).toBeNull();
+  });
+});
