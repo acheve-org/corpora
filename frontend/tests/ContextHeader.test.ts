@@ -64,10 +64,10 @@ describe('ContextHeader', () => {
     expect(document.querySelector('button[aria-expanded]')).toBeNull();
   });
 
-  it('Change project goes to Projects, with a swap icon', () => {
+  it('Change project goes to Projects, with a switch icon', () => {
     render(ContextHeader);
     expect(change()).toHaveAttribute('href', '#/projects');
-    expect(change().querySelector('svg[data-icon="swap"]')).not.toBeNull();
+    expect(change().querySelector('svg[data-icon="switch"]')).not.toBeNull();
     expect(change()).not.toHaveAttribute('aria-current');
   });
 

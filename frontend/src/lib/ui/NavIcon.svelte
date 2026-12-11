@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { StepId } from '../nav';
 
-  let { name }: { name: StepId | 'menu' | 'swap' } = $props();
+  let { name }: { name: StepId | 'menu' | 'switch' } = $props();
 </script>
 
 <svg
@@ -33,8 +33,8 @@
     <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
     <circle cx="16" cy="7" r="2" />
     <circle cx="8" cy="17" r="2" />
-  {:else if name === 'swap'}
-    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+  {:else if name === 'switch'}
+    <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />
   {:else}
     <path d="M5 7h14M5 12h14M5 17h14" />
   {/if}

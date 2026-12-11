@@ -48,7 +48,7 @@
           href={screenHref('projects')}
           aria-label={t('ctx.change')}
           title={t('ctx.change')}
-          aria-current={onProjects ? 'page' : undefined}><NavIcon name="swap" /></a
+          aria-current={onProjects ? 'page' : undefined}><NavIcon name="switch" /></a
         >
       {:else}
         <span class="empty">{t('ctx.none')}</span>
