@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { area, openScreen, pickProject, railStep, startProject } from './helpers';
 
-const rail = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main navigation' });
 const strip = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Section screens' });
 const title = (page: import('@playwright/test').Page) => page.getByRole('heading', { level: 1 });
 
