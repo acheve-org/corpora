@@ -2,8 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Termbase from '../src/screens/Termbase.svelte';
 import { lastBenchConcept, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
-import { sendToCandidates, syncBasket, type Candidate } from '../src/lib/candidates.svelte';
-import { groupConcepts, suggestions } from '../src/lib/concepts';
+import { syncBasket, type Candidate } from '../src/lib/candidates.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { fmtDateTime, setLang } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
@@ -130,16 +129,6 @@ async function mount(concept: number) {
   await screen.findByRole('heading', { level: 2 });
 }
 
-describe('suggestions', () => {
-  it('orders suggestions: unused first, by frequency; its own translations left out', () => {
-    const words = [w('imbracatura', 34), w('rinvio', 29), w('Protezione', 90), w('sicura', 40)];
-    const cs = groupConcepts([row(3, 11, 'seguro', 'protezione'), row(6, 14, 'arnés', 'imbracatura')], new Map());
-    expect(suggestions(words, cs[0], cs)).toEqual([
-      { item: 'sicura', usedFor: '' }, { item: 'rinvio', usedFor: '' }, { item: 'imbracatura', usedFor: 'arnés' },
-    ]);
-  });
-});
-
 describe('the concept panel: translations', () => {
   it('measures the translations in the target texts and shows the lines of the first one found', async () => {
     await mount(11);
@@ -257,30 +246,17 @@ describe('the concept panel: translations', () => {
   });
 });
 
-describe('the concept panel: suggestions', () => {
-  it('offers the Target terms, and adds the one clicked', async () => {
-    keep(w('imbracatura', 34), w('sicura', 40), w('protezione', 90));
+describe('the concept panel: adding', () => {
+  it('has the box above the translations, so a long list never pushes it out of sight', async () => {
     await mount(11);
-    const offered = within(screen.getByRole('group', { name: 'From your Target terms: click to add' })).getAllByRole('button');
-    expect(offered.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['+ sicura', '+ imbracatura used for arnés']);
-    await fireEvent.click(offered[0]);
-    await waitFor(() => expect(writes()[0]).toMatchObject({
-      method: 'POST', path: '/api/projects/7/translations/11/candidates', body: { candidate: 'sicura' },
-    }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: '+ sicura' })).toBeNull());
+    expect(box().compareDocumentPosition(table()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows a word saved while the panel is open', async () => {
+  it('proposes nothing: the Target terms do not show, only the box to type in', async () => {
+    keep(w('sicura', 40));
     await mount(11);
-    corpusStore.currentId = 2;
-    sendToCandidates([w('rinvio', 29)]);
-    expect(await screen.findByRole('button', { name: '+ rinvio' })).toBeInTheDocument();
-  });
-
-  it('says how to get suggestions when there are none, with a way to the Target word list', async () => {
-    await mount(11);
-    expect(screen.getByText('No suggestions yet. Save words with “→ Terms” on the Target side and they appear here.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Target word list' })).toHaveAttribute('href', '#/frequency?side=target');
+    expect(screen.queryByRole('button', { name: '+ sicura' })).toBeNull();
+    expect(box()).toBeInTheDocument();
   });
 });
 
@@ -293,7 +269,7 @@ describe('the concept panel: edges', () => {
     await waitFor(() => expect(compareCalls()).toHaveLength(1));
     expect(within(table()).getByText('Candidate')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit chiodo' })).toBeInTheDocument();
-    for (const name of ['Remove chiodo', '+ sicura']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Remove chiodo']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(within(panel()).queryByRole('combobox')).toBeNull();
     expect(within(panel()).queryByRole('textbox')).toBeNull();
     expect(lastBenchConcept).toBe(11);

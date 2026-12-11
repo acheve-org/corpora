@@ -99,6 +99,7 @@
     border-radius: var(--radius);
   }
   .list {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
     gap: var(--s-1);

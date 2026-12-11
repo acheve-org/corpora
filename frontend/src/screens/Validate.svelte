@@ -387,6 +387,7 @@
 
 <style>
   .val {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -554,6 +555,7 @@
     font-size: var(--fs-base);
   }
   .text {
+    position: relative;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     padding: var(--s-2) var(--s-3);

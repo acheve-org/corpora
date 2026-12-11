@@ -215,6 +215,7 @@
 
 <style>
   .cand {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;

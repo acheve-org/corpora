@@ -123,6 +123,7 @@
     font-size: var(--fs-small);
   }
   .lines {
+    position: relative;
     margin: var(--s-1) 0 0;
     padding-left: 1.2rem;
     max-height: 12rem;

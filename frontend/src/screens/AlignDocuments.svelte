@@ -281,6 +281,7 @@
     margin: var(--s-1) 0;
   }
   .grid {
+    position: relative;
     max-height: 60vh;
     overflow: auto;
     border: 1px solid var(--line);

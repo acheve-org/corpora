@@ -398,6 +398,7 @@
 
 <style>
   .trash {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--s-4);

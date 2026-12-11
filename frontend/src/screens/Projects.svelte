@@ -402,6 +402,7 @@
     white-space: nowrap;
   }
   .right {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;

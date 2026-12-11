@@ -1,6 +1,7 @@
 <script lang="ts">
   import { get } from '../lib/api';
   import { scopeParams } from '../lib/corpus.svelte';
+  import { termAction } from '../lib/corpus.svelte';
   import { csvUrl } from '../lib/csv';
   import { initialParams, useRunner } from '../lib/explore.svelte';
   import { fmt, t } from '../lib/i18n';
@@ -10,6 +11,7 @@
   import type { Column } from '../lib/ui/DataTable.types';
   import DataTable from '../lib/ui/DataTable.svelte';
   import DocViewer from '../lib/ui/DocViewer.svelte';
+  import TargetActions from '../lib/ui/TargetActions.svelte';
   import ReadyHint from '../lib/ui/ReadyHint.svelte';
   import Field from '../lib/ui/Field.svelte';
   import Select from '../lib/ui/Select.svelte';
@@ -158,7 +160,23 @@
   {/snippet}
 
   {#if result}
-    <div class="strip"><span class="count">{summary}</span></div>
+    <div class="strip">
+      <span class="count">{summary}</span>
+      <!-- An advanced query is a pattern, not a word to keep. -->
+      {#if termAction() === 'candidate' && !result.params.advanced}
+        <TargetActions
+          candidate={{
+            item: result.query,
+            pos: '',
+            origin: 'dispersion',
+            measure: 'frequency',
+            score: result.data.total,
+            freq: result.data.total,
+            example: '',
+          }}
+        />
+      {/if}
+    </div>
     <p class="note">{t('dp.note')}{capped ? ' ' + t('dp.capped', { n: MARK_CAP }) : ''}</p>
     <div class="table">
       <DataTable
@@ -189,6 +207,10 @@
 
 <style>
   .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2);
     padding: var(--s-1) var(--s-3);
     font-size: var(--fs-small);
     border-bottom: 1px solid var(--line);

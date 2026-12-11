@@ -101,6 +101,7 @@
             {rows}
             summary={t('rel.count', { n: rows.length })}
             unit="lemma"
+            keep={{ origin: 'related', measure: 'similarity', score: 'similarity' }}
             onterm={(r) => openTerm({ source: r.item, pos: r.pos, origin: 'manual' })}
           />
         {:else}
@@ -133,9 +134,13 @@
     margin: var(--s-2) var(--s-3) 0;
     font-size: var(--fs-base);
   }
+  /* The lists are short (30 words): they take their full height, so the page has the only scrollbar. */
   section {
     display: flex;
+    flex: none;
     flex-direction: column;
-    min-height: 0;
+  }
+  section :global(.dt) {
+    height: auto;
   }
 </style>

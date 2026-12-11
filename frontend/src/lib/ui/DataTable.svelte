@@ -405,6 +405,7 @@
 
 <style>
   .dt {
+    position: relative;
     overflow: auto;
     height: 100%;
     border: 1px solid var(--line);

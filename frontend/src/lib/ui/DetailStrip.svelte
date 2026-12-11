@@ -19,6 +19,7 @@
 
 <style>
   .strip {
+    position: relative;
     flex: none;
     max-height: 40%;
     overflow: auto;

@@ -27,6 +27,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { get } from '../lib/api';
   import { candidateFor, openCandidateFor } from '../lib/candidateFor.svelte';
+  import { sendToCandidates } from '../lib/candidates.svelte';
   import { CORPUS_CHANGED, corpusStore, scopeParams, termAction } from '../lib/corpus.svelte';
   import { csvUrl } from '../lib/csv';
   import { viewport } from '../lib/viewport.svelte';
@@ -308,9 +309,8 @@
     return l.source || [l.left, l.node, l.right].filter(Boolean).join(' ');
   }
 
-  function addTermFromHit(): void {
-    const l = selected;
-    if (!l) return;
+  /** The selected text, if it is one of the hits' (else empty), and whether it is in the aligned column. */
+  function selectedText(): { text: string; inTarget: boolean } {
     const sel = window.getSelection();
     const text = (sel?.toString() ?? '').replace(/\s+/g, ' ').trim();
     const anchor = sel?.anchorNode instanceof Element ? sel.anchorNode : sel?.anchorNode?.parentElement;
@@ -318,15 +318,40 @@
     const inHits = !!anchor && (!!tableEl?.contains(anchor) || !!detailEl?.contains(anchor));
     const inTarget = inHits && !!anchor?.closest('[data-side="target"]');
     const usable = inHits && text.length > 0 && text.length <= 120;
+    return { text: usable ? text : '', inTarget };
+  }
+
+  /** *→ Terms* (Target side): the word is kept in Target terms to be used later. */
+  function keepWord(item: string, example = ''): void {
+    sendToCandidates([{ item, pos: '', origin: 'concordance', measure: '', score: null, freq: null, example }]);
+  }
+
+  function keepFromHit(): void {
+    const l = selected;
+    if (!l) return;
+    const { text, inTarget } = selectedText();
+    keepWord(text && !inTarget ? text : l.node, segmentOf(l));
+  }
+
+  function keepFromQuery(): void {
+    const s = q.trim();
+    if (!s) messages.say(t('cc.typeQuery'), 'err');
+    else keepWord(s);
+  }
+
+  function addTermFromHit(): void {
+    const l = selected;
+    if (!l) return;
+    const { text, inTarget } = selectedText();
     // The Target side: the selected text (or the hit) becomes a candidate translation of an entry. The aligned
     // column holds the other (source) language there, so a selection in it is never taken: the hit is.
     if (termAction() === 'candidate') {
-      openCandidateFor(usable && !inTarget ? text : l.node);
+      openCandidateFor(text && !inTarget ? text : l.node);
       return;
     }
     openTerm({
-      source: usable && !inTarget ? text : l.node,
-      target: usable && inTarget ? text : '',
+      source: text && !inTarget ? text : l.node,
+      target: text && inTarget ? text : '',
       origin: 'concordance',
       example: segmentOf(l),
       exampleSource: l.doc,
@@ -464,6 +489,7 @@
               <span class="chev" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
             </Button>
             {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
+            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromQuery}>{t('cand.sendShort')}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
           {#if optionsOpen}
@@ -485,6 +511,7 @@
           <div class="actions">
             <Button type="submit" variant="primary" pending={!result && !loading && !failed}>{t('cc.search')}</Button>
             {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
+            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromQuery}>{t('cand.sendShort')}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
         {/if}
@@ -574,6 +601,7 @@
             {#if termAction()}
               <Button title={withKeys(hitActionHint, 'cc-add-term')} onclick={addTermFromHit}>{hitActionLabel} <Kbd keys="Mod+E" /></Button>
             {/if}
+            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromHit}>{t('cand.sendShort')}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           {/snippet}
           <dl>
@@ -775,6 +803,7 @@
     border-width: 0;
   }
   .detail {
+    position: relative;
     flex: none;
     max-height: 40%;
     overflow: auto;

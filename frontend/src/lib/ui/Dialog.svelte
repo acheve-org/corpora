@@ -90,6 +90,7 @@
     flex: none;
   }
   .body {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
