@@ -44,11 +44,11 @@
           </div>
         </div>
         <a
-          class="gear"
+          class="change"
           href={screenHref('projects')}
           aria-label={t('ctx.change')}
           title={t('ctx.change')}
-          aria-current={onProjects ? 'page' : undefined}><NavIcon name="gear" /></a
+          aria-current={onProjects ? 'page' : undefined}><NavIcon name="swap" /></a
         >
       {:else}
         <span class="empty">{t('ctx.none')}</span>
@@ -171,7 +171,7 @@
   .aligned::first-letter {
     text-transform: uppercase;
   }
-  .gear,
+  .change,
   .choose {
     flex: none;
     box-sizing: border-box;
@@ -180,7 +180,7 @@
     background: var(--bg);
     color: var(--muted);
   }
-  .gear {
+  .change {
     display: grid;
     place-items: center;
     width: 30px;
@@ -191,11 +191,11 @@
     text-decoration: none;
     white-space: nowrap;
   }
-  .gear:hover,
+  .change:hover,
   .choose:hover {
     color: var(--fg);
   }
-  .gear[aria-current='page'],
+  .change[aria-current='page'],
   .choose[aria-current='page'] {
     border-color: var(--accent);
     background: var(--accent-soft);

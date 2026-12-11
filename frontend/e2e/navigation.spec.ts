@@ -19,7 +19,7 @@ test('steps remember their last screen', async ({ page }) => {
   await expect(title(page)).toHaveText('Check text');
 });
 
-test('the gear opens Projects and Open switches project', async ({ page }) => {
+test('Change project opens Projects and Open switches project', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const first = await startProject(page, 'First');
   const second = await startProject(page, 'Second');

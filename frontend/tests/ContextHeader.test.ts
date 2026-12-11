@@ -41,7 +41,7 @@ afterEach(() => {
   go('sources');
 });
 
-const gear = () => screen.getByRole('link', { name: 'Change project' });
+const change = () => screen.getByRole('link', { name: 'Change project' });
 
 describe('ContextHeader', () => {
   it('shows Working in, the project name and its pair, not the corpus name', () => {
@@ -64,18 +64,18 @@ describe('ContextHeader', () => {
     expect(document.querySelector('button[aria-expanded]')).toBeNull();
   });
 
-  it('the gear goes to Projects', () => {
+  it('Change project goes to Projects, with a swap icon', () => {
     render(ContextHeader);
-    expect(gear()).toHaveAttribute('href', '#/projects');
-    expect(gear().querySelector('svg[data-icon="gear"]')).not.toBeNull();
-    expect(gear()).not.toHaveAttribute('aria-current');
+    expect(change()).toHaveAttribute('href', '#/projects');
+    expect(change().querySelector('svg[data-icon="swap"]')).not.toBeNull();
+    expect(change()).not.toHaveAttribute('aria-current');
   });
 
-  it('the gear is the current page on Projects', async () => {
+  it('Change project is the current page on Projects', async () => {
     render(ContextHeader);
     go('projects');
     await tick();
-    expect(gear()).toHaveAttribute('aria-current', 'page');
+    expect(change()).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows an aligned badge only when the corpus is aligned', async () => {
