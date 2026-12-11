@@ -8,7 +8,6 @@
     dropTerms,
     type Flagged,
     flagsFor,
-    inTermbase,
     isDropped,
     normTerm,
     removeCandidates,
@@ -29,6 +28,7 @@
   import DataTable from '../lib/ui/DataTable.svelte';
   import { cellValue, type Column } from '../lib/ui/DataTable.types';
   import EmptyCard from '../lib/ui/EmptyCard.svelte';
+  import IconButton from '../lib/ui/IconButton.svelte';
   import LinkButton from '../lib/ui/LinkButton.svelte';
   import NoCorpus from '../lib/ui/NoCorpus.svelte';
   import ReviewControls from '../lib/ui/ReviewControls.svelte';
@@ -56,20 +56,20 @@
   );
   const shown = $derived(visible(rows));
 
+  /** The table fits its pane, so widths are shares of it. */
+  const share = (n: number) => `minmax(0, ${n}fr)`;
   const columns = $derived<Column<Row>[]>([
-    { key: '_status', label: t('cand.col.status'), sortable: false, width: '13rem',
-      value: (r) => (isDropped(r) ? 'dropped' : inTermbase(r) ? 'in termbase' : 'candidate') },
-    { key: 'item', label: t('cand.col.term'), width: 'minmax(12rem, 2fr)' },
-    { key: 'usedFor', label: t('cand.col.used'), width: 'minmax(10rem, 2fr)',
+    { key: 'item', label: t('cand.col.term'), hint: t('colhelp.candTerm'), width: share(2) },
+    { key: 'usedFor', label: t('cand.col.used'), hint: t('colhelp.candUsed'), width: share(1.6),
       value: (r) => r.usedFor.map((c) => c.terms[0]).join(', ') },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'score', label: t('cand.col.score'), num: true, width: '11rem',
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: share(0.8) },
+    { key: 'score', label: t('cand.col.score'), hint: t('colhelp.candScore'), num: true, width: share(1.4),
       value: (r) => (r.score === null ? '' : t('cand.measure', { measure: r.measure, score: r.score })),
       sortValue: (r) => r.score ?? 0 },
-    { key: 'freq', label: t('ex.col.freq'), num: true },
-    { key: 'origin', label: t('cand.col.origin'), width: '7rem' },
-    { key: 'example', label: t('cand.col.example'), width: 'minmax(14rem, 3fr)' },
-    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '16.5rem', pin: 'end' },
+    { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.candFreq'), num: true, width: share(0.7) },
+    { key: 'origin', label: t('cand.col.origin'), hint: t('colhelp.candOrigin'), width: share(1.2) },
+    { key: 'example', label: t('cand.col.example'), hint: t('colhelp.candExample'), width: share(2.3) },
+    { key: '_actions', label: t('cand.col.actions'), hint: t('colhelp.candActions'), sortable: false, width: '7rem' },
   ]);
 
   async function loadUses(project: number): Promise<Map<string, Concept[]>> {
@@ -147,34 +147,43 @@
 </script>
 
 {#snippet cell(row: Row, col: Column<Row>)}
-  {#if col.key === '_status'}
-    <ReviewStatus row={row} />
-  {:else if col.key === 'item'}
-    <WordLink word={row.item} unit={row.item.includes(' ') ? 'form' : 'lemma'} />
+  {#if col.key === 'item'}
+    <span class="cell-wrap">
+      <WordLink word={row.item} unit={row.item.includes(' ') ? 'form' : 'lemma'} />
+      <ReviewStatus row={row} />
+    </span>
   {:else if col.key === 'usedFor'}
-    {#each row.usedFor as concept, i (concept.id)}{#if i},
-      {/if}<a href={hrefFor('termbase', { concept: String(concept.id) })}>{concept.terms[0]}</a>{/each}
+    <span class="cell-wrap">
+      {#each row.usedFor as concept (concept.id)}<a href={hrefFor('termbase', { concept: String(concept.id) })}
+          >{concept.terms[0]}</a
+        >{/each}
+    </span>
+  {:else if col.key === 'score'}
+    <span class="cell-wrap end">{cellValue(row, col)}</span>
   {:else if col.key === '_actions'}
     <span class="actions">
       {#if termAction() === 'candidate'}
-        <button
-          type="button"
+        <IconButton
+          icon="candidate"
+          label={t('cand.accept')}
           title={withKeys(t('cand.acceptTargetHint'), 'cand-accept')}
-          onclick={(e) => { e.stopPropagation(); accept(row); }}>{t('cand.accept')}</button
-        >
+          onclick={() => accept(row)}
+        />
       {/if}
       {#if isDropped(row)}
-        <button type="button" onclick={(e) => { e.stopPropagation(); void restoreTerms([row.item]); }}
-          >{t('cand.restore')}</button
-        >
+        <IconButton icon="restore" label={t('cand.restore')} title={t('cand.restoreHint')} onclick={() => void restoreTerms([row.item])} />
       {:else}
-        <button type="button" title={withKeys(t('cand.drop'), 'cand-drop')} onclick={(e) => { e.stopPropagation(); void dropTerms([row.item]); }}
-          >{t('cand.drop')}</button
-        >
+        <IconButton icon="drop" label={t('cand.drop')} title={withKeys(t('cand.dropHint'), 'cand-drop')} onclick={() => void dropTerms([row.item])} />
       {/if}
-      <button type="button" onclick={(e) => { e.stopPropagation(); removeCandidates([row.item]); void refresh(); }}
-        >{t('cand.remove')}</button
-      >
+      <IconButton
+        icon="remove"
+        label={t('cand.remove')}
+        title={t('cand.removeHint')}
+        onclick={() => {
+          removeCandidates([row.item]);
+          void refresh();
+        }}
+      />
     </span>
   {:else}
     {cellValue(row, col)}
@@ -250,12 +259,10 @@
     min-height: 12rem;
   }
   .actions {
-    display: inline-flex;
+    display: flex;
     gap: var(--s-1);
   }
-  button {
-    height: auto;
-    padding: 0 var(--s-2);
-    font-size: var(--fs-small);
+  .end {
+    justify-content: flex-end;
   }
 </style>

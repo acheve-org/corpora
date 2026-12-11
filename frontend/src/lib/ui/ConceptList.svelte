@@ -163,7 +163,7 @@
       maxlength="80"
     />
     <Button disabled={busy} onclick={() => void update({ ids: tickedIds, domain: bulkDomain })}>{t('tb.bulkApply')}</Button>
-    <Button variant="danger" disabled={busy} onclick={() => (deleteOpen = true)}>{t('tb.bulkDelete')}</Button>
+    <Button icon="remove" variant="danger" disabled={busy} onclick={() => (deleteOpen = true)}>{t('tb.bulkDelete')}</Button>
   </div>
 {/if}
 
@@ -171,7 +171,7 @@
   <table>
     <thead>
       <tr>
-        <th class="sel">
+        <th class="sel" title={t('tb.selectAll')}>
           <input
             type="checkbox"
             checked={ticked.length === concepts.length}
@@ -181,9 +181,9 @@
             onchange={(e) => toggleAll(e.currentTarget.checked)}
           />
         </th>
-        <th>{t('term.source')}</th>
-        <th>{t('tb.col.translations')}</th>
-        <th class="num">{t('tb.col.hits')}</th>
+        <th title={t('colhelp.tbSource')}>{t('term.source')}</th>
+        <th title={t('colhelp.tbTranslations')}>{t('tb.col.translations')}</th>
+        <th class="num" title={t('colhelp.tbSourceHits')}>{t('tb.col.hits')}</th>
       </tr>
     </thead>
     <tbody>

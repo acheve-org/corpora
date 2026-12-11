@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tick } from 'svelte';
   import type { Concept } from '../concepts';
   import { t } from '../i18n';
@@ -124,7 +125,7 @@
             class="x"
             title={t('tb.separate', { term })}
             aria-label={t('tb.separate', { term })}
-            onclick={() => separate(term)}>×</button
+            onclick={() => separate(term)}><Icon name="close" /></button
           >
         </li>
       {/each}

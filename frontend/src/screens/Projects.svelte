@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../lib/ui/Icon.svelte';
   import { onMount, tick } from 'svelte';
   import { del, get, patch, post } from '../lib/api';
   import { languageName } from '../lib/context.svelte';
@@ -258,7 +259,7 @@
           {:else}
             <h2>{p.name}</h2>
             <!-- Never disabled: focus comes back here right after a save, while busy is still set. -->
-            <button type="button" class="pencil" aria-label={t('proj.renameProject')} bind:this={pencil} onclick={() => startRenameProject(p)}>✎</button>
+            <button type="button" class="pencil" aria-label={t('proj.renameProject')} bind:this={pencil} onclick={() => startRenameProject(p)}><Icon name="edit" /></button>
           {/if}
           <div class="hactions">
             {#if working?.id === p.id}

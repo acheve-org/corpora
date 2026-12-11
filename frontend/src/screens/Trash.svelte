@@ -52,6 +52,7 @@
 </script>
 
 <script lang="ts">
+  import IconButton from '../lib/ui/IconButton.svelte';
   import { onMount } from 'svelte';
   import { del, get, post, upload } from '../lib/api';
   import { corpusStore } from '../lib/corpus.svelte';
@@ -304,7 +305,7 @@
       <h4>{t('trash.projects')}</h4>
       <table>
         <thead>
-          <tr><th>{t('trash.name')}</th><th>{t('trash.docs')}</th><th>{t('trash.terms')}</th><th>{t('trash.when')}</th><th></th></tr>
+          <tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>{t('trash.docs')}</th><th title={t('colhelp.trashTerms')}>{t('trash.terms')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr>
         </thead>
         <tbody>
           {#each data.projects as p (p.id)}
@@ -314,8 +315,8 @@
               <td>{p.terms}</td>
               <td>{p.deleted_at}</td>
               <td class="act">
-                <Button disabled={busy} onclick={() => restore('project', p.id)}>{t('trash.restore')}</Button>
-                <Button variant="danger" disabled={busy} onclick={() => askForever('project', p.name, p.id)}>{t('trash.forever')}</Button>
+                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('project', p.id)} />
+                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('project', p.name, p.id)} />
               </td>
             </tr>
           {/each}
@@ -326,7 +327,7 @@
     {#if data.corpora.length}
       <h4>{t('trash.corpora')}</h4>
       <table>
-        <thead><tr><th>{t('trash.name')}</th><th>{t('trash.docs')}</th><th>{t('trash.when')}</th><th></th></tr></thead>
+        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>{t('trash.docs')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
         <tbody>
           {#each data.corpora as c (c.id)}
             <tr>
@@ -334,8 +335,8 @@
               <td>{c.docs}</td>
               <td>{c.deleted_at}</td>
               <td class="act">
-                <Button disabled={busy} onclick={() => restore('corpus', c.id)}>{t('trash.restore')}</Button>
-                <Button variant="danger" disabled={busy} onclick={() => askForever('corpus', c.name, c.id)}>{t('trash.forever')}</Button>
+                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('corpus', c.id)} />
+                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('corpus', c.name, c.id)} />
               </td>
             </tr>
           {/each}
@@ -346,7 +347,7 @@
     {#if data.documents.length}
       <h4>{t('trash.documents')}</h4>
       <table>
-        <thead><tr><th>{t('trash.name')}</th><th>{t('trash.corpus')}</th><th>{t('trash.when')}</th><th></th></tr></thead>
+        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashCorpus')}>{t('trash.corpus')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
         <tbody>
           {#each data.documents as d (d.id)}
             <tr>
@@ -357,8 +358,8 @@
               <td>{d.corpus}</td>
               <td>{d.deleted_at}</td>
               <td class="act">
-                <Button disabled={busy} onclick={() => restore('document', d.id)}>{t('trash.restore')}</Button>
-                <Button variant="danger" disabled={busy} onclick={() => askForever('document', d.title, d.id)}>{t('trash.forever')}</Button>
+                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('document', d.id)} />
+                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('document', d.title, d.id)} />
               </td>
             </tr>
           {/each}
@@ -369,7 +370,7 @@
     {#if data.terms.length}
       <h4>{t('trash.terms')}</h4>
       <table>
-        <thead><tr><th>{t('trash.name')}</th><th>{t('trash.project')}</th><th>{t('trash.when')}</th><th></th></tr></thead>
+        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashProject')}>{t('trash.project')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
         <tbody>
           {#each data.terms as x (x.id)}
             <tr>
@@ -377,8 +378,8 @@
               <td>{x.project}</td>
               <td>{x.deleted_at}</td>
               <td class="act">
-                <Button disabled={busy} onclick={() => restore('term', x.id)}>{t('trash.restore')}</Button>
-                <Button variant="danger" disabled={busy} onclick={() => askForever('term', x.src_term, x.id)}>{t('trash.forever')}</Button>
+                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('term', x.id)} />
+                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('term', x.src_term, x.id)} />
               </td>
             </tr>
           {/each}
@@ -432,9 +433,8 @@
     color: var(--muted);
   }
   .act {
-    display: flex;
-    gap: var(--s-1);
-    justify-content: flex-end;
+    text-align: right;
+    white-space: nowrap;
   }
   input[type='number'] {
     width: 5rem;

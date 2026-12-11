@@ -4,6 +4,7 @@
   import { termAction } from '../corpus.svelte';
   import { t } from '../i18n';
   import { addTerm } from '../term.svelte';
+  import IconButton from './IconButton.svelte';
   import TargetActions from './TargetActions.svelte';
 
   interface Props {
@@ -19,15 +20,10 @@
   }
   let { item, pos = '', origin, measure = '', score = null, freq = null, example = '', flags }: Props = $props();
 
-  const stop = (fn: () => void) => (e: MouseEvent) => {
-    e.stopPropagation();
-    fn();
-  };
   const candidate = (): Candidate => ({ item, pos, origin, measure, score, freq, example });
 
   /** `+ Term` goes away once saved: if it had the focus, move it on rather than let it fall to the page. */
   async function add(e: MouseEvent): Promise<void> {
-    e.stopPropagation();
     const button = e.currentTarget as HTMLElement;
     const focused = document.activeElement === button;
     // Looked up now: the row may be gone afterwards (*Only not in termbase*).
@@ -45,19 +41,15 @@
 <span class="actions">
   {#if termAction() === 'term'}
     {#if !inTermbase(flags)}
-      <button type="button" title={t('cc.addTermHint')} onclick={add}>{t('cc.addTerm')}</button>
+      <IconButton icon="term" label={t('cc.addTerm')} title={t('cand.addHint')} onclick={add} />
     {/if}
   {:else if termAction() === 'candidate'}
-    <TargetActions candidate={candidate()} />
+    <TargetActions candidate={candidate()} compact />
   {/if}
   {#if isDropped(flags)}
-    <button type="button" data-drop title={t('cand.restoreHint')} onclick={stop(() => restoreTerms([item]))}
-      >{t('cand.restore')}</button
-    >
+    <IconButton data-drop icon="restore" label={t('cand.restore')} title={t('cand.restoreHint')} onclick={() => restoreTerms([item])} />
   {:else}
-    <button type="button" data-drop title={t('cand.dropHint')} onclick={stop(() => dropTerms([item]))}
-      >{t('cand.drop')}</button
-    >
+    <IconButton data-drop icon="drop" label={t('cand.drop')} title={t('cand.dropHint')} onclick={() => dropTerms([item])} />
   {/if}
 </span>
 
@@ -65,10 +57,5 @@
   .actions {
     display: inline-flex;
     gap: var(--s-1);
-  }
-  button {
-    height: auto;
-    padding: 0 var(--s-2);
-    font-size: var(--fs-small);
   }
 </style>

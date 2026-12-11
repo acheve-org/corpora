@@ -176,7 +176,7 @@
             <thead>
               <tr>
                 {#each cols as i (i)}
-                  <th>
+                  <th title={t('colhelp.impColumn', { n: i + 1 })}>
                     <Select
                       label={t('imp.mapColumn', { n: i + 1 })}
                       value={Object.entries(mapping).find(([, v]) => v === String(i))?.[0] ?? ''}

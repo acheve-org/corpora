@@ -45,13 +45,13 @@
   ]);
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<EquivalentRow>[]>(() => [
-    { key: 'item', label: t('ex.col.equivalent'), width: 'minmax(12rem, 2fr)' },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'cooc', label: t('ex.col.together'), num: true },
-    { key: 'node_segments', label: t('ex.col.sourceSegs'), num: true },
-    { key: 'target_segments', label: t('ex.col.targetSegs'), num: true },
-    { key: 'dice', label: t('ex.col.dice'), num: true },
-    { key: 'logdice', label: t('ex.col.logdice'), num: true },
+    { key: 'item', label: t('ex.col.equivalent'), hint: t('colhelp.equivalent'), width: 'minmax(12rem, 2fr)' },
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
+    { key: 'cooc', label: t('ex.col.together'), hint: t('colhelp.together'), num: true },
+    { key: 'node_segments', label: t('ex.col.sourceSegs'), hint: t('colhelp.sourceSegs'), num: true },
+    { key: 'target_segments', label: t('ex.col.targetSegs'), hint: t('colhelp.targetSegs'), num: true },
+    { key: 'dice', label: t('ex.col.dice'), hint: t('colhelp.dice'), num: true },
+    { key: 'logdice', label: t('ex.col.logdice'), hint: t('colhelp.eqLogdice'), num: true },
   ]);
 
   function run(): void {

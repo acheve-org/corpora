@@ -79,15 +79,16 @@
 
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<KeynessRow>[]>(() => [
-    { key: 'item', label: t('ex.col.lemma'), width: 'minmax(12rem, 2fr)' },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'freq', label: t('ex.col.freq'), num: true },
-    { key: 'ref_freq', label: t('ex.col.refFreq'), num: true },
-    { key: 'per_million', label: t('ex.col.perM'), num: true },
-    { key: 'ref_per_million', label: t('ex.col.refPerM'), num: true },
-    { key: 'log_ratio', label: t('ex.col.logRatio'), num: true },
-    { key: 'll', label: t('ex.col.ll'), num: true },
-    ...(shownDir === 'over' ? [] : [{ key: 'direction', label: t('ex.col.direction'), width: '6rem' }]),
+    { key: 'item', label: t('ex.col.lemma'), hint: t('colhelp.lemma'), width: 'minmax(12rem, 2fr)' },
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
+    // The two keyness measures come first, next to the word: they are what the list is read for.
+    { key: 'll', label: t('ex.col.ll'), hint: t('colhelp.keyLl'), num: true },
+    { key: 'log_ratio', label: t('ex.col.logRatio'), hint: t('colhelp.logRatio'), num: true },
+    { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.freq'), num: true },
+    { key: 'ref_freq', label: t('ex.col.refFreq'), hint: t('colhelp.refFreq'), num: true },
+    { key: 'per_million', label: t('ex.col.perM'), hint: t('colhelp.perMillion'), num: true },
+    { key: 'ref_per_million', label: t('ex.col.refPerM'), hint: t('colhelp.refPerM'), num: true },
+    ...(shownDir === 'over' ? [] : [{ key: 'direction', label: t('ex.col.direction'), hint: t('colhelp.direction'), width: '6rem' }]),
   ]);
 
   async function loadRefs(): Promise<void> {

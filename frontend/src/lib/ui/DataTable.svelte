@@ -31,12 +31,6 @@
     onselect?: (r: Row | null) => void;
     cell?: Snippet<[Row, Column<Row>]>;
     rowClass?: (r: Row) => string;
-    /**
-     * Fit the table to its container instead of scrolling sideways: every column may shrink
-     * (its minimum becomes 0) and every cell and header shows its text (the cell value) as a tooltip.
-     * Ignored below 640px, where the table scrolls sideways as usual.
-     */
-    fit?: boolean;
   }
 
   let {
@@ -52,7 +46,6 @@
     onselect,
     cell,
     rowClass,
-    fit = false,
   }: Props = $props();
 
   const PAGE = 10;
@@ -63,22 +56,12 @@
     return `minmax(0, ${m ? m[1].trim() : width.trim()})`;
   }
 
-  const fitting = $derived(fit && !viewport.narrow);
+  // From 640px every table fits its pane instead of scrolling sideways: columns may shrink, headers wrap and a cell
+  // cut short shows its value as a tooltip. On a phone the table scrolls sideways.
+  const fitting = $derived(!viewport.narrow);
   const template = $derived(
     columns.map((c) => (fitting ? shrinkable(c.width ?? '1fr') : (c.width ?? '1fr'))).join(' '),
   );
-  // The pinned columns (`pin: 'end'`): each one's distance from the right edge is the width of those after it.
-  const pins = $derived.by(() => {
-    const offsets: Record<string, string> = {};
-    const after: string[] = [];
-    let first = '';
-    for (let i = columns.length - 1; i >= 0 && !viewport.narrow && columns[i].pin === 'end'; i--) {
-      first = columns[i].key;
-      offsets[first] = after.length ? `calc(${after.join(' + ')})` : '0px';
-      after.push(columns[i].width ?? '0px');
-    }
-    return { offsets, first };
-  });
   let wrap: HTMLElement | undefined = $state();
   let headEl: HTMLElement | undefined = $state();
 
@@ -276,17 +259,6 @@
     reveal(i);
   }
 
-  // The browser does not scroll to a header or a link that keyboard focus reaches under the pinned columns: do it.
-  function uncover(e: FocusEvent) {
-    const el = e.target as HTMLElement;
-    if (!pins.first || !wrap || el === e.currentTarget || el.closest('.pin') || !el.matches(':focus-visible')) return;
-    const edge = headEl?.querySelector('.pin-first')?.getBoundingClientRect().left;
-    if (edge === undefined) return;
-    const box = el.getBoundingClientRect();
-    const under = Math.min(box.right - edge, box.left - wrap.getBoundingClientRect().left);
-    if (under > 0) wrap.scrollLeft += under;
-  }
-
   function onkeydown(e: KeyboardEvent) {
     if (e.target !== e.currentTarget || e.ctrlKey || e.altKey || e.metaKey) return;
     const cur = selectedKey === undefined ? -1 : view.findIndex((v) => v.key === selectedKey);
@@ -335,7 +307,6 @@
     aria-rowcount={view.length + 1}
     data-virtual={virtual || undefined}
     {onkeydown}
-    onfocusin={uncover}
   >
     <div class="row head" role="row" aria-rowindex={1} bind:this={headEl} style:grid-template-columns={template}>
       {#each columns as col (col.key)}
@@ -343,11 +314,8 @@
           class="th"
           class:num={col.num}
           class:sortable={col.sortable !== false}
-          class:pin={col.key in pins.offsets}
-          class:pin-first={col.key === pins.first}
-          style:right={pins.offsets[col.key]}
           role="columnheader"
-          title={fitting ? col.label : undefined}
+          title={col.hint}
           aria-sort={ariaSort(col)}
           tabindex={col.sortable === false ? undefined : 0}
           onclick={() => toggleSort(col)}
@@ -385,9 +353,6 @@
           <div
             class="td"
             class:num={col.num}
-            class:pin={col.key in pins.offsets}
-            class:pin-first={col.key === pins.first}
-            style:right={pins.offsets[col.key]}
             role="gridcell"
             title={fitting ? String(cellValue(v.row, col)) : undefined}
           >
@@ -419,6 +384,12 @@
   .fit .grid {
     min-width: 0;
   }
+  /* headers wrap rather than lose their end */
+  .fit .th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
   .grid:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
@@ -435,11 +406,12 @@
     background: var(--surface);
     border-bottom: 1px solid var(--line);
     color: var(--muted);
+    font-size: var(--fs-small);
     font-weight: 600;
   }
   .th,
   .td {
-    padding: 0 0.6rem;
+    padding: 0 var(--s-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -477,36 +449,6 @@
   /* status badges keep their own colours: a panel pill stays legible on the tinted row */
   .body.selected :global(.badge) {
     background: var(--panel);
-  }
-  /* pinned columns: opaque, over the cells that scroll under them, in the row's own tint */
-  .pin {
-    position: sticky;
-    align-self: stretch;
-    align-content: center;
-    background: var(--panel);
-  }
-  .pin-first {
-    border-left: 1px solid var(--line);
-  }
-  .head .pin,
-  .body:hover .pin {
-    background: var(--surface);
-  }
-  .body.selected .pin {
-    background: var(--accent-soft);
-  }
-  /* the pinned cells would paint over the grid's focus outline: draw its right and bottom edges on them. In a virtual
-     table the last child is the bottom spacer only while the grid's bottom is out of view; at the end it is a row. */
-  .grid:focus-visible .pin:last-child {
-    box-shadow: inset -2px 0 0 var(--accent);
-  }
-  .grid:focus-visible .body:last-child .pin {
-    box-shadow: inset 0 -1px 0 var(--accent);
-  }
-  .grid:focus-visible .body:last-child .pin:last-child {
-    box-shadow:
-      inset -2px 0 0 var(--accent),
-      inset 0 -1px 0 var(--accent);
   }
   .status {
     padding: 1rem;

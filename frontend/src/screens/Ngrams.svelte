@@ -45,9 +45,9 @@
   const unitOptions = $derived(['form', 'lemma'].map((u) => ({ value: u, label: t(`ex.unit.${u}`) })));
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<NgramRow>[]>(() => [
-    { key: 'item', label: t('ex.col.ngram', { n: result?.n ?? n }), width: 'minmax(14rem, 3fr)' },
-    { key: 'freq', label: t('ex.col.freq'), num: true },
-    { key: 'docs', label: t('ex.col.docs'), num: true },
+    { key: 'item', label: t('ex.col.ngram', { n: result?.n ?? n }), hint: t('colhelp.ngram'), width: 'minmax(14rem, 3fr)' },
+    { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.freq'), num: true },
+    { key: 'docs', label: t('ex.col.docs'), hint: t('colhelp.docs'), num: true },
   ]);
 
   function run(): void {

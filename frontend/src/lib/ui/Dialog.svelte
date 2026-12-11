@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import type { Snippet } from 'svelte';
   import { t } from '../i18n';
 
@@ -44,7 +45,7 @@
 <dialog bind:this={el} class:wide aria-labelledby="{uid}-t" onclose={handleClose} {oncancel}>
   <header>
     <h2 id="{uid}-t">{title}</h2>
-    <button type="button" class="x" aria-label={t('common.close')} onclick={() => el?.close()}>×</button>
+    <button type="button" class="x" aria-label={t('common.close')} onclick={() => el?.close()}><Icon name="close" /></button>
   </header>
   <div class="body">{@render children()}</div>
   {#if footer}<footer>{@render footer()}</footer>{/if}

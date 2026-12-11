@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { t } from '../i18n';
   import Button from './Button.svelte';
@@ -57,7 +58,7 @@
   <aside {id} aria-labelledby="{uid}-t" {onkeydown}>
     <header>
       <h3 id="{uid}-t" tabindex="-1" bind:this={heading}>{title}</h3>
-      <Button ariaLabel={t('common.close')} onclick={close}>×</Button>
+      <Button ariaLabel={t('common.close')} onclick={close}><Icon name="close" /></Button>
     </header>
     <div class="body" bind:this={body}>{@render children()}</div>
     {#if footer}<footer>{@render footer()}</footer>{/if}

@@ -58,21 +58,21 @@
   );
 
   const columns = $derived.by<Column<ConcLine>[]>(() => {
-    const n: Column<ConcLine> = { key: 'n', label: t('cc.n'), num: true, width: '3.5rem', value: num };
-    const doc: Column<ConcLine> = { key: 'doc', label: t('cc.document'), width: '12rem' };
+    const n: Column<ConcLine> = { key: 'n', label: t('cc.n'), hint: t('colhelp.ccN'), num: true, width: '3.5rem', value: num };
+    const doc: Column<ConcLine> = { key: 'doc', label: t('cc.document'), hint: t('colhelp.ccDoc'), width: '12rem' };
     if (mode === 'bilingual') {
       return [
         n,
-        { key: 'source', label: t('cc.source'), width: 'minmax(0, 1fr)', value: (l) => l.source ?? '' },
-        { key: 'target', label: t('cc.target'), width: 'minmax(0, 1fr)', value: (l) => l.target ?? '' },
+        { key: 'source', label: t('cc.source'), hint: t('colhelp.ccSource'), width: 'minmax(0, 1fr)', value: (l) => l.source ?? '' },
+        { key: 'target', label: t('cc.target'), hint: t('colhelp.ccTarget'), width: 'minmax(0, 1fr)', value: (l) => l.target ?? '' },
         doc,
       ];
     }
     return [
       n,
-      { key: 'left', label: t('cc.left'), width: 'minmax(0, 1fr)', sortValue: leftSortKey },
-      { key: 'node', label: t('cc.node'), width: nodeWidth },
-      { key: 'right', label: t('cc.right'), width: 'minmax(0, 1fr)' },
+      { key: 'left', label: t('cc.left'), hint: t('colhelp.ccLeft'), width: 'minmax(0, 1fr)', sortValue: leftSortKey },
+      { key: 'node', label: t('cc.node'), hint: t('colhelp.ccNode'), width: nodeWidth },
+      { key: 'right', label: t('cc.right'), hint: t('colhelp.ccRight'), width: 'minmax(0, 1fr)' },
       doc,
     ];
   });

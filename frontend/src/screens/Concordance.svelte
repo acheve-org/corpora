@@ -24,6 +24,7 @@
 </script>
 
 <script lang="ts">
+  import { bare } from '../lib/ui/label';
   import { onMount, tick, untrack } from 'svelte';
   import { get } from '../lib/api';
   import { candidateFor, openCandidateFor } from '../lib/candidateFor.svelte';
@@ -299,7 +300,11 @@
 
   // On the Target side a word becomes a candidate translation of an entry instead of a new term.
   const onTarget = $derived(termAction() === 'candidate');
+  const actionIcon = $derived(onTarget ? ('candidate' as const) : ('term' as const));
   const queryActionLabel = $derived(onTarget ? t('cf.action') : t('cc.addTerm'));
+  // What the button shows: short on the Target side, as on every other bar; its name stays in full.
+  const queryActionText = $derived(onTarget ? t('cf.actionShort') : bare(t('cc.addTerm')));
+  const hitActionText = $derived(onTarget ? t('cf.actionShort') : bare(t('cc.addTermSel')));
   const queryActionHint = $derived(onTarget ? t('cf.actionHint') : t('cc.addTermHint'));
   const hitActionLabel = $derived(onTarget ? t('cf.action') : t('cc.addTermSel'));
   const hitActionHint = $derived(onTarget ? t('cf.actionHint') : t('shortcuts.addTerm'));
@@ -488,8 +493,8 @@
               {#each activeToggles as label (label)}<span class="chip">{label}</span>{/each}
               <span class="chev" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
             </Button>
-            {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
-            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromQuery}>{t('cand.sendShort')}</Button>{/if}
+            {#if termAction()}<Button icon={actionIcon} title={queryActionHint} ariaLabel={queryActionLabel} onclick={addTermFromQuery}>{queryActionText}</Button>{/if}
+            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromQuery}>{bare(t('cand.sendShort'))}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
           {#if optionsOpen}
@@ -510,8 +515,8 @@
           {@render toggles()}
           <div class="actions">
             <Button type="submit" variant="primary" pending={!result && !loading && !failed}>{t('cc.search')}</Button>
-            {#if termAction()}<Button title={queryActionHint} onclick={addTermFromQuery}>{queryActionLabel}</Button>{/if}
-            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromQuery}>{t('cand.sendShort')}</Button>{/if}
+            {#if termAction()}<Button icon={actionIcon} title={queryActionHint} ariaLabel={queryActionLabel} onclick={addTermFromQuery}>{queryActionText}</Button>{/if}
+            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromQuery}>{bare(t('cand.sendShort'))}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
         {/if}
@@ -599,9 +604,9 @@
           {#snippet actions()}
             <Button onclick={() => (viewerOpen = true)}>{t('doc.open')}</Button>
             {#if termAction()}
-              <Button title={withKeys(hitActionHint, 'cc-add-term')} onclick={addTermFromHit}>{hitActionLabel} <Kbd keys="Mod+E" /></Button>
+              <Button icon={actionIcon} title={withKeys(hitActionHint, 'cc-add-term')} ariaLabel={hitActionLabel} onclick={addTermFromHit}>{hitActionText} <Kbd keys="Mod+E" /></Button>
             {/if}
-            {#if onTarget}<Button title={t('cand.sendHint')} onclick={keepFromHit}>{t('cand.sendShort')}</Button>{/if}
+            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromHit}>{bare(t('cand.sendShort'))}</Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           {/snippet}
           <dl>

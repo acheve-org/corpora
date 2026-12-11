@@ -152,14 +152,14 @@
   }
 
   const columns: Column<Doc>[] = [
-    { key: 'sel', label: '', width: '2.5rem', sortable: false, value: () => '' },
-    { key: 'title', label: t('src.col.title'), width: 'minmax(12rem, 2fr)', value: (d) => `${d.title} ${d.author}` },
-    { key: 'text_type', label: t('src.col.type'), width: '8rem' },
-    { key: 'doc_date', label: t('src.col.date'), width: '6.5rem' },
-    { key: 'tags', label: t('src.col.tags'), width: 'minmax(8rem, 1fr)', value: (d) => d.tags.join(', ') },
-    { key: 'n_tokens', label: t('src.col.words'), num: true, width: '6rem' },
-    { key: 'added', label: t('src.added'), width: '11rem', value: (d) => fmtDateTime(d.added), sortValue: (d) => `${d.added} ${String(d.id).padStart(10, '0')}` },
-    { key: 'checks', label: t('src.col.checks'), width: '10rem', value: (d) => checks(d).map((c) => c.label).join(' ') },
+    { key: 'sel', label: '', hint: t('colhelp.srcSelect'), width: '2.5rem', sortable: false, value: () => '' },
+    { key: 'title', label: t('src.col.title'), hint: t('colhelp.srcTitle'), width: 'minmax(12rem, 3fr)', value: (d) => `${d.title} ${d.author}` },
+    { key: 'text_type', label: t('src.col.type'), hint: t('colhelp.srcType'), width: '1.2fr' },
+    { key: 'doc_date', label: t('src.col.date'), hint: t('colhelp.srcDate'), width: '1.3fr' },
+    { key: 'tags', label: t('src.col.tags'), hint: t('colhelp.srcTags'), width: 'minmax(8rem, 1.4fr)', value: (d) => d.tags.join(', ') },
+    { key: 'n_tokens', label: t('src.col.words'), hint: t('colhelp.srcWords'), num: true, width: '0.9fr' },
+    { key: 'added', label: t('src.added'), hint: t('colhelp.srcAdded'), width: '2.6fr', value: (d) => fmtDateTime(d.added), sortValue: (d) => `${d.added} ${String(d.id).padStart(10, '0')}` },
+    { key: 'checks', label: t('src.col.checks'), hint: t('colhelp.srcChecks'), width: '1.4fr', value: (d) => checks(d).map((c) => c.label).join(' ') },
   ];
 
   // ---------------------------------------------------------------- bulk selection
@@ -454,8 +454,8 @@
       {/if}
       {#if checked.size}
         <span class="actions" role="group" aria-label={t('src.bulk')}>
-          <Button disabled={work.busy !== null} onclick={() => (bulkEditOpen = true)}>{t('src.bulkEdit')}</Button>
-          <Button variant="danger" disabled={work.busy !== null} onclick={() => (bulkDelOpen = true)}>
+          <Button icon="edit" disabled={work.busy !== null} onclick={() => (bulkEditOpen = true)}>{t('src.bulkEdit')}</Button>
+          <Button icon="remove" variant="danger" disabled={work.busy !== null} onclick={() => (bulkDelOpen = true)}>
             {t('src.bulkRemove')}
           </Button>
           <Button onclick={() => checked.clear()}>{t('src.bulkClear')}</Button>
@@ -485,7 +485,6 @@
           <MethodTiles />
         {:else}
           <DataTable
-            fit
             {columns}
             rows={docs}
             rowKey={(d) => d.id}
@@ -528,7 +527,7 @@
           </dl>
           <div class="panel-actions">
             <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id), ...sideParams() })}>{t('src.read')}</a>
-            <Button disabled={work.busy !== null} onclick={() => openEdit(d)}>{t('src.edit')}</Button>
+            <Button icon="edit" disabled={work.busy !== null} onclick={() => openEdit(d)}>{t('src.edit')}</Button>
             <ActionMenu
               label={t('src.moreFor', { title: d.title })}
               disabled={work.busy !== null}
