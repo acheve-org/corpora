@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { bare } from '../lib/ui/label';
+  import Icon from '../lib/ui/Icon.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { get, qs } from '../lib/api';
@@ -303,7 +305,7 @@
         {/if}
       </Toolbar>
       <div class="export" role="group" aria-label={t('tb.exportGroup')}>
-        <Button disabled={!project} onclick={newTerm}>{t('cc.addTerm')}</Button>
+        <Button icon="term" disabled={!project} ariaLabel={t('cc.addTerm')} onclick={newTerm}>{bare(t('cc.addTerm'))}</Button>
         <Button onclick={() => (importOpen = true)}>{t('imp.open')}</Button>
         <b>{t('tb.export')}</b>
         <span title={t('tb.includeHint')}>
@@ -329,7 +331,7 @@
             class="dismiss"
             title={t('status.dismiss')}
             aria-label={t('status.dismiss')}
-            onclick={() => void dismissNotice()}>✕</button
+            onclick={() => void dismissNotice()}><Icon name="close" /></button
           >
         </div>
       {/if}

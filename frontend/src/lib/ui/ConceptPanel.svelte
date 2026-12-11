@@ -76,7 +76,7 @@
   <header>
     <div class="title">
       <h2 tabindex="-1" bind:this={heading}>{name}</h2>
-      <Button onclick={onclose}><span aria-hidden="true">✕</span> {t('common.close')}</Button>
+      <Button icon="close" onclick={onclose}>{t('common.close')}</Button>
     </div>
     {#if grammar}<p class="note">{grammar}</p>{/if}
     <p class="note">
@@ -90,8 +90,8 @@
       {#if concept.updated}<span>{t('tb.updatedOn', { date: fmtDateTime(concept.updated) })}</span>{/if}
     </p>
     <div class="actions">
-      <Button onclick={() => openTerm(termDraft(concept.rows[0]))}>{t('tb.editDetails')}</Button>
-      <Button variant="danger" onclick={() => (confirmOpen = true)}>{t('tb.delete')}</Button>
+      <Button icon="edit" onclick={() => openTerm(termDraft(concept.rows[0]))}>{t('tb.editDetails')}</Button>
+      <Button icon="remove" variant="danger" onclick={() => (confirmOpen = true)}>{t('tb.delete')}</Button>
     </div>
   </header>
 

@@ -136,6 +136,39 @@ button.primary {
   border-color: var(--accent);
 }
 
+/* Icons (lib/ui/Icon.svelte): beside a label in toolbars and panels, alone in a row's button */
+.action-icon {
+  flex: none;
+  vertical-align: -2px;
+}
+.action-icon.lead {
+  margin-right: var(--s-1);
+}
+button.iconbtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.5rem;
+  padding: 0;
+}
+button.iconbtn.danger {
+  color: var(--danger);
+}
+button.iconbtn.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+/* A table cell whose content (a word and its badge, chips, buttons) wraps inside its column */
+.cell-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Keyboard hint */
 kbd,
 .kbd {

@@ -51,10 +51,10 @@
   const capped = $derived(docs.some((d) => d.hits > d.marks.length));
 
   const columns = $derived<Column<DispersionDoc>[]>([
-    { key: 'title', label: t('dp.col.doc'), width: 'minmax(10rem, 1.2fr)' },
-    { key: 'hits', label: t('dp.col.hits'), num: true, width: '6rem' },
-    { key: 'per_million', label: t('dp.col.perMillion'), num: true, width: '7rem', value: (d) => d.per_million },
-    { key: 'plot', label: t('dp.col.plot'), sortable: false, width: 'minmax(16rem, 3fr)', value: () => '' },
+    { key: 'title', label: t('dp.col.doc'), hint: t('colhelp.dpDoc'), width: 'minmax(10rem, 1.2fr)' },
+    { key: 'hits', label: t('dp.col.hits'), hint: t('colhelp.dpHits'), num: true, width: '6rem' },
+    { key: 'per_million', label: t('dp.col.perMillion'), hint: t('colhelp.perMillion'), num: true, width: '7rem', value: (d) => d.per_million },
+    { key: 'plot', label: t('dp.col.plot'), hint: t('colhelp.dpPlot'), sortable: false, width: 'minmax(16rem, 3fr)', value: () => '' },
   ]);
 
   function run(): void {

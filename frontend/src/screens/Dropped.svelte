@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from '../lib/ui/IconButton.svelte';
   import { tick, untrack } from 'svelte';
   import { restoreTerms } from '../lib/candidates.svelte';
   import { corpusStore } from '../lib/corpus.svelte';
@@ -21,10 +22,10 @@
   let page: HTMLDivElement | undefined = $state();
 
   const columns = $derived<Column<Rejection>[]>([
-    { key: 'term', label: t('dropped.col.word'), width: 'minmax(12rem, 2fr)' },
-    { key: 'created', label: t('dropped.col.date'), width: 'minmax(10rem, 1fr)',
+    { key: 'term', label: t('dropped.col.word'), hint: t('colhelp.droppedWord'), width: 'minmax(12rem, 2fr)' },
+    { key: 'created', label: t('dropped.col.date'), hint: t('colhelp.droppedDate'), width: 'minmax(10rem, 1fr)',
       value: (r) => fmtDateTime(r.created), sortValue: (r) => r.created },
-    { key: '_actions', label: t('cand.col.actions'), sortable: false, width: '8rem', value: () => '' },
+    { key: '_actions', label: t('cand.col.actions'), hint: t('colhelp.droppedActions'), sortable: false, width: '5rem', value: () => '' },
   ]);
 
   $effect(() => {
@@ -50,16 +51,13 @@
 
 {#snippet cell(row: Rejection, col: Column<Rejection>)}
   {#if col.key === '_actions'}
-    <button
-      type="button"
-      class="restore"
+    <IconButton
       data-restore
-      aria-label={t('dropped.restoreWord', { word: row.term })}
-      onclick={(e) => {
-        e.stopPropagation();
-        void restore(row.term, e.currentTarget);
-      }}>{t('cand.restore')}</button
-    >
+      icon="restore"
+      label={t('dropped.restoreWord', { word: row.term })}
+      title={t('cand.restoreHint')}
+      onclick={(e) => void restore(row.term, e.currentTarget)}
+    />
   {:else}
     {cellValue(row, col)}
   {/if}
@@ -134,7 +132,6 @@
     flex: 1;
     min-height: 12rem;
   }
-  .restore,
   .failed button {
     height: auto;
     padding: 0 var(--s-2);

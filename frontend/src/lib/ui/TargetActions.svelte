@@ -2,12 +2,16 @@
   import { type Candidate, sendToCandidates } from '../candidates.svelte';
   import { openCandidateFor } from '../candidateFor.svelte';
   import { t } from '../i18n';
+  import Icon from './Icon.svelte';
+  import { bare } from './label';
+  import IconButton from './IconButton.svelte';
 
   /**
    * What a Target word can become: a translation of a termbase entry, or a word kept in *Target terms*. Both are
    * offered wherever an analysis names a word.
    */
-  let { candidate }: { candidate: Candidate } = $props();
+  let { candidate, compact = false }: { candidate: Candidate; compact?: boolean } = $props();
+  // `compact` (table rows): the buttons are icons, to save width.
 
   const stop = (fn: () => void) => (e: MouseEvent) => {
     e.stopPropagation(); // in a table, the click must not also select the row
@@ -16,14 +20,26 @@
 </script>
 
 <span class="actions">
-  <!-- Short labels keep the row narrow. An accessible name must contain the text shown (WCAG 2.5.3): the first
-       button's full name does in every language, the second is named by its text and explained by its tooltip. -->
-  <button type="button" title={t('cf.action')} aria-label={t('cf.action')} onclick={stop(() => openCandidateFor(candidate.item))}
-    >{t('cf.actionShort')}</button
-  >
-  <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate]))}
-    >{t('cand.sendShort')}</button
-  >
+  {#if compact}
+    <IconButton
+      icon="candidate"
+      label={t('cf.action')}
+      title={t('cf.actionHint')}
+      onclick={() => openCandidateFor(candidate.item)}
+    />
+    <IconButton icon="keep" label={t('cand.sendShort')} title={t('cand.sendHint')} onclick={() => sendToCandidates([candidate])} />
+  {:else}
+    <!-- An accessible name must contain the text shown (WCAG 2.5.3): both names do, in every language. -->
+    <button type="button" title={t('cf.actionHint')} aria-label={t('cf.action')} onclick={stop(() => openCandidateFor(candidate.item))}
+      ><Icon name="candidate" lead />{t('cf.actionShort')}</button
+    >
+    <button
+      type="button"
+      title={t('cand.sendHint')}
+      aria-label={t('cand.sendShort')}
+      onclick={stop(() => sendToCandidates([candidate]))}><Icon name="keep" lead />{bare(t('cand.sendShort'))}</button
+    >
+  {/if}
 </span>
 
 <style>

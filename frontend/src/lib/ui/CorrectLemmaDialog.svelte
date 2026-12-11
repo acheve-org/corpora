@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from './IconButton.svelte';
   import { get, qs } from '../api';
   import { scopeParams } from '../corpus.svelte';
   import { t } from '../i18n';
@@ -133,7 +134,13 @@
                 {t('common.save')}
               </Button>
               {#if r.rule}
-                <Button disabled={busy} ariaLabel={t('lemma.removeFor', { form: r.form })} onclick={() => undo(r)}>{t('lemma.remove')}</Button>
+                <IconButton
+            icon="remove"
+            disabled={busy}
+            label={t('lemma.removeFor', { form: r.form })}
+            title={t('lemma.removeFor', { form: r.form })}
+            onclick={() => undo(r)}
+          />
               {/if}
             </div>
           {/if}

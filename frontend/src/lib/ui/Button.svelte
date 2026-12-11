@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
     variant?: 'default' | 'primary' | 'danger';
@@ -14,14 +15,16 @@
     expanded?: boolean;
     controls?: string;
     id?: string;
+    /** The action's icon, shown before the label. */
+    icon?: IconName;
     onclick?: (e: MouseEvent) => void;
     children: Snippet;
   }
-  let { variant = 'default', type = 'button', disabled = false, pending = false, title, ariaLabel, expanded, controls, id, onclick, children }: Props =
+  let { variant = 'default', type = 'button', disabled = false, pending = false, title, ariaLabel, expanded, controls, id, icon, onclick, children }: Props =
     $props();
 </script>
 
-<button class="btn {variant}" class:pending {type} {disabled} {title} aria-label={ariaLabel} aria-expanded={expanded} aria-controls={controls} {id} {onclick}>{@render children()}</button>
+<button class="btn {variant}" class:pending {type} {disabled} {title} aria-label={ariaLabel} aria-expanded={expanded} aria-controls={controls} {id} {onclick}>{#if icon}<Icon name={icon} lead />{/if}{@render children()}</button>
 
 <style>
   .btn.pending {

@@ -264,7 +264,8 @@ describe('Frequency', () => {
     expect(add).toHaveLength(3);
     await fireEvent.click(add[0]);
     expect(candidateFor.open).toBe(true);
-    expect(candidateFor.word).toBe(within(bodyRows()[0]).getAllByRole('gridcell')[0].textContent?.trim());
+    // the first cell holds the word, and may carry its status badge after it
+    expect(candidateFor.word).toBe(within(bodyRows()[0]).getByRole('link').textContent?.trim());
     expect(termStore.open).toBe(false);
     candidateFor.open = false;
   });

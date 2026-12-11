@@ -163,26 +163,26 @@
   const tableHeight = (n: number) => `min(calc(${Math.max(n, 1) + 1} * var(--row-h) + 18px), 22rem)`;
 
   const termCols = $derived<Column<ValidationRow>[]>([
-    { key: 'src_term', label: t('val.col.source'), width: 'minmax(10rem, 2fr)' },
-    { key: SRC_COUNT, label: '×', num: true, width: '4rem', value: (r) => r.source_count },
+    { key: 'src_term', label: t('val.col.source'), hint: t('colhelp.valSource'), width: 'minmax(10rem, 2fr)' },
+    { key: SRC_COUNT, label: '×', hint: t('colhelp.valCount'), num: true, width: '4rem', value: (r) => r.source_count },
     {
       key: 'approved',
-      label: t('val.col.approved'),
+      label: t('val.col.approved'), hint: t('colhelp.valApproved'),
       width: 'minmax(10rem, 2fr)',
       value: (r) => r.approved.map((a) => a.term).join(' '),
     },
     {
       key: 'variants',
-      label: t('val.col.variants'),
+      label: t('val.col.variants'), hint: t('colhelp.valVariants'),
       width: 'minmax(12rem, 3fr)',
       value: (r) => r.variants.map((v) => v.term).join(' '),
     },
-    { key: 'flag', label: t('val.col.flag'), width: '9rem', value: (r) => flagLabel(r.flag) },
+    { key: 'flag', label: t('val.col.flag'), hint: t('colhelp.valFlag'), width: '9rem', value: (r) => flagLabel(r.flag) },
   ]);
   const evidenceCols = $derived<Column<ValidationEvidence>[]>([
-    { key: 'item', label: t('val.ev.item'), width: 'minmax(12rem, 2fr)' },
-    { key: 'target_docs', label: t('val.ev.target'), num: true, width: '8rem' },
-    { key: 'note', label: t('val.ev.note'), width: 'minmax(10rem, 1fr)', value: (r) => noteLabel(r.note) },
+    { key: 'item', label: t('val.ev.item'), hint: t('colhelp.evItem'), width: 'minmax(12rem, 2fr)' },
+    { key: 'target_docs', label: t('val.ev.target'), hint: t('colhelp.evTarget'), num: true, width: '8rem' },
+    { key: 'note', label: t('val.ev.note'), hint: t('colhelp.evNote'), width: 'minmax(10rem, 1fr)', value: (r) => noteLabel(r.note) },
   ]);
   const noteLabel = (note: string) =>
     note === 'rare' ? t('val.note.rare') : note === 'not found' ? t('val.note.notFound') : t('val.note.phrase');
@@ -194,10 +194,13 @@
   {:else if col.key === SRC_COUNT}
     ×{row.source_count}
   {:else if col.key === 'approved'}
+    <span class="cell-wrap">
     {#each row.approved as a (a.term)}
       <span class="appr">{a.term} <span class="count" class:zero={a.count === 0}>×{a.count}</span></span>
     {/each}
+    </span>
   {:else if col.key === 'variants'}
+    <span class="cell-wrap">
     {#each row.variants as v (v.term)}
       <span class="tr" title={v.other_concept ? t('val.otherConcept') : t(`badge.${v.status}`)}>
         <Badge
@@ -206,6 +209,7 @@
         />
       </span>
     {/each}
+    </span>
   {:else if col.key === 'flag'}
     {#if row.flag === 'not settled'}
       <a
@@ -534,10 +538,6 @@
   .flag.unsettled {
     color: var(--muted);
     border-style: dashed;
-  }
-  .appr,
-  .tr {
-    margin-right: var(--s-1);
   }
   .count {
     color: var(--muted);

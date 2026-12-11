@@ -336,8 +336,8 @@
         {#if doc.can_revert}
           <Button onclick={() => (revertOpen = true)} pending={reverting} disabled={reverting}>{t('edit.revert')}</Button>
         {/if}
-        <Button onclick={openEdit}>{t('src.edit')}</Button>
-        <Button variant="danger" disabled={removing} onclick={() => (delOpen = true)}>{t('src.remove')}</Button>
+        <Button icon="edit" onclick={openEdit}>{t('src.edit')}</Button>
+        <Button icon="remove" variant="danger" disabled={removing} onclick={() => (delOpen = true)}>{t('src.remove')}</Button>
       </div>{/if}
     </div>
     <p class="meta">

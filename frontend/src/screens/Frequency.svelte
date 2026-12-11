@@ -47,14 +47,14 @@
   const unitOptions = $derived(['lemma', 'form'].map((u) => ({ value: u, label: t(`ex.unit.${u}`) })));
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<FrequencyRow>[]>(() => [
-    { key: 'item', label: t(`ex.col.${result?.unit ?? 'lemma'}`), width: 'minmax(12rem, 2fr)' },
-    { key: 'pos', label: t('ex.col.pos'), width: '6rem' },
-    { key: 'freq', label: t('ex.col.freq'), num: true },
-    { key: 'per_million', label: t('ex.col.perMillion'), num: true },
-    { key: 'docs', label: t('ex.col.docs'), num: true },
-    { key: 'docs_pct', label: t('ex.col.docsPct'), num: true },
+    { key: 'item', label: t(`ex.col.${result?.unit ?? 'lemma'}`), hint: t(result?.unit === 'form' ? 'colhelp.form' : 'colhelp.lemma'), width: 'minmax(12rem, 2fr)' },
+    { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
+    { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.freq'), num: true },
+    { key: 'per_million', label: t('ex.col.perMillion'), hint: t('colhelp.perMillion'), num: true },
+    { key: 'docs', label: t('ex.col.docs'), hint: t('colhelp.docs'), num: true },
+    { key: 'docs_pct', label: t('ex.col.docsPct'), hint: t('colhelp.docsPct'), num: true },
     ...(result?.withRef
-      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), num: true } as Column<FrequencyRow>]
+      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), hint: t('colhelp.basePerM'), num: true } as Column<FrequencyRow>]
       : []),
   ]);
 

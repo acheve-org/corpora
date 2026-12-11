@@ -1,18 +1,14 @@
 export interface Column<Row> {
   key: string;
   label: string;
+  /** What the column holds: the header's tooltip. */
+  hint: string;
   /** Right-aligned, tabular numerals. */
   num?: boolean;
   /** CSS width of the column (e.g. "6rem"). */
   width?: string;
   /** Defaults to true. */
   sortable?: boolean;
-  /**
-   * Keeps the column at the right edge while the table scrolls sideways (ignored below 640px). Only the last columns
-   * can be pinned, and a column pinned before another needs the latter's `width` to be a length (`8rem`).
-   * Do not combine with the table's `fit`: fitted columns shrink below their `width`, so the offsets would be wrong.
-   */
-  pin?: 'end';
   /** Text/number shown in the cell and used for filtering and (by default) sorting. */
   value?: (r: Row) => string | number;
   /** Overrides `value` for sorting only. */

@@ -105,7 +105,9 @@ describe('the row actions of an analysis table', () => {
   const props = { item: 'anclaje', pos: 'NOUN', origin: 'frequency', flags: { item: 'anclaje' } };
   const addButton = () => screen.getByRole('button', { name: '+ Term' });
   const terms = () => calls.filter((c) => c.path === '/api/terms');
-  const names = () => screen.getAllByRole('button').map((b) => b.textContent?.trim());
+  // What each button shows: its text, or its icon's name.
+  const names = () =>
+    screen.getAllByRole('button').map((b) => b.querySelector('svg')?.getAttribute('data-icon') ?? b.textContent?.trim());
   afterEach(() => vi.restoreAllMocks());
 
   it('+ Term on the Source side saves a candidate entry with no translation, without a dialog', async () => {
@@ -164,15 +166,19 @@ describe('the row actions of an analysis table', () => {
 
   it('the Source side has no → Terms button', () => {
     render(ReviewActions, props);
-    expect(names()).toEqual(['+ Term', 'Drop']);
+    expect(names()).toEqual(['term', 'drop']);
+    expect(addButton()).toHaveAttribute('title', 'Add this word to the termbase');
   });
 
   it('the Target side has Add as candidate for…, → Terms and Drop', () => {
     corpusStore.currentId = 2;
     render(ReviewActions, props);
-    // Short on the row; the candidate button is named in full, and the tooltips say what each does.
-    expect(names()).toEqual(['Candidate for…', '→ Terms', 'Drop']);
-    expect(screen.getByRole('button', { name: 'Add as candidate for…' })).toHaveAttribute('title', 'Add as candidate for…');
+    // Icons, still named as before; the tooltips say what each does.
+    expect(names()).toEqual(['candidate', 'keep', 'drop']);
+    expect(screen.getByRole('button', { name: 'Add as candidate for…' })).toHaveAttribute(
+      'title',
+      'Add this word as a candidate translation of a termbase entry',
+    );
     expect(screen.getByRole('button', { name: '→ Terms' })).toHaveAttribute(
       'title',
       'Keep this word in Target terms to review it later',

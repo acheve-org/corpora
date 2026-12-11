@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from './IconButton.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import { termDraft, type Concept, type Translation } from '../concepts';
   import { languageName } from '../context.svelte';
@@ -192,14 +193,14 @@
     <table class:busy={comparing} role="table">
       <thead role="rowgroup">
         <tr role="row">
-          <th role="columnheader">{t('tr.col.translation')}</th>
-          <th role="columnheader" class="num">{t('tr.col.hits')}</th>
-          <th role="columnheader" class="num">{t('tr.col.docs')}</th>
-          <th role="columnheader">{t('tr.col.share')}</th>
-          <th role="columnheader">{t('tr.col.domain')}</th>
-          <th role="columnheader">{t('tr.col.also')}</th>
-          <th role="columnheader">{t('tr.col.status')}</th>
-          <th role="columnheader"><span class="sr-only">{t('tr.col.actions')}</span></th>
+          <th role="columnheader" title={t('colhelp.trTranslation')}>{t('tr.col.translation')}</th>
+          <th role="columnheader" class="num" title={t('colhelp.ctHits')}>{t('tr.col.hits')}</th>
+          <th role="columnheader" class="num" title={t('colhelp.ctDocs')}>{t('tr.col.docs')}</th>
+          <th role="columnheader" title={t('colhelp.ctShare')}>{t('tr.col.share')}</th>
+          <th role="columnheader" title={t('colhelp.ctDomain')}>{t('tr.col.domain')}</th>
+          <th role="columnheader" title={t('colhelp.ctAlso')}>{t('tr.col.also')}</th>
+          <th role="columnheader" title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
+          <th role="columnheader" title={t('colhelp.trActions')}><span class="sr-only">{t('tr.col.actions')}</span></th>
         </tr>
       </thead>
       <tbody role="rowgroup">
@@ -271,21 +272,19 @@
               {/if}
             </td>
             <td role="cell" class="tools">
-              <button
-                type="button"
-                class="icon"
+              <IconButton
+                icon="edit"
+                label={t('tr.edit', { term: x.term })}
                 title={t('tr.edit', { term: x.term })}
-                aria-label={t('tr.edit', { term: x.term })}
-                onclick={() => openTerm(termDraft(x.first))}>✎</button
-              >
+                onclick={() => openTerm(termDraft(x.first))}
+              />
               {#if editable}
-                <button
-                  type="button"
-                  class="icon"
+                <IconButton
+                  icon="remove"
+                  label={t('tr.remove', { term: x.term })}
                   title={t('tr.remove', { term: x.term })}
-                  aria-label={t('tr.remove', { term: x.term })}
-                  onclick={() => void drop(x)}>×</button
-                >
+                  onclick={() => void drop(x)}
+                />
               {/if}
             </td>
           </tr>
@@ -332,11 +331,6 @@
     padding: var(--s-1) var(--s-2);
     text-align: left;
     border-bottom: 1px solid var(--line);
-  }
-  th {
-    color: var(--muted);
-    font-size: var(--fs-small);
-    font-weight: 600;
   }
   .num {
     text-align: right;
@@ -420,11 +414,6 @@
   }
   .tools {
     white-space: nowrap;
-  }
-  .icon {
-    padding: 0 var(--s-2);
-    background: transparent;
-    border-color: transparent;
   }
   /* Too narrow for the columns: each translation is a block, its values labelled with the column names and in the
      table's order, with the status and the buttons on its last line. */

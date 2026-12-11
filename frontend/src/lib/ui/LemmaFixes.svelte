@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from './IconButton.svelte';
   import { t } from '../i18n';
   import { listFixes, removeFix, saveFix, UPOS } from '../lemmaFix';
   import { messages } from '../messages.svelte';
@@ -77,11 +78,11 @@
   <table class="fixes">
     <thead>
       <tr>
-        <th scope="col">{t('lemma.form')}</th>
-        <th scope="col">{t('lemma.pos')}</th>
-        <th scope="col">{t('lemma.lemma')}</th>
-        <th scope="col" class="num">{t('lemma.words')}</th>
-        <th scope="col"><span class="sr-only">{t('lemma.actions')}</span></th>
+        <th scope="col" title={t('colhelp.lfForm')}>{t('lemma.form')}</th>
+        <th scope="col" title={t('colhelp.lfPos')}>{t('lemma.pos')}</th>
+        <th scope="col" title={t('colhelp.lfLemma')}>{t('lemma.lemma')}</th>
+        <th scope="col" class="num" title={t('colhelp.lfWords')}>{t('lemma.words')}</th>
+        <th scope="col" title={t('colhelp.lfActions')}><span class="sr-only">{t('lemma.actions')}</span></th>
       </tr>
     </thead>
     <tbody>
@@ -92,7 +93,13 @@
           <td><span class="arrow" aria-hidden="true">→</span>{f.lemma}</td>
           <td class="num">{f.tokens ?? ''}</td>
           <td class="act">
-            <Button disabled={busy} ariaLabel={t('lemma.removeFor', { form: f.form })} onclick={() => remove(f)}>{t('lemma.remove')}</Button>
+            <IconButton
+              icon="remove"
+              disabled={busy}
+              label={t('lemma.removeFor', { form: f.form })}
+              title={t('lemma.removeFor', { form: f.form })}
+              onclick={() => remove(f)}
+            />
           </td>
         </tr>
       {/each}
@@ -127,11 +134,6 @@
     width: 100%;
     border-collapse: collapse;
     font-size: var(--fs-small);
-  }
-  .fixes th {
-    color: var(--muted);
-    font-weight: 600;
-    text-align: left;
   }
   .fixes th,
   .fixes td {

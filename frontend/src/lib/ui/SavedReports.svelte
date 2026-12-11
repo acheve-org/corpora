@@ -45,7 +45,7 @@
           </span>
           <Button onclick={() => onopen(r)} ariaLabel={t('report.openOf', { title: r.title })}>{t('report.open')}</Button>
           <a class="csv" href={`/api/reports/${r.id}/result?${qs({ format: 'xlsx' })}`} download>{t('report.excel')}</a>
-          <Button variant="danger" onclick={() => ask(r)} ariaLabel={t('report.deleteOf', { title: r.title })}>{t('common.delete')}</Button>
+          <Button icon="remove" variant="danger" onclick={() => ask(r)} ariaLabel={t('report.deleteOf', { title: r.title })}>{t('common.delete')}</Button>
         </li>
       {/each}
     </ul>

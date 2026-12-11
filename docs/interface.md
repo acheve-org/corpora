@@ -98,7 +98,7 @@ Overview have no side (*Check text* checks against the working side, and its hea
   offers *Translate now*, which opens *Terms & translations* with that entry's panel (`#/termbase?concept=<id>`).
 - ***Add as candidate for…*** On the Target side a word never becomes a new term. The actions that create a term
   from a word on the Source side become *Add as candidate for…*: *+ Term* in Concordance and the analysis
-  tables (the row button reads *Candidate for…*), Ctrl/Cmd+E, and *Use for…* in *Target terms*. It opens a picker of the project's termbase entries
+  tables (the row button **⇄**), Ctrl/Cmd+E, and *Use for…* in *Target terms*. It opens a picker of the project's termbase entries
   (a search box and the list); the default is the entry last opened in the termbase in this session.
   *Add* adds the word as a `candidate` translation of the chosen entry, with the panel's rules: the empty pair is
   filled first, at most 10, no duplicate in any case. A refusal is shown in the status line and the picker stays
@@ -111,6 +111,26 @@ Overview have no side (*Check text* checks against the working side, and its hea
   translates. Each row has *Use for…*, *Drop*/*Restore* and *Remove*. The *In termbase* badges and *Only not in
   termbase* work there, matched against the termbase translations. An old `#/candidates` address on the Source side
   opens *Terms & translations*.
+
+## Visual conventions
+
+Keep every screen the same way.
+
+- **One icon per action**, drawn in `lib/ui/Icon.svelte` (never a text glyph such as × or ✎):
+
+  | Icon | Action |
+  |---|---|
+  | **+** | *+ Term*: add to the termbase |
+  | two arrows | *Candidate for…* / *Use for…* |
+  | bookmark | *→ Terms*: keep in *Target terms* |
+  | crossed-out eye | *Drop* |
+  | back arrow | *Restore* |
+  | pencil | edit, rename, *Correct…* a lemma |
+  | bin | remove or delete (red when for good) |
+  | cross | close or dismiss |
+
+- **Rows** of a table or list show the icon alone (`IconButton`), with a tooltip. **Toolbars and panels** show the same icon beside its label (`Button icon=…`). Dialog buttons and menu items are text.
+- **Tables** fit the width from 640 px: headers wrap, a cell cut short shows its value in a tooltip, and nothing scrolls sideways. Every column header explains its column in a tooltip. A status badge follows the word it is about.
 
 ## Keyboard
 
