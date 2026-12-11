@@ -193,6 +193,20 @@ describe('the concept panel: translations', () => {
     expect(linesOf('assicurazioni')).toBeNull();
   });
 
+  it('leaves the open lines alone, without asking again, when another translation is added', async () => {
+    await mount(11);
+    await waitFor(() => expect(linesOf('protezione')).not.toBeNull());
+    await fireEvent.click(toggle('assicurazioni'));
+    await waitFor(() => expect(screen.getByText('prima di assicurazione')).toBeInTheDocument());
+    const asked = () => calls.filter((c) => c.path === '/api/corpora/2/concordance').length;
+    expect(asked()).toBe(2);
+    await enter('sicura');
+    await waitFor(() => expect(rowOf('sicura')).toHaveTextContent('Not found'));
+    expect(asked()).toBe(2);
+    expect(screen.getByText('prima di protezione')).toBeInTheDocument();
+    expect(screen.getByText('prima di assicurazione')).toBeInTheDocument();
+  });
+
   it('offers no lines for a translation the target texts lack', async () => {
     rows = [row(3, 11, 'seguro', 'riparo')];
     await mount(11);

@@ -16,9 +16,12 @@
   let total = $state(0);
   let seq = 0;
 
+  // What the lines depend on, as a value: measuring again gives a new `row` that usually says the same.
+  const asked = $derived(row && row.hits > 0 ? `${row.hits}\n${row.base_form}` : '');
+
   $effect(() => {
-    const r = row;
-    untrack(() => void load(r));
+    void asked;
+    untrack(() => void load(row));
   });
 
   async function load(r: CompareRow | undefined): Promise<void> {
