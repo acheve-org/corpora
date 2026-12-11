@@ -168,6 +168,12 @@ def progress(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
             "used": sorted({r["tgt_term"].lower() for r in rows})}
 
 
+def entries(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
+    """Every concept of the project, as `_concepts` names it, without searching the Source corpus: for picking one,
+    where the worklist's frequencies would only make the choice wait."""
+    return {"items": _concepts(conn, project)}
+
+
 def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["open", "all"]) -> dict:
     """The project's concepts: `settled` and `total` count them all; `items` are those `filter` keeps ("open": the
     unsettled ones), by source hits, most first, then by source term (any case)."""

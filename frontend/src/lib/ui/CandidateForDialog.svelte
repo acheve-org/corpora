@@ -4,14 +4,15 @@
   import { corpusStore } from '../corpus.svelte';
   import { t } from '../i18n';
   import { messages } from '../messages.svelte';
+  import { projectOf } from '../projects.svelte';
   import { hrefFor } from '../routes';
-  import { loadWorklist } from '../translations.svelte';
-  import type { WorklistItem } from '../types';
+  import { loadEntries } from '../translations.svelte';
+  import type { TermEntry } from '../types';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
 
-  // The project's termbase entries (the worklist, every entry), loaded each time the picker opens.
-  let items = $state.raw<WorklistItem[] | null>(null);
+  // The project's termbase entries, A to Z, loaded each time the picker opens.
+  let items = $state.raw<TermEntry[] | null>(null);
   let query = $state('');
   let adding = $state(false);
   let seq = 0;
@@ -27,21 +28,21 @@
 
   $effect(() => {
     if (!candidateFor.open) return;
-    const project = corpusStore.current?.project_id ?? null;
-    untrack(() => void load(project));
+    const project = projectOf(corpusStore.current);
+    untrack(() => void load(project?.id ?? null, project?.src_lang));
   });
 
-  async function load(project: number | null): Promise<void> {
+  async function load(project: number | null, lang: string | undefined): Promise<void> {
     const n = ++seq;
     items = null;
     query = '';
     if (project === null) return;
     try {
-      const list = await loadWorklist(project, 'all');
+      const list = await loadEntries(project);
       if (n !== seq) return;
-      items = list.items;
+      items = [...list].sort((a, b) => a.src_term.localeCompare(b.src_term, lang, { sensitivity: 'base' }));
       const last = lastBenchConcept;
-      if (candidateFor.chosen === null && last !== null && list.items.some((i) => i.concept_id === last)) {
+      if (candidateFor.chosen === null && last !== null && list.some((i) => i.concept_id === last)) {
         candidateFor.chosen = last;
       }
     } catch (err) {

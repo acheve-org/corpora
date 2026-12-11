@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from './Button.svelte';
   import IconButton from './IconButton.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import { termDraft, type Concept, type Translation } from '../concepts';
@@ -18,6 +19,7 @@
     verdictKey,
   } from '../translations.svelte';
   import type { CompareRow, JoinResult, Project } from '../types';
+  import TargetTermPicker from './TargetTermPicker.svelte';
   import TranslationLines from './TranslationLines.svelte';
 
   /** The concept's translations: measured in the Target corpus, decided, added; and the lines of one of them. */
@@ -49,6 +51,7 @@
   let draft = $state('');
   let addError = $state('');
   let adding = $state(false);
+  let picking = $state(false);
   let addBox: HTMLInputElement | undefined = $state();
   const removing: Record<string, true> = {}; // translations on their way out, by key
   let compareSeq = 0;
@@ -167,22 +170,29 @@
 
 <!-- First, so that a long list of translations never pushes the box out of sight. -->
 {#if editable}
-  <input
-    class="add"
-    bind:this={addBox}
-    bind:value={draft}
-    maxlength="200"
-    placeholder={t('tr.typeTranslation')}
-    aria-label={t('tr.addTranslation')}
-    aria-describedby={addError ? `${uid}-adderr` : undefined}
-    onkeydown={(e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        void add();
-      }
-    }}
-  />
+  <div class="adding">
+    <input
+      class="add"
+      bind:this={addBox}
+      bind:value={draft}
+      maxlength="200"
+      placeholder={t('tr.typeTranslation')}
+      aria-label={t('tr.addTranslation')}
+      aria-describedby={addError ? `${uid}-adderr` : undefined}
+      onkeydown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void add();
+        }
+      }}
+    />
+    <Button onclick={() => (picking = true)}>{t('tt.open')}</Button>
+  </div>
   {#if addError}<p class="err" id="{uid}-adderr" role="alert">{addError}</p>{/if}
+{/if}
+
+{#if picking}
+  <TargetTermPicker {project} {concept} {all} {onchanged} onclose={() => (picking = false)} />
 {/if}
 
 {#if concept.translations.length}
@@ -472,8 +482,13 @@
       margin-left: auto;
     }
   }
+  .adding {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
   .add {
-    width: 100%;
+    flex: 1 1 12rem;
     max-width: 20rem;
     border-style: dashed;
   }

@@ -44,6 +44,7 @@ Applies to *Frequency*, *Collocations*, *N-grams*, *Keyness*, on both sides. The
 | **→ Terms** (Target side) | Keeps the word in *Target terms* (stored in this browser, per project and language). |
 | **Use for…** (in *Target terms*) | Opens *Add as candidate for…* ([interface.md](interface.md#across-the-sides)). The word stays in the list, and *Used for* names the concepts it translates (each opens on *Terms & translations*). |
 | **Remove** (in *Target terms*) | Takes the word out of *Target terms*. |
+| **From Target terms…** (on a term of *Terms & translations*) | Lists the *Target terms* words A to Z with a search; *Add* saves one as a candidate translation of that term and keeps the window open. *Used by* names the other concepts a word translates (approved ones marked); a word already on the term has no *Add*. |
 
 ## Terms & translations
 

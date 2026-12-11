@@ -291,3 +291,68 @@ describe('the concept panel: edges', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('arnés');
   });
 });
+
+describe('the concept panel: from Target terms', () => {
+  const dialog = () => screen.getByRole('dialog', { name: 'Add a translation for “seguro”' });
+  const items = () => within(dialog()).getAllByRole('listitem');
+  const item = (word: string) => items().find((li) => li.querySelector('.word')!.textContent === word)!;
+  const search = () => within(dialog()).getByRole('searchbox', { name: 'Search target terms' });
+  async function open(concept = 11) {
+    await mount(concept);
+    await fireEvent.click(within(panel()).getByRole('button', { name: 'From Target terms…' }));
+  }
+
+  it('lists the words kept in Target terms A to Z, and the search narrows them ignoring accents', async () => {
+    keep(w('moschettone', 2), w('èlica', 1), w('cordino', 5));
+    await open();
+    expect(items().map((li) => li.querySelector('.word')!.textContent)).toEqual(['cordino', 'èlica', 'moschettone']);
+    await fireEvent.input(search(), { target: { value: 'ELI' } });
+    expect(items()).toHaveLength(1);
+    await fireEvent.input(search(), { target: { value: 'zzz' } });
+    expect(within(dialog()).getByText('No target term matches.')).toBeInTheDocument();
+  });
+
+  it('says which other terms use a word, and offers no Add for a word already on this term', async () => {
+    keep(w('Imbracatura', 3), w('Protezione', 2), w('cordino', 1));
+    await open();
+    expect(item('Imbracatura')).toHaveTextContent('Used by: arnés');
+    expect(within(item('Imbracatura')).getByRole('button', { name: 'Add Imbracatura' })).toBeEnabled();
+    expect(item('Protezione')).toHaveTextContent('Already on this term');
+    expect(within(item('Protezione')).queryByRole('button')).toBeNull();
+    expect(item('cordino')).not.toHaveTextContent('Used by');
+  });
+
+  it('marks the terms that approved the word', async () => {
+    keep(w('protezione', 2));
+    await mount(14);
+    await fireEvent.click(within(panel()).getByRole('button', { name: 'From Target terms…' }));
+    expect(screen.getByRole('listitem')).toHaveTextContent('Used by: seguro, protección (approved)');
+  });
+
+  it('Add saves the word as a candidate and stays open for another', async () => {
+    keep(w('cordino', 1), w('moschettone', 1));
+    await open();
+    await fireEvent.click(within(item('cordino')).getByRole('button', { name: 'Add cordino' }));
+    await waitFor(() => expect(item('cordino')).toHaveTextContent('Already on this term'));
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0].path).toBe('/api/projects/7/translations/11/candidates');
+    expect(writes()[0].body).toEqual({ candidate: 'cordino' });
+    expect(dialog()).toBeInTheDocument();
+    await waitFor(() => expect(search()).toHaveFocus());
+    expect(within(item('moschettone')).getByRole('button', { name: 'Add moschettone' })).toBeEnabled();
+  });
+
+  it('says a refusal inside the window', async () => {
+    keep(w('cordino', 1));
+    refusal = { status: 409, detail: 'At most 10 candidates per entry' };
+    await open();
+    await fireEvent.click(within(item('cordino')).getByRole('button', { name: 'Add cordino' }));
+    await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('At most 10 candidates per entry'));
+  });
+
+  it('with no target terms, links to the Target Frequency list', async () => {
+    await open();
+    expect(within(dialog()).getByRole('link', { name: 'Open the Target Frequency list' }))
+      .toHaveAttribute('href', '#/frequency?side=target');
+  });
+});

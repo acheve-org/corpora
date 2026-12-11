@@ -357,6 +357,13 @@ def translations_progress(project_id: int):
         return translations.progress(conn, _project(conn, project_id))
 
 
+@app.get("/api/projects/{project_id}/translations/entries")
+def translations_entries(project_id: int):
+    """Every concept of the project, unordered, without the worklist's search of the Source corpus."""
+    with db.session() as conn:
+        return translations.entries(conn, _project(conn, project_id))
+
+
 class CompareIn(BaseModel):
     candidates: list[Annotated[str, StringConstraints(max_length=200, pattern=r"\S")]] = Field(min_length=1,
                                                                                                 max_length=10)

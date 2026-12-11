@@ -110,6 +110,27 @@ def test_progress_counts_like_the_worklist_without_searching(client, monkeypatch
     assert r.json() == {"settled": 1, "total": 2, "used": ["sosta"]}
 
 
+def test_entries_names_every_concept_without_searching(client, monkeypatch):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    concept = term(client, p["id"], "hamaca")["concept_id"]
+    term(client, p["id"], "coy", concept_id=concept)
+    term(client, p["id"], "reunión", tgt_term="sosta", status="approved")
+
+    def no_search(*args, **kwargs):
+        raise AssertionError("entries searched a corpus")
+    monkeypatch.setattr("corpora.analysis.search", no_search)
+
+    r = client.get(f"/api/projects/{p['id']}/translations/entries")
+
+    assert r.status_code == 200, r.text
+    hamaca, reunion = r.json()["items"]
+    assert hamaca["concept_id"] == concept and hamaca["src_term"] == "hamaca"
+    assert hamaca["synonyms"] == ["coy"] and hamaca["settled"] is False
+    assert reunion["src_term"] == "reunión" and reunion["settled"] is True
+    assert "source_hits" not in hamaca
+
+
 def test_progress_lists_each_translation_in_use_once_in_lower_case(client):
     p = make_project(client)
     concept = term(client, p["id"], "hamaca", tgt_term="Branda")["concept_id"]
