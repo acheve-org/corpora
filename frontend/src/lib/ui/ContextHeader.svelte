@@ -208,4 +208,23 @@
     margin-left: auto;
     min-width: 0;
   }
+  /* With room for one row, level with the icons: a long project name is cut short rather than wrapping. */
+  @media (min-width: 700px) {
+    .content {
+      flex-wrap: nowrap;
+    }
+    .extra {
+      flex: none;
+      max-width: 50%;
+    }
+    .actions {
+      align-self: center;
+    }
+  }
+  /* A phone: the filter wraps to its own line, under the name. */
+  @media (max-width: 699px) {
+    .extra {
+      margin-left: 0;
+    }
+  }
 </style>

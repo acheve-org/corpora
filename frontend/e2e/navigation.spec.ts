@@ -44,16 +44,31 @@ test('on a 390px wide screen nothing scrolls sideways and the current tool is vi
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(await fits()).toBe(true);
 
-  // On a phone the header's icons stay in the top-right corner, and the document filter opens on screen.
+  // With room for one row (800px and up), the icons are level with the document filter.
   const size = page.viewportSize()!;
-  await page.setViewportSize({ width: 360, height: 700 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   const menu = page.getByRole('button', { name: 'Menu' });
+  const middle = async (name: string | RegExp) => {
+    const b = (await page.getByRole('button', { name }).boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(Math.abs((await middle('Menu')) - (await middle(/^Document filter:/)))).toBeLessThanOrEqual(1);
+  }
+
+  // On a phone the header's icons stay in the top-right corner, and the document filter opens on screen.
+  await page.setViewportSize({ width: 360, height: 700 });
   await expect(menu).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport({ ratio: 1 });
   const box = (await menu.boundingBox())!;
   expect(box.x + box.width).toBeGreaterThan(360 - 40);
   expect(box.y).toBeLessThan(40);
-  await page.getByRole('button', { name: /^Document filter:/ }).click();
+  // The filter wraps to its own line, under the project name.
+  const pill = page.getByRole('button', { name: /^Document filter:/ });
+  const working = page.getByRole('group', { name: 'Working in' });
+  expect(Math.abs((await pill.boundingBox())!.x - (await working.boundingBox())!.x)).toBeLessThanOrEqual(1);
+  await pill.click();
   await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await fits()).toBe(true);
   await page.keyboard.press('Escape');
