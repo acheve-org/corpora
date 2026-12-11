@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dispersion from '../src/screens/Dispersion.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
+import { targetWords } from '../src/lib/candidates.svelte';
+import { projectStore } from '../src/lib/projects.svelte';
+import { project } from './fixtures';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { route } from '../src/lib/router.svelte';
 import type { DispersionResult } from '../src/lib/types';
@@ -79,6 +83,19 @@ describe('Dispersion', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Next hit' }));
     await waitFor(() => expect(calls.some((c) => c.includes('/api/documents/3/context') && c.includes('pos=25'))).toBe(true));
     expect(screen.getByText('Hit 3 of 3')).toBeInTheDocument();
+  });
+
+  it('on the Target side the plotted word can go to Target terms or become a candidate translation', async () => {
+    localStorage.clear();
+    candidateFor.open = false;
+    corpusStore.list = [{ id: 7, name: 'c', lang: 'it', project_id: 9, role: 'target', documents: 3, tokens: 190 } as never];
+    projectStore.list = [project({ id: 9, target_corpus_id: 7 })];
+    await plot();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add as candidate for…' }));
+    expect(candidateFor).toMatchObject({ open: true, word: 'contrato' });
+    await fireEvent.click(screen.getByRole('button', { name: '→ Terms' }));
+    expect(targetWords(9, 'it')).toMatchObject([{ item: 'contrato', origin: 'dispersion' }]);
+    projectStore.list = [];
   });
 
   it('refuses an empty query without calling the server', async () => {

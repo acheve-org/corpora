@@ -190,11 +190,13 @@
   }
   /* A short window scrolls the steps and the tree; the brand and the menu stay. */
   nav {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-color: var(--rail-hover) transparent;
     padding: var(--s-2) 0;
   }
   nav > :global(*) {
@@ -314,5 +316,18 @@
     max-width: 100%;
     padding: 0 2px;
     box-sizing: border-box;
+  }
+  /* A laptop's window: tighter lines, so that the rail does not need a scrollbar of its own. */
+  @media (max-height: 820px) {
+    .brand {
+      padding: var(--s-2) 0 0;
+    }
+    nav {
+      padding: var(--s-1) 0;
+    }
+    nav > a {
+      padding-top: var(--s-1);
+      padding-bottom: var(--s-1);
+    }
   }
 </style>

@@ -115,6 +115,7 @@
     box-sizing: border-box;
   }
   .list {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--s-1);

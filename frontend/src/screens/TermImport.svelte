@@ -273,6 +273,7 @@
     color: var(--status-forbidden);
   }
   .scroll {
+    position: relative;
     overflow: auto;
     max-height: 16rem;
     border: 1px solid var(--line);
@@ -296,6 +297,7 @@
     color: var(--muted);
   }
   .report {
+    position: relative;
     max-height: 14rem;
     overflow: auto;
     font-size: var(--fs-small);

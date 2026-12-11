@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { type Candidate, dropTerms, inTermbase, isDropped, restoreTerms, sendToCandidates } from '../candidates.svelte';
-  import { openCandidateFor } from '../candidateFor.svelte';
+  import { type Candidate, dropTerms, inTermbase, isDropped, restoreTerms } from '../candidates.svelte';
   import { termAction } from '../corpus.svelte';
   import { t } from '../i18n';
   import { addTerm } from '../term.svelte';
+  import TargetActions from './TargetActions.svelte';
 
   interface Props {
     item: string;
@@ -48,14 +48,7 @@
       <button type="button" title={t('cc.addTermHint')} onclick={add}>{t('cc.addTerm')}</button>
     {/if}
   {:else if termAction() === 'candidate'}
-    <!-- Short labels keep the row narrow. An accessible name must contain the text shown (WCAG 2.5.3): the first
-         button's full name does in every language, the second is named by its text and explained by its tooltip. -->
-    <button type="button" title={t('cf.action')} aria-label={t('cf.action')} onclick={stop(() => openCandidateFor(item))}
-      >{t('cf.actionShort')}</button
-    >
-    <button type="button" title={t('cand.sendHint')} onclick={stop(() => sendToCandidates([candidate()]))}
-      >{t('cand.sendShort')}</button
-    >
+    <TargetActions candidate={candidate()} />
   {/if}
   {#if isDropped(flags)}
     <button type="button" data-drop title={t('cand.restoreHint')} onclick={stop(() => restoreTerms([item]))}

@@ -89,21 +89,13 @@ Closed until you click a row; *Close* or Esc closes it. On a narrow screen (belo
 | Status | candidate, approved, admitted, forbidden, superseded. Saved as you choose it. |
 | ✎ and × | ✎ opens the term dialog for that translation (target gender, notes, target example). × removes it. |
 
-- **Adding**: type in *Type a translation* and press Enter. It is saved at once as a `candidate`; several words are allowed, the same one is not added twice (any case), at most 10 per concept. The first fills the concept's empty translation rather than adding a pair. A concept with more than 10 (joins, imports) compares only the first 10, and says so.
+- **Adding**: type in *Type a translation*, above the translations, and press Enter. It is saved at once as a `candidate`; several words are allowed, the same one is not added twice (any case), at most 10 per concept. The first fills the concept's empty translation rather than adding a pair. A concept with more than 10 (joins, imports) compares only the first 10, and says so.
 - **Removing**: × moves the pairs with that translation to the Trash, except the last pair of a source term: that one is emptied instead, so the term stays.
 - **Matching**: a translation is counted by lemma, so inflected forms count too. Punctuation inside it is part of the phrase (*punto d'ancoraggio*, *big-wall*, *7c*); punctuation around it is ignored, and one with `*` finds nothing (`*` is not a wildcard here). The form as written is tried first; its base form (from the target language's model) only when the written form finds nothing.
 - **Lines**: the first 20 concordance lines of the chosen translation, and *All lines (N) in the Concordance*, which opens the Target-side Concordance with that query.
 - **Evidence**: adding a translation or changing its status here stores the **evidence** (hits, docs, total docs, per million, domain verdict, date measured) and, when there is none yet and one is found, a **target example sentence** (one already stored is never replaced). The table always shows live numbers; the stored evidence is never exported. Bulk changes and the term dialog do not measure. Editing a translation into another word (more than a change of case) drops its evidence and its target example, unless a new example is given in the same edit.
 - **Rejected translations**: set them to `forbidden` rather than removing them, so the termbase keeps the translations not to use (*Check text* flags them in a draft).
 - The target example sentence is *Target example* in the term dialog and is exported (TBX `context` of the translation, *Target context* column in Excel/CSV; read back on import).
-
-### Suggestions
-
-- The words of the project's [*Target terms*](#reviewing-candidates) for the target language, whichever side you are on. Nothing else is suggested (no dictionary, no spelling similarity, no mining of the documents).
-- Every word there that is not already a translation of the concept: unused words first, then by frequency. One used elsewhere is labelled *used for arnés*.
-- A click adds it as a `candidate` translation.
-- With none, the panel says to save words with *→ Terms* and links to the Target frequency list.
-- *Target terms* is stored in this browser, so suggestions do not follow you to another one.
 
 ### Synonyms
 

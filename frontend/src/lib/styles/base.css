@@ -10,6 +10,12 @@ body {
   height: 100%;
 }
 
+/* Slim, quiet scrollbars: a screen with a list and a panel shows more than one. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 50%, transparent) transparent;
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

@@ -166,4 +166,16 @@
     margin-left: auto;
     font-variant-numeric: tabular-nums;
   }
+  /* A laptop's window: tighter lines, so that the rail does not need a scrollbar of its own. */
+  @media (max-height: 820px) {
+    .tree {
+      gap: var(--s-1);
+      padding: 0 0 var(--s-1);
+    }
+    a,
+    .heading {
+      padding-top: 1px;
+      padding-bottom: 1px;
+    }
+  }
 </style>

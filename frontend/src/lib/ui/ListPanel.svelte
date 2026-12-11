@@ -45,6 +45,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   nav {
+    position: relative;
     min-height: 0;
     overflow-y: auto;
     background: var(--bg);

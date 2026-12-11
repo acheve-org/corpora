@@ -1,11 +1,9 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
-  import { targetWords } from '../candidates.svelte';
-  import { suggestions, termDraft, type Concept, type Translation } from '../concepts';
+  import { termDraft, type Concept, type Translation } from '../concepts';
   import { languageName } from '../context.svelte';
   import { fmt, t } from '../i18n';
   import { messages } from '../messages.svelte';
-  import { hrefFor } from '../routes';
   import { openTerm } from '../term.svelte';
   import {
     addCandidate,
@@ -41,7 +39,6 @@
   const compared = $derived(concept.translations.slice(0, MAX_CANDIDATES));
   // A string, so that a reload which leaves the translations as they were does not measure again.
   const comparedTerms = $derived(compared.map((x) => x.term).join('\n'));
-  const offered = $derived(suggestions(targetWords(project.id, project.tgt_lang), concept, all));
 
   let measures = $state.raw<CompareRow[]>([]);
   let comparing = $state(false);
@@ -85,8 +82,8 @@
     if (document.activeElement === document.body) addBox?.focus();
   }
 
-  async function add(word: string): Promise<void> {
-    const text = word.trim();
+  async function add(): Promise<void> {
+    const text = draft.trim();
     if (!text || !editable || adding) return;
     // Read now: the panel may be gone when the answer arrives.
     const reload = onchanged;
@@ -166,6 +163,26 @@
     compareSeq++;
   });
 </script>
+
+<!-- First, so that a long list of translations never pushes the box out of sight. -->
+{#if editable}
+  <input
+    class="add"
+    bind:this={addBox}
+    bind:value={draft}
+    maxlength="200"
+    placeholder={t('tr.typeTranslation')}
+    aria-label={t('tr.addTranslation')}
+    aria-describedby={addError ? `${uid}-adderr` : undefined}
+    onkeydown={(e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void add();
+      }
+    }}
+  />
+  {#if addError}<p class="err" id="{uid}-adderr" role="alert">{addError}</p>{/if}
+{/if}
 
 {#if concept.translations.length}
   <div class="scroll">
@@ -280,41 +297,6 @@
   <p class="note">{t('tr.footnote', { language: languageName(project.tgt_lang) })}</p>
 {:else if editable}
   <p class="note">{t('tr.noCandidates')}</p>
-{/if}
-
-{#if editable}
-  {#if offered.length}
-    <div class="suggest" role="group" aria-labelledby="{uid}-suggest">
-      <span class="note" id="{uid}-suggest">{t('tr.suggest')}</span>
-      {#each offered as s (s.item)}
-        <button type="button" class="word" disabled={adding} onclick={() => void add(s.item)}>
-          + {s.item}
-          {#if s.usedFor}<span class="note">{t('tr.usedFor', { term: s.usedFor })}</span>{/if}
-        </button>
-      {/each}
-    </div>
-  {:else}
-    <p class="note">
-      {t('tr.noSuggestions')}
-      <a href={hrefFor('frequency', { side: 'target' })}>{t('tr.toWordList')}</a>
-    </p>
-  {/if}
-  <input
-    class="add"
-    bind:this={addBox}
-    bind:value={draft}
-    maxlength="200"
-    placeholder={t('tr.typeTranslation')}
-    aria-label={t('tr.addTranslation')}
-    aria-describedby={addError ? `${uid}-adderr` : undefined}
-    onkeydown={(e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        void add(draft);
-      }
-    }}
-  />
-  {#if addError}<p class="err" id="{uid}-adderr" role="alert">{addError}</p>{/if}
 {/if}
 
 {#if shownKey}
@@ -443,24 +425,6 @@
     padding: 0 var(--s-2);
     background: transparent;
     border-color: transparent;
-  }
-  .suggest {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-2);
-  }
-  .suggest > .note {
-    width: 100%;
-  }
-  .word {
-    height: auto;
-    min-height: var(--row-h);
-    padding: 0 var(--s-2);
-    color: var(--accent);
-    background: transparent;
-    border: 1px dashed var(--accent);
-    border-radius: 999px; /* literal: a pill */
   }
   /* Too narrow for the columns: each translation is a block, its values labelled with the column names and in the
      table's order, with the status and the buttons on its last line. */

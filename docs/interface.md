@@ -103,11 +103,13 @@ Overview have no side (*Check text* checks against the working side, and its hea
   *Add* adds the word as a `candidate` translation of the chosen entry, with the panel's rules: the empty pair is
   filled first, at most 10, no duplicate in any case. A refusal is shown in the status line and the picker stays
   open. The confirmation offers *Open the term*.
+- ***→ Terms*** sits beside it wherever a Target analysis names a word: the rows of the frequency list, keyness,
+  n-grams, collocations and related terms, the searched word and the selected hit in Concordance, and the plotted
+  word in Dispersion (not for an advanced query). The word cloud has neither.
 - ***Target terms*** exists on the Target side only: the words kept with *→ Terms* in the analysis tables. *Use for…*
   takes one word at a time; the word **stays** in the list, and the *Used for* column links the entries it
   translates. Each row has *Use for…*, *Drop*/*Restore* and *Remove*. The *In termbase* badges and *Only not in
-  termbase* work there, matched against the termbase translations. These words are the termbase's
-  [suggestions](termbase.md#suggestions). An old `#/candidates` address on the Source side
+  termbase* work there, matched against the termbase translations. An old `#/candidates` address on the Source side
   opens *Terms & translations*.
 
 ## Keyboard

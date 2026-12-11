@@ -238,6 +238,7 @@
   }
   /* Narrow screens: one card per hit. */
   .cards {
+    position: relative;
     height: 100%;
     overflow: auto;
     display: flex;

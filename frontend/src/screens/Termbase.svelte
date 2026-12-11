@@ -478,6 +478,7 @@
   /* The empty card's pane, and the panes of either view (the translation view brings its own). */
   .pane,
   .panes > :global(.pane) {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow: auto;

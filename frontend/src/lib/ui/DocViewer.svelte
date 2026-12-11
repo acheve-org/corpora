@@ -124,6 +124,7 @@
     color: var(--danger);
   }
   .viewer {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--s-2);

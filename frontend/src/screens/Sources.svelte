@@ -604,6 +604,7 @@
 <style>
   /* The toolbar and the job log on top; the documents table fills the rest of the height. */
   .sources {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;

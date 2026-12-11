@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.svelte';
+import { targetWords } from '../src/lib/candidates.svelte';
 import Concordance from '../src/screens/Concordance.svelte';
 import TermDialog from '../src/screens/TermDialog.svelte';
 import StatusBar from '../src/lib/ui/StatusBar.svelte';
@@ -423,6 +424,19 @@ describe('Concordance', () => {
     expect(termStore.open).toBe(false);
     expect(candidateFor.open).toBe(true);
     expect(candidateFor.word).toBe(line(1).node);
+  });
+
+  it('on the Target side keeps the searched word, or the selected hit, in Target terms', async () => {
+    localStorage.clear();
+    corpusStore.currentId = 2;
+    render(Concordance);
+    await search('casa');
+    await fireEvent.click(screen.getByRole('button', { name: '→ Terms' }));
+    await fireEvent.click(bodyRows()[0]);
+    const strip = screen.getByRole('region', { name: 'Selected hit' });
+    await fireEvent.click(within(strip).getByRole('button', { name: '→ Terms' }));
+    const kept = targetWords(7, corpusStore.current!.lang).map((c) => c.item);
+    expect(kept).toEqual([...new Set(['casa', line(1).node])]);
   });
 
   it('Mod+K focuses the query input', async () => {

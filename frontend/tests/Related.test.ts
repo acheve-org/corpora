@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Related from '../src/screens/Related.svelte';
+import { candidateFor } from '../src/lib/candidateFor.svelte';
+import { targetWords } from '../src/lib/candidates.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
@@ -53,6 +55,20 @@ const relatedCalls = () => calls.filter((c) => c.includes('/related'));
 const find = () => fireEvent.click(screen.getByRole('button', { name: 'Find' }));
 
 describe('Related', () => {
+  it('on the Target side each word can go to Target terms or become a candidate translation', async () => {
+    corpusStore.list = [{ id: 1, name: 'IT', lang: 'it', project_id: 7, is_reference: 0, role: 'target', docs: 2, tokens: 10 } as never];
+    localStorage.clear();
+    candidateFor.open = false;
+    render(Related);
+    await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
+    await find();
+    const row = await screen.findByRole('row', { name: /perro/ });
+    await fireEvent.click(within(row).getByRole('button', { name: 'Add as candidate for…' }));
+    expect(candidateFor).toMatchObject({ open: true, word: 'perro' });
+    await fireEvent.click(within(row).getByRole('button', { name: '→ Terms' }));
+    expect(targetWords(7, 'it')).toMatchObject([{ item: 'perro', origin: 'related', measure: 'similarity', score: 0.93, freq: 120 }]);
+  });
+
   it('asks for a word first', async () => {
     render(Related);
     await find();

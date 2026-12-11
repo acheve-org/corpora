@@ -1,6 +1,5 @@
 <script lang="ts" generics="Row extends { item: string; pos?: string }">
   import { type Flagged, visible } from '../lib/candidates.svelte';
-  import { openCandidateFor } from '../lib/candidateFor.svelte';
   import { termAction } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
   import DataTable from '../lib/ui/DataTable.svelte';
@@ -9,6 +8,7 @@
   import ReviewActions from '../lib/ui/ReviewActions.svelte';
   import ReviewControls from '../lib/ui/ReviewControls.svelte';
   import ReviewStatus from '../lib/ui/ReviewStatus.svelte';
+  import TargetActions from '../lib/ui/TargetActions.svelte';
   import WordLink from '../lib/ui/WordLink.svelte';
 
   /** The key of the column holding the `+ Term` button (added when `onterm` is set) and the review actions. */
@@ -28,6 +28,11 @@
     unit?: string;
     onterm?: (r: Row) => void;
     /**
+     * Without `review`: what a Target word keeps when it is sent to *Target terms* (`measure` names the row key
+     * `score`).
+     */
+    keep?: { origin: string; measure?: string; score?: string };
+    /**
      * Candidate review (T02): adds the status column, the row actions (`ReviewActions`), the
      * "only not in termbase" / "show dropped" switches and the dropped words. `origin` is the termbase origin of an
      * added term, `measure` names the score column `score` (a key of the row).
@@ -36,7 +41,7 @@
     /** Adds a *Correct lemma* button to each row. */
     onfix?: (r: Row) => void;
   }
-  let { columns, rows, loading = false, summary, note, unit, onterm, review, onfix }: Props = $props();
+  let { columns, rows, loading = false, summary, note, unit, onterm, keep, review, onfix }: Props = $props();
 
   // Selection compared by key inside DataTable; raw so rows are never proxied.
   let selected = $state.raw<Row | null>(null);
@@ -46,12 +51,12 @@
   /**
    * Width of the `TERM_KEY` column, wide enough for its buttons in the longest locale (Spanish): with review,
    * *Candidate for…*, *→ Terms* and *Drop* (Target), or `+ Term` and *Drop* (Source); without,
-   * `+ Term` or *Candidate for…* alone.
+   * `+ Term` alone, or *Candidate for…* and *→ Terms*.
    */
   const termWidth = (): string => {
     const action = termAction();
     if (review) return action === 'candidate' ? '20rem' : '13rem';
-    return action === 'candidate' ? '9.5rem' : '6rem';
+    return action === 'candidate' ? '15rem' : '6rem';
   };
   const flagged = (r: Row) => r as Row & Flagged;
   const shown = $derived(review ? visible(rows.map(flagged)) as Row[] : rows);
@@ -59,7 +64,7 @@
     ...columns.slice(0, 1),
     ...(review ? [{ key: STATUS_KEY, label: t('cand.col.status'), sortable: false, width: '13rem' }] : []),
     ...columns.slice(1),
-    // Without review the column only holds `+ Term` (Source) or *Candidate for…* (Target).
+    // Without review the column only holds `+ Term` (Source) or the two Target actions.
     ...(onterm && (review || termAction())
       ? [{ key: TERM_KEY, label: t('ex.col.term'), sortable: false, width: termWidth(), pin: 'end' as const }]
       : []),
@@ -99,16 +104,17 @@
       flags={flagged(row)}
     />
   {:else if col.key === TERM_KEY && termAction() === 'candidate'}
-    <button
-      type="button"
-      class="term"
-      title={t('cf.action')}
-      aria-label={t('cf.action')}
-      onclick={(e) => {
-        e.stopPropagation();
-        openCandidateFor(row.item);
-      }}>{t('cf.actionShort')}</button
-    >
+    <TargetActions
+      candidate={{
+        item: row.item,
+        pos: row.pos ?? '',
+        origin: keep?.origin ?? '',
+        measure: keep?.measure ?? 'frequency',
+        score: numeric(row, keep?.score ?? 'freq'),
+        freq: numeric(row, 'freq'),
+        example: '',
+      }}
+    />
   {:else if col.key === TERM_KEY}
     <button
       type="button"
