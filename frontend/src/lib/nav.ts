@@ -9,17 +9,15 @@ export interface Step {
   label: string;
   /** The step's number in the job (Settings has none). */
   n?: 1 | 2 | 3 | 4;
-  /** Placed at the foot of the rail. */
-  bottom?: boolean;
 }
 
-/** The rail: the four steps of the translation job, then Settings. */
+/** The four steps of the translation job (the rail), then Settings (an icon in the header). */
 export const STEPS: readonly Step[] = [
   { id: 'project', label: 'nav.step.project', n: 1 },
   { id: 'texts', label: 'nav.step.texts', n: 2 },
   { id: 'termbase', label: 'nav.step.termbase', n: 3 },
   { id: 'validate', label: 'nav.validate', n: 4 },
-  { id: 'settings', label: 'nav.step.settings', bottom: true },
+  { id: 'settings', label: 'nav.step.settings' },
 ];
 
 /** The tools of an *Analysis* area, the same on both sides (hidden and aligned-only ones included). */

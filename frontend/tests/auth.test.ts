@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Rail from '../src/lib/ui/Rail.svelte';
+import HeaderActions from '../src/lib/ui/HeaderActions.svelte';
 import { get } from '../src/lib/api';
 import { loadSession, logout, session } from '../src/lib/session.svelte';
 
@@ -64,16 +65,19 @@ describe('session', () => {
   });
 });
 
-describe('rail', () => {
+describe('header menu', () => {
   it('shows Log out only when a password protects Corpora', async () => {
     status = { required: false, authenticated: true };
-    const first = render(Rail);
+    const rail = render(Rail); // the rail loads the session
+    const first = render(HeaderActions);
     await waitFor(() => expect(session.loaded).toBe(true));
     await fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     first.unmount();
+    rail.unmount();
     status = { required: true, authenticated: true };
     render(Rail);
+    render(HeaderActions);
     await waitFor(() => expect(session.required).toBe(true));
     await fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const button = await screen.findByRole('button', { name: 'Log out' });

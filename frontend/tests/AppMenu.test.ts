@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import RailMenu from '../src/lib/ui/RailMenu.svelte';
+import AppMenu from '../src/lib/ui/AppMenu.svelte';
 import { session } from '../src/lib/session.svelte';
 
 afterEach(() => {
@@ -9,9 +9,9 @@ afterEach(() => {
 
 const trigger = () => screen.getByRole('button', { name: 'Menu' });
 
-describe('RailMenu', () => {
+describe('AppMenu', () => {
   it('is closed at first and opens the Theme and Language groups', async () => {
-    render(RailMenu);
+    render(AppMenu);
     expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();
     await fireEvent.click(trigger());
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument();
@@ -19,7 +19,7 @@ describe('RailMenu', () => {
   });
 
   it('switches the theme', async () => {
-    render(RailMenu);
+    render(AppMenu);
     await fireEvent.click(trigger());
     const dark = screen.getByRole('button', { name: 'Dark' });
     await fireEvent.click(dark);
@@ -28,18 +28,18 @@ describe('RailMenu', () => {
   });
 
   it('offers Log out only when a password is required', async () => {
-    const first = render(RailMenu);
+    const first = render(AppMenu);
     await fireEvent.click(trigger());
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     first.unmount();
     session.required = true;
-    render(RailMenu);
+    render(AppMenu);
     await fireEvent.click(trigger());
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
   });
 
   it('Escape closes it and focuses the Menu button', async () => {
-    render(RailMenu);
+    render(AppMenu);
     await fireEvent.click(trigger());
     await fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();
@@ -47,7 +47,7 @@ describe('RailMenu', () => {
   });
 
   it('an outside click closes it', async () => {
-    render(RailMenu);
+    render(AppMenu);
     await fireEvent.click(trigger());
     await fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();

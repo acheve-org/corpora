@@ -44,6 +44,22 @@ test('on a 390px wide screen nothing scrolls sideways and the current tool is vi
   await expect(title(page)).toHaveText('Related terms');
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(await fits()).toBe(true);
+
+  // On a phone the header's icons stay in the top-right corner, and the document filter opens on screen.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 700 });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport({ ratio: 1 });
+  const box = (await menu.boundingBox())!;
+  expect(box.x + box.width).toBeGreaterThan(360 - 40);
+  expect(box.y).toBeLessThan(40);
+  await page.getByRole('button', { name: /^Document filter:/ }).click();
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await fits()).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize(size);
+
   // Below 900px the tree is in the rail that step 3 opens over the page.
   await railStep(page, 'Terminology').click();
   await expect(area(page, 'Source', 'Related terms')).toBeVisible();
@@ -54,7 +70,7 @@ test('on a 390px wide screen nothing scrolls sideways and the current tool is vi
 test('Settings shows Languages, Projects, then Backup and Trash', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await rail(page).getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(strip(page).getByRole('link')).toHaveText(['Languages', 'Projects', 'Backup and Trash']);
 });
 

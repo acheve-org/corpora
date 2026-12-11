@@ -20,7 +20,7 @@ docker compose up
 ## Workflow
 
 The rail on the left follows the job in four steps, numbered and ticked when done: **1 Project**, **2 Texts**,
-**3 Terminology** and **4 Validate**, with **Settings** at the foot. The steps guide but never block: every step opens
+**3 Terminology** and **4 Validate**, with **Settings** an icon at the top right. The steps guide but never block: every step opens
 at any time, and steps 3 and 4 loop (validating sends you back to the termbase). See
 [interface.md](interface.md#the-steps).
 

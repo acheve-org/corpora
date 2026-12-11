@@ -269,4 +269,11 @@ describe('PageHeader', () => {
       expect(screen.getByText('Tags: wind')).toBeInTheDocument();
     });
   });
+
+  it('has Settings and Menu even with no project', () => {
+    corpusStore.currentId = null;
+    render(PageHeader);
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
+  });
 });

@@ -21,26 +21,26 @@ afterEach(() => {
 });
 
 describe('Rail', () => {
-  it('is a nav landmark with the four steps and Settings, in order, with their numbers', () => {
+  it('is a nav landmark with the four steps only, in order, with their numbers', () => {
     render(Rail);
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Terminology', 'Validate', 'Settings']);
+    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Terminology', 'Validate']);
     expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual([
-      '1', '2', '3', '4', null,
+      '1', '2', '3', '4',
     ]);
-    expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
   it('every rail entry has an accessible name and a visible label', () => {
     render(Rail);
-    for (const name of ['Project', 'Texts', 'Terminology', 'Validate', 'Settings']) {
+    for (const name of ['Project', 'Texts', 'Terminology', 'Validate']) {
       const link = screen.getByRole('link', { name });
       expect(link.querySelector('.label')?.textContent?.trim()).toBe(name);
       expect(link).toHaveAttribute('title', name);
       expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
-    expect(screen.getByRole('button', { name: 'Menu' }).textContent?.trim()).toBe('Menu');
   });
 
   it('names step 3 Terminology, in every language', async () => {
@@ -121,7 +121,6 @@ describe('Rail', () => {
     expect(screen.getByRole('link', { name: 'Validate' })).toHaveAttribute('href', '#/validate');
     expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '#/overview');
     expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources?side=source');
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/languages');
   });
 
   it('a step whose last screen is hidden links to its first visible tab', () => {
@@ -269,19 +268,6 @@ describe('Rail', () => {
       expect(tree()).not.toBeNull();
       await fireEvent.pointerDown(document.body);
       expect(tree()).toBeNull();
-    });
-
-    it('narrow: Escape in the open Menu closes only the Menu', async () => {
-      go('keyness');
-      render(Rail);
-      await open();
-      const menu = screen.getByRole('button', { name: 'Menu' });
-      menu.focus();
-      await fireEvent.click(menu);
-      await fireEvent.keyDown(menu, { key: 'Escape' });
-      expect(menu).toHaveAttribute('aria-expanded', 'false');
-      expect(menu).toHaveFocus();
-      expect(tree()).not.toBeNull();
     });
 
     it('narrow: short labels, full names', async () => {
