@@ -55,7 +55,8 @@
   const actionsWidth = (): string => {
     const words = !hasTerm ? 0 : termAction() === 'candidate' ? 2 : 1; // + Term, or the two Target actions
     const buttons = words + (review ? 1 : 0) + (onfix ? 1 : 0);
-    return `${Math.max(5, buttons * 2 + 1)}rem`;
+    // 1.75rem per button (`.iconbtn`), a `--s-2` gap between two and as much padding on each side of the cell.
+    return `max(5rem, calc(${buttons * 1.75}rem + ${buttons + 1} * var(--s-2)))`;
   };
   const allColumns = $derived<Column<Row>[]>([
     ...columns.map((c, i) => ({ ...c, width: share(i === 0 ? 2 : 1) })),
