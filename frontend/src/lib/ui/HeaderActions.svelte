@@ -15,8 +15,10 @@
     href={stepHref('settings')}
     aria-label={t('nav.step.settings')}
     title={t('nav.step.settings')}
-    aria-current={onSettings ? 'page' : undefined}><NavIcon name="settings" /></a
+    aria-current={onSettings ? 'page' : undefined}
   >
+    <NavIcon name="settings" />
+  </a>
   <AppMenu />
 </div>
 

@@ -1,7 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    actionFor, addPaste, addPreview, addUrlList, draft, importSelected, metaSummary, resetDraft, uploadFiles, uploadPairs, work,
+    actionFor,
+    addPaste,
+    addPreview,
+    addUrlList,
+    draft,
+    importSelected,
+    metaSummary,
+    resetDraft,
+    uploadFiles,
+    uploadPairs,
+    work,
     type Method,
   } from '../lib/addDocuments.svelte';
   import { corpusStore } from '../lib/corpus.svelte';
@@ -18,7 +28,12 @@
 
   // Aligned texts ('al') are hidden for now (TMX would put translations into the source side); the code stays.
   const METHODS: readonly Method[] = ['web', 'up', 'paste'];
-  const SUBS: Record<Method, readonly string[]> = { web: ['one', 'list', 'index'], up: [], paste: [], al: ['tm', 'two'] };
+  const SUBS: Record<Method, readonly string[]> = {
+    web: ['one', 'list', 'index'],
+    up: [],
+    paste: [],
+    al: ['tm', 'two'],
+  };
 
   const uid = $props.id();
   const m = $derived<Method>(METHODS.find((x) => x === route.params.m) ?? 'web');
@@ -43,18 +58,29 @@
   });
 
   // Clicking the current method's tab keeps its sub-choice.
-  const select = (id: string) => go('sources-add', id === m && route.params.sub ? { m: id, sub: route.params.sub } : { m: id });
+  const select = (id: string) =>
+    go('sources-add', id === m && route.params.sub ? { m: id, sub: route.params.sub } : { m: id });
   function cancel() {
     resetDraft();
     go('sources', sideParams());
   }
   async function submit() {
     const run =
-      m === 'web' ? (sub === 'list' ? addUrlList : sub === 'index' ? importSelected : addPreview)
-      : m === 'up' ? (draft.preview?.kind === 'file' ? addPreview : uploadFiles)
-      : m === 'paste' ? addPaste
-      : sub === 'tm' ? uploadPairs
-      : null;
+      m === 'web'
+        ? sub === 'list'
+          ? addUrlList
+          : sub === 'index'
+            ? importSelected
+            : addPreview
+        : m === 'up'
+          ? draft.preview?.kind === 'file'
+            ? addPreview
+            : uploadFiles
+          : m === 'paste'
+            ? addPaste
+            : sub === 'tm'
+              ? uploadPairs
+              : null;
     if (run && (await run())) {
       // The details of the documents and the language override stay for the next batch.
       resetDraft({ keepMeta: true });

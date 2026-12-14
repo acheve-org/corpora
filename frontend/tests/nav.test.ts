@@ -1,15 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../src/lib/router.svelte';
 import {
-  ANALYSIS_TOOLS, AREA_GROUPS, BACK_LINKS, SCOPE_SCREENS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS,
-  analysisTools, areaOf, fitTabs, stepOf, stepTabs,
+  ANALYSIS_TOOLS,
+  AREA_GROUPS,
+  BACK_LINKS,
+  SCOPE_SCREENS,
+  SHARED_TOOLS,
+  SIDED_SCREENS,
+  SOURCE_TOOLS,
+  STEPS,
+  TARGET_TOOLS,
+  analysisTools,
+  areaOf,
+  fitTabs,
+  stepOf,
+  stepTabs,
 } from '../src/lib/nav';
 
 describe('nav model', () => {
   it('SCOPE_SCREENS lists the screens the document filter applies to', () => {
     expect([...SCOPE_SCREENS]).toEqual([
-      'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
-      'equivalents', 'lookup',
+      'concordance',
+      'collocations',
+      'ngrams',
+      'frequency',
+      'dispersion',
+      'keyness',
+      'cloud',
+      'related',
+      'equivalents',
+      'lookup',
     ]);
     for (const s of SCOPE_SCREENS) expect(SCREENS).toContain(s);
   });
@@ -40,14 +60,32 @@ describe('nav model', () => {
     expect(stepOf('trash', 'target')).toBe('settings');
   });
 
-  it('stepTabs lists that side\'s tools, then the shared ones, on step 2', () => {
+  it("stepTabs lists that side's tools, then the shared ones, on step 2", () => {
     expect(stepTabs('termbase', 'target', false)).toEqual([
-      'sources', 'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'candidates', 'dropped', 'termbase',
+      'sources',
+      'frequency',
+      'concordance',
+      'collocations',
+      'ngrams',
+      'dispersion',
+      'keyness',
+      'cloud',
+      'related',
+      'candidates',
+      'dropped',
+      'termbase',
     ]);
     expect(stepTabs('termbase', 'source', false)).toEqual([
-      'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-      'dropped', 'termbase',
+      'frequency',
+      'concordance',
+      'collocations',
+      'ngrams',
+      'dispersion',
+      'keyness',
+      'cloud',
+      'related',
+      'dropped',
+      'termbase',
     ]);
   });
 
@@ -66,14 +104,12 @@ describe('nav model', () => {
     expect(SHARED_TOOLS).toEqual(['termbase']);
     expect(SOURCE_TOOLS).toContain('equivalents');
     expect(TARGET_TOOLS).toContain('lookup');
-    expect(new Set(SIDED_SCREENS)).toEqual(
-      new Set([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
-    );
+    expect(new Set(SIDED_SCREENS)).toEqual(new Set([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']));
     expect(SIDED_SCREENS).not.toContain('termbase');
     expect(SIDED_SCREENS).toContain('dropped');
   });
 
-  it('AREA_GROUPS lists the areas of step 2 by side, in the tree\'s order', () => {
+  it("AREA_GROUPS lists the areas of step 2 by side, in the tree's order", () => {
     expect(AREA_GROUPS).toEqual([
       { id: 'source', areas: ['source-analysis', 'source-dropped'] },
       { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
@@ -101,9 +137,7 @@ describe('nav model', () => {
   it('analysisTools lists the tools of an analysis area, hidden ones left out', () => {
     expect(ANALYSIS_TOOLS).not.toContain('candidates');
     expect(ANALYSIS_TOOLS).toContain('equivalents');
-    const shown = [
-      'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-    ];
+    const shown = ['frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related'];
     expect(analysisTools(false)).toEqual(shown);
     expect(analysisTools(true)).toEqual(shown);
   });

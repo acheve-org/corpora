@@ -4,7 +4,15 @@
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { get, qs } from '../lib/api';
-  import { byTranslation, filterConcepts, groupConcepts, sharedWith, sortConcepts, type SortKey, TERM_LIMIT } from '../lib/concepts';
+  import {
+    byTranslation,
+    filterConcepts,
+    groupConcepts,
+    sharedWith,
+    sortConcepts,
+    type SortKey,
+    TERM_LIMIT,
+  } from '../lib/concepts';
   import { CORPUS_CHANGED, corpusStore } from '../lib/corpus.svelte';
   import { fmt, t } from '../lib/i18n';
   import { messages } from '../lib/messages.svelte';
@@ -34,7 +42,9 @@
   const turned = $derived(route.params.view === 'translation');
   const openKey = $derived(route.params.translation ?? '');
   const q = $derived(route.params.q ?? '');
-  const status = $derived((TRANSLATION_STATUSES as readonly string[]).includes(route.params.status) ? route.params.status : '');
+  const status = $derived(
+    (TRANSLATION_STATUSES as readonly string[]).includes(route.params.status) ? route.params.status : '',
+  );
   const domain = $derived(route.params.domain ?? '');
   const pos = $derived(route.params.pos ?? '');
   const since = $derived(route.params.since ?? '');
@@ -63,9 +73,7 @@
 
   const concepts = $derived(groupConcepts(rows, hits));
   const shared = $derived(sharedWith(concepts));
-  const visible = $derived(
-    sortConcepts(filterConcepts(concepts, { q, status, domain, pos, since, toSettle }), sort),
-  );
+  const visible = $derived(sortConcepts(filterConcepts(concepts, { q, status, domain, pos, since, toSettle }), sort));
   const settled = $derived(concepts.filter((c) => c.settled).length);
   // A link to a concept that is gone opens nothing.
   const openConcept = $derived(concepts.find((c) => c.id === openId) ?? null);
@@ -88,7 +96,10 @@
     { value: '', label: t('tb.status.all') },
     ...TRANSLATION_STATUSES.map((s) => ({ value: s as string, label: t(`badge.${s}`) })),
   ]);
-  const posOptions = $derived([{ value: '', label: t('tb.pos.all') }, ...TERM_POS.map((p) => ({ value: p, label: p }))]);
+  const posOptions = $derived([
+    { value: '', label: t('tb.pos.all') },
+    ...TERM_POS.map((p) => ({ value: p, label: p })),
+  ]);
   const sortOptions = $derived(SORTS.map((s) => ({ value: s as string, label: t(`tb.sort.${s}`) })));
 
   // The export ignores the filters.
@@ -152,7 +163,8 @@
     set({ concept: String(id) });
   }
 
-  const focusRow = (id: number | null | undefined) => panesEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
+  const focusRow = (id: number | null | undefined) =>
+    panesEl?.querySelector<HTMLElement>(`[data-concept="${id}"]`)?.focus();
 
   /** The row of a translation, or the first one when it is gone. */
   function focusTranslation(key: string): void {
@@ -201,7 +213,8 @@
     if (gone || pid === null || pid !== projectId) return;
     notice = { project: pid, result };
     // The concept shown may be one that was taken into the other: show where it went.
-    if (!turned && openId !== result.concept_id && result.undo.some((u) => u.concept_id === openId)) openPanel(result.concept_id);
+    if (!turned && openId !== result.concept_id && result.undo.some((u) => u.concept_id === openId))
+      openPanel(result.concept_id);
     await load();
     await tick();
     // The control used (the bulk bar's) may be gone with the join.
@@ -264,13 +277,15 @@
       <Toolbar label={t('tb.toolbar')}>
         <div class="segments" role="group" aria-label={t('tb.view')}>
           <button type="button" aria-pressed={!turned} onclick={() => showView('')}>{t('tb.view.source')}</button>
-          <button type="button" aria-pressed={turned} onclick={() => showView('translation')}>{t('tb.view.translation')}</button>
+          <button type="button" aria-pressed={turned} onclick={() => showView('translation')}>
+            {t('tb.view.translation')}
+          </button>
         </div>
         <div class="segments" role="group" aria-label={t('tr.filter')}>
           <button type="button" aria-pressed={!toSettle} onclick={() => set({ open: '' })}>{t('tr.filter.all')}</button>
-          <button type="button" aria-pressed={toSettle} onclick={() => set({ open: '1' })}
-            >{t('tb.toSettle', { n: fmt(concepts.length - settled) })}</button
-          >
+          <button type="button" aria-pressed={toSettle} onclick={() => set({ open: '1' })}>
+            {t('tb.toSettle', { n: fmt(concepts.length - settled) })}
+          </button>
         </div>
         <Field label={t('tb.search')}>
           <input
@@ -292,11 +307,21 @@
           <Select label={t('tb.pos')} value={pos} options={posOptions} onchange={(v) => set({ pos: v })} />
         </Field>
         <Field label={t('tb.modified')}>
-          <input type="date" aria-label={t('tb.modified')} value={since} onchange={(e) => set({ since: e.currentTarget.value })} />
+          <input
+            type="date"
+            aria-label={t('tb.modified')}
+            value={since}
+            onchange={(e) => set({ since: e.currentTarget.value })}
+          />
         </Field>
         {#if !turned}
           <Field label={t('tb.sort')}>
-            <Select label={t('tb.sort')} value={sort} options={sortOptions} onchange={(v) => set({ sort: v === 'hits' ? '' : v })} />
+            <Select
+              label={t('tb.sort')}
+              value={sort}
+              options={sortOptions}
+              onchange={(v) => set({ sort: v === 'hits' ? '' : v })}
+            />
           </Field>
         {/if}
         {#if filtered}<Button onclick={clearFilters}>{t('tb.clearFilters')}</Button>{/if}
@@ -305,7 +330,9 @@
         {/if}
       </Toolbar>
       <div class="export" role="group" aria-label={t('tb.exportGroup')}>
-        <Button icon="term" disabled={!project} ariaLabel={t('cc.addTerm')} onclick={newTerm}>{bare(t('cc.addTerm'))}</Button>
+        <Button icon="term" disabled={!project} ariaLabel={t('cc.addTerm')} onclick={newTerm}>
+          {bare(t('cc.addTerm'))}
+        </Button>
         <Button onclick={() => (importOpen = true)}>{t('imp.open')}</Button>
         <b>{t('tb.export')}</b>
         <span title={t('tb.includeHint')}>
@@ -324,15 +351,19 @@
           <span><span aria-hidden="true">✓</span> {t('tb.joined')}</span>
           <Button onclick={() => void undo()}>{t('tb.undo')}</Button>
           {#each notice.result.clashes as c (c.translation)}
-            <span>{t('tb.joinedClash', { translation: c.translation, status: t(`badge.${c.status}`).toLocaleLowerCase() })}</span>
+            <span>
+              {t('tb.joinedClash', { translation: c.translation, status: t(`badge.${c.status}`).toLocaleLowerCase() })}
+            </span>
           {/each}
           <button
             type="button"
             class="dismiss"
             title={t('status.dismiss')}
             aria-label={t('status.dismiss')}
-            onclick={() => void dismissNotice()}><Icon name="close" /></button
+            onclick={() => void dismissNotice()}
           >
+            <Icon name="close" />
+          </button>
         </div>
       {/if}
     </div>

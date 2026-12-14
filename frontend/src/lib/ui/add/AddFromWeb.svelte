@@ -1,6 +1,12 @@
 <script lang="ts">
   import {
-    draft, fetchPreview, findLinks, pickedCount, pickLinks, visibleLinks, work,
+    draft,
+    fetchPreview,
+    findLinks,
+    pickedCount,
+    pickLinks,
+    visibleLinks,
+    work,
   } from '../../addDocuments.svelte';
   import { t } from '../../i18n';
   import { go, route } from '../../router.svelte';
@@ -18,7 +24,12 @@
 <div class="web">
   <div class="chips" role="group" aria-label={t('add.web.group')}>
     {#each SUBS as id (id)}
-      <button type="button" class="chip" aria-pressed={sub === id} onclick={() => go('sources-add', { m: 'web', sub: id })}>
+      <button
+        type="button"
+        class="chip"
+        aria-pressed={sub === id}
+        onclick={() => go('sources-add', { m: 'web', sub: id })}
+      >
         {t(`add.web.${id}`)}
       </button>
     {/each}
@@ -32,7 +43,14 @@
         fetchPreview();
       }}
     >
-      <input class="grow" type="text" inputmode="url" bind:value={draft.url} placeholder="https://…" aria-label={t('src.url.address')} />
+      <input
+        class="grow"
+        type="text"
+        inputmode="url"
+        bind:value={draft.url}
+        placeholder="https://…"
+        aria-label={t('src.url.address')}
+      />
       <Button type="submit" disabled={work.busy !== null}>{t('src.url.fetch')}</Button>
     </form>
     <PreviewBlock kind="url" />
@@ -49,25 +67,58 @@
         findLinks();
       }}
     >
-      <input class="grow" type="text" inputmode="url" bind:value={draft.catalogUrl} placeholder="https://…" aria-label={t('src.catalog.address')} />
+      <input
+        class="grow"
+        type="text"
+        inputmode="url"
+        bind:value={draft.catalogUrl}
+        placeholder="https://…"
+        aria-label={t('src.catalog.address')}
+      />
       <Button type="submit" disabled={work.busy !== null}>{t('src.catalog.find')}</Button>
     </form>
     <p class="hint">{t('src.catalog.hint')}</p>
     {#if draft.catalog}
       <div class="row">
-        <input class="grow" type="text" bind:value={draft.linkFilter} placeholder={t('src.catalog.filterPlaceholder')} aria-label={t('src.catalog.filter')} />
+        <input
+          class="grow"
+          type="text"
+          bind:value={draft.linkFilter}
+          placeholder={t('src.catalog.filterPlaceholder')}
+          aria-label={t('src.catalog.filter')}
+        />
         <Toggle bind:checked={draft.sameHostOnly} label={t('src.catalog.sameHost')} />
       </div>
       <div class="row">
-        <Button onclick={() => pickLinks(visible.map((l) => l.url), true)}>{t('src.catalog.selectAll')}</Button>
-        <Button onclick={() => pickLinks(visible.map((l) => l.url), false)}>{t('src.catalog.selectNone')}</Button>
+        <Button
+          onclick={() =>
+            pickLinks(
+              visible.map((l) => l.url),
+              true,
+            )}
+        >
+          {t('src.catalog.selectAll')}
+        </Button>
+        <Button
+          onclick={() =>
+            pickLinks(
+              visible.map((l) => l.url),
+              false,
+            )}
+        >
+          {t('src.catalog.selectNone')}
+        </Button>
         <span class="hint grow">{t('src.catalog.count', { n: nPicked, total: draft.catalog.links.length })}</span>
       </div>
       <ul class="catalog-links">
         {#each visible as l (l.url)}
           <li>
             <label>
-              <input type="checkbox" checked={draft.picked.has(l.url)} onchange={(e) => pickLinks([l.url], e.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={draft.picked.has(l.url)}
+                onchange={(e) => pickLinks([l.url], e.currentTarget.checked)}
+              />
               <span class="ctext">{l.text}</span>
               <small class="curl">{l.url}</small>
             </label>

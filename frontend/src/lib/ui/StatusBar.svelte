@@ -50,7 +50,9 @@
     {/if}
   </div>
   {#if messages.current?.kind === 'err'}
-    <button type="button" class="dismiss" aria-label={t('status.dismiss')} onclick={dismiss}><Icon name="close" /></button>
+    <button type="button" class="dismiss" aria-label={t('status.dismiss')} onclick={dismiss}>
+      <Icon name="close" />
+    </button>
   {/if}
   {#if jobs.running}
     <div class="jobs" bind:this={jobsEl} data-testid="jobs">
@@ -68,14 +70,19 @@
           aria-controls="running-jobs"
           title={t('jobs.show')}
           onclick={() => (open = !open)}
-        >{t('jobs.running', { n: jobs.running })} {open ? '▾' : '▴'}</button>
+        >
+          {t('jobs.running', { n: jobs.running })}
+          {open ? '▾' : '▴'}
+        </button>
         {#if open}
           <ul class="list" id="running-jobs" aria-label={t('jobs.label')}>
             {#each jobs.list as j (j.id)}
               {@const where = jobWhere(j)}
               <li>
                 <span class="what" title={jobWhat(j)}>{jobWhat(j)}</span>
-                <span class="where">{where}{where ? ' · ' : ''}{j.status === 'queued' ? t('jobs.queued') : `${pct(j.progress)}%`}</span>
+                <span class="where">
+                  {where}{where ? ' · ' : ''}{j.status === 'queued' ? t('jobs.queued') : `${pct(j.progress)}%`}
+                </span>
               </li>
             {/each}
           </ul>
@@ -110,10 +117,14 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .spin { animation: none; }
+    .spin {
+      animation: none;
+    }
   }
   .status {
     flex: 1;

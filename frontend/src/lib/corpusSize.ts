@@ -42,7 +42,9 @@ function readiness(band: SizeBand, total: number): Readiness[] {
       ok('concordance'),
       ok('collocations', 'size.note.coreTerms'),
       ok('keyness'),
-      total < RELATED_OK ? { ...rough('related', 'size.note.roughBelow'), vars: { n: fmt(RELATED_OK) } } : ok('related'),
+      total < RELATED_OK
+        ? { ...rough('related', 'size.note.roughBelow'), vars: { n: fmt(RELATED_OK) } }
+        : ok('related'),
     ];
   }
   return [ok('concordance'), ok('collocations'), ok('keyness'), ok('related')];
@@ -67,5 +69,13 @@ export function corpusSize(docs: Pick<Doc, 'title' | 'n_tokens'>[]): CorpusSize 
     const share = top.n_tokens / total;
     if (share > DOMINANT_SHARE) largest = { title: top.title, share };
   }
-  return { total, band, bandIndex, next, largest, warn: band === 'small' || largest !== null, rows: readiness(band, total) };
+  return {
+    total,
+    band,
+    bandIndex,
+    next,
+    largest,
+    warn: band === 'small' || largest !== null,
+    rows: readiness(band, total),
+  };
 }

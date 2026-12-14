@@ -41,7 +41,9 @@ async function expectRowButtonsInView(table: Locator, perRow: number): Promise<v
         return {
           name: el.getAttribute('aria-label') ?? el.textContent?.trim(),
           inside: r.left >= 0 && r.right <= window.innerWidth,
-          uncovered: [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) => el.contains(document.elementFromPoint(x, y))),
+          uncovered: [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) =>
+            el.contains(document.elementFromPoint(x, y)),
+          ),
           scrolled: el.closest('[role="grid"]')!.parentElement!.scrollLeft,
         };
       });

@@ -23,9 +23,22 @@
 
   const columns = $derived<Column<Rejection>[]>([
     { key: 'term', label: t('dropped.col.word'), hint: t('colhelp.droppedWord'), width: 'minmax(12rem, 2fr)' },
-    { key: 'created', label: t('dropped.col.date'), hint: t('colhelp.droppedDate'), width: 'minmax(10rem, 1fr)',
-      value: (r) => fmtDateTime(r.created), sortValue: (r) => r.created },
-    { key: '_actions', label: t('cand.col.actions'), hint: t('colhelp.droppedActions'), sortable: false, width: '5rem', value: () => '' },
+    {
+      key: 'created',
+      label: t('dropped.col.date'),
+      hint: t('colhelp.droppedDate'),
+      width: 'minmax(10rem, 1fr)',
+      value: (r) => fmtDateTime(r.created),
+      sortValue: (r) => r.created,
+    },
+    {
+      key: '_actions',
+      label: t('cand.col.actions'),
+      hint: t('colhelp.droppedActions'),
+      sortable: false,
+      width: '5rem',
+      value: () => '',
+    },
   ]);
 
   $effect(() => {
@@ -82,7 +95,13 @@
     {:else if words || !broken}
       <div class="strip">
         <span class="count">{words ? t('cand.summary', { n: words.length }) : ''}</span>
-        <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
+        <input
+          class="filter"
+          type="search"
+          bind:value={filter}
+          placeholder={t('cc.filter')}
+          aria-label={t('cc.filter')}
+        />
       </div>
       <div class="table">
         <DataTable

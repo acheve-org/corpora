@@ -4,11 +4,15 @@ import { startProject, openScreen, pasteText } from './helpers';
 test('dispersion plot: see where a word occurs and open the passage', async ({ page }) => {
   await startProject(page, 'Plot');
 
-  await pasteText(page, 'El contrato empieza aquí. Hablamos de otras cosas durante un rato largo. El contrato termina allí.', {
-    title: 'Contrato A',
-    row: /Contrato A/,
-    timeout: 60_000,
-  });
+  await pasteText(
+    page,
+    'El contrato empieza aquí. Hablamos de otras cosas durante un rato largo. El contrato termina allí.',
+    {
+      title: 'Contrato A',
+      row: /Contrato A/,
+      timeout: 60_000,
+    },
+  );
 
   await openScreen(page, 'Dispersion plot');
   await page.getByLabel('Word or phrase').fill('contrato');

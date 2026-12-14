@@ -7,13 +7,27 @@ import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { go, route } from '../src/lib/router.svelte';
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let langsReply: Record<string, string> | null;
 let pairsReply: { status: number; body: unknown };
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
-const corpus = (id: number, lang = 'es') => ({ id, name: `C${id}`, lang, project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 });
+const corpus = (id: number, lang = 'es') => ({
+  id,
+  name: `C${id}`,
+  lang,
+  project_id: null,
+  is_reference: 0,
+  role: null,
+  docs: 2,
+  tokens: 10,
+});
 
 beforeEach(() => {
   calls = [];
@@ -25,17 +39,25 @@ beforeEach(() => {
   messages.clear();
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    if (u.pathname === '/api/languages' && langsReply) return res(200, langsReply);
-    if (u.pathname === '/api/corpora/1/upload-pairs') return res(pairsReply.status, pairsReply.body);
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(u.pathname)) return res(200, []);
-    if (u.pathname === '/api/corpora') return res(200, corpusStore.list);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      if (u.pathname === '/api/languages' && langsReply) return res(200, langsReply);
+      if (u.pathname === '/api/corpora/1/upload-pairs') return res(pairsReply.status, pairsReply.body);
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(u.pathname)) return res(200, []);
+      if (u.pathname === '/api/corpora') return res(200, corpusStore.list);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -57,7 +79,10 @@ describe.skip('Aligned texts', () => {
   it('the chips pick the sub-choice and are pressed buttons in a named group', async () => {
     open();
     expect(screen.getByRole('group', { name: 'Aligned texts' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Translation memory (TMX / two columns)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Translation memory (TMX / two columns)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await fireEvent.click(screen.getByRole('button', { name: 'Align two documents' }));
     expect(route.params.sub).toBe('two');
   });

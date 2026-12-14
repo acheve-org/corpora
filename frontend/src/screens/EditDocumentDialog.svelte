@@ -22,7 +22,13 @@
   let { open = $bindable(), doc, facets, onsaved }: Props = $props();
 
   const uid = $props.id();
-  const formOf = (d: Doc): EditForm => ({ title: d.title, tags: d.tags.join(', '), text_type: d.text_type, doc_date: d.doc_date, author: d.author });
+  const formOf = (d: Doc): EditForm => ({
+    title: d.title,
+    tags: d.tags.join(', '),
+    text_type: d.text_type,
+    doc_date: d.doc_date,
+    author: d.author,
+  });
 
   let form = $state<EditForm>({ title: '', tags: '', text_type: '', doc_date: '', author: '' });
 
@@ -81,7 +87,9 @@
   {/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>
-    <button type="submit" form="{uid}-edit" class="primary" disabled={!form.title.trim() || work.busy !== null}>{t('common.save')}</button>
+    <button type="submit" form="{uid}-edit" class="primary" disabled={!form.title.trim() || work.busy !== null}>
+      {t('common.save')}
+    </button>
   {/snippet}
 </Dialog>
 

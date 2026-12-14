@@ -6,7 +6,12 @@ import { setLang } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import type { LemmaFix, LemmaForm } from '../src/lib/types';
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: Record<string, unknown>;
+}
 let calls: Call[];
 let fixes: LemmaFix[];
 let forms: LemmaForm[];
@@ -19,27 +24,43 @@ beforeEach(() => {
   fixes = [];
   forms = [{ form: 'petates', upos: 'NOUN', lemma: 'petat', freq: 2, rule: null }];
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (u.pathname === '/api/languages/es/lemma-fixes') {
-      if (method === 'GET') return res(200, fixes);
-      if (method === 'PUT') {
-        const b = calls.at(-1)!.body as unknown as LemmaFix;
-        fixes = [{ ...b, tokens: 2 }];
-        forms = [{ form: 'petates', upos: 'NOUN', lemma: b.lemma, freq: 2, rule: { form: b.form, upos: b.upos, lemma: b.lemma } }];
-        return res(200, { changed: 2 });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      if (u.pathname === '/api/languages/es/lemma-fixes') {
+        if (method === 'GET') return res(200, fixes);
+        if (method === 'PUT') {
+          const b = calls.at(-1)!.body as unknown as LemmaFix;
+          fixes = [{ ...b, tokens: 2 }];
+          forms = [
+            {
+              form: 'petates',
+              upos: 'NOUN',
+              lemma: b.lemma,
+              freq: 2,
+              rule: { form: b.form, upos: b.upos, lemma: b.lemma },
+            },
+          ];
+          return res(200, { changed: 2 });
+        }
+        if (method === 'DELETE') {
+          fixes = [];
+          forms = [{ form: 'petates', upos: 'NOUN', lemma: 'petat', freq: 2, rule: null }];
+          return res(200, { changed: 2 });
+        }
       }
-      if (method === 'DELETE') {
-        fixes = [];
-        forms = [{ form: 'petates', upos: 'NOUN', lemma: 'petat', freq: 2, rule: null }];
-        return res(200, { changed: 2 });
-      }
-    }
-    if (u.pathname === '/api/corpora/3/lemma-forms') return res(200, { lang: 'es', forms });
-    return res(404, { detail: 'nope' });
-  }));
+      if (u.pathname === '/api/corpora/3/lemma-forms') return res(200, { lang: 'es', forms });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => vi.unstubAllGlobals());

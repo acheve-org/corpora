@@ -11,7 +11,10 @@ import Concordance from '../src/screens/Concordance.svelte';
 import Termbase from '../src/screens/Termbase.svelte';
 import WordCloud from '../src/screens/WordCloud.svelte';
 
-interface Call { path: string; params: URLSearchParams }
+interface Call {
+  path: string;
+  params: URLSearchParams;
+}
 let calls: Call[];
 
 const res = (body: unknown) => ({ ok: true, status: 200, statusText: 'ok', json: async () => body });
@@ -31,21 +34,24 @@ beforeEach(() => {
   basket.key = '';
   basket.items = [];
   syncBasket();
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = new URL(url, 'http://x');
-    calls.push({ path: u.pathname, params: u.searchParams });
-    const p = u.pathname;
-    if (p.endsWith('/concordance')) return res({ total: 0, lines: [] });
-    if (p.endsWith('/frequency')) return res([]);
-    if (p.endsWith('/facets')) return res({ tags: [], text_types: [], date_min: '', date_max: '' });
-    if (p.endsWith('/scope')) return res({ filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
-    if (p === '/api/terms') return res([]);
-    if (p.endsWith('/translations')) return res({ settled: 0, total: 0, items: [] });
-    if (p === '/api/projects') return res(projects);
-    if (p === '/api/corpora') return res(corpusStore.list);
-    if (p === '/api/languages') return res({ es: 'Spanish' });
-    return res([]);
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const u = new URL(url, 'http://x');
+      calls.push({ path: u.pathname, params: u.searchParams });
+      const p = u.pathname;
+      if (p.endsWith('/concordance')) return res({ total: 0, lines: [] });
+      if (p.endsWith('/frequency')) return res([]);
+      if (p.endsWith('/facets')) return res({ tags: [], text_types: [], date_min: '', date_max: '' });
+      if (p.endsWith('/scope')) return res({ filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
+      if (p === '/api/terms') return res([]);
+      if (p.endsWith('/translations')) return res({ settled: 0, total: 0, items: [] });
+      if (p === '/api/projects') return res(projects);
+      if (p === '/api/corpora') return res(corpusStore.list);
+      if (p === '/api/languages') return res({ es: 'Spanish' });
+      return res([]);
+    }),
+  );
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -141,7 +147,10 @@ describe('Termbase empty', () => {
   it('Import a glossary opens the import dialog; the other action links to the Concordance', async () => {
     render(Termbase);
     await screen.findByText('No entries here yet.');
-    expect(screen.getByRole('link', { name: 'Add terms from the Concordance' })).toHaveAttribute('href', '#/concordance?side=source'); // terms come from the Source side
+    expect(screen.getByRole('link', { name: 'Add terms from the Concordance' })).toHaveAttribute(
+      'href',
+      '#/concordance?side=source',
+    ); // terms come from the Source side
     await fireEvent.click(screen.getByRole('button', { name: 'Import a glossary' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
@@ -160,6 +169,9 @@ describe('Candidates empty', () => {
   it('links to the Frequency list', async () => {
     render(Candidates);
     expect(screen.getByText('No target terms yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute('href', '#/frequency?side=source'); // the side the page is on
+    expect(screen.getByRole('link', { name: 'Open the Frequency list' })).toHaveAttribute(
+      'href',
+      '#/frequency?side=source',
+    ); // the side the page is on
   });
 });

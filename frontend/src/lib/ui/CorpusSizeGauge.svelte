@@ -36,7 +36,13 @@
       <span aria-hidden="true">▾</span>
     </button>
     {#if open}
-      <div class="pop" id="{uid}-pop" role="group" aria-labelledby="{uid}-heading" use:dismiss={{ close: () => (open = false), trigger }}>
+      <div
+        class="pop"
+        id="{uid}-pop"
+        role="group"
+        aria-labelledby="{uid}-heading"
+        use:dismiss={{ close: () => (open = false), trigger }}
+      >
         <p class="heading" id="{uid}-heading">
           {t('size.heading', { total: fmt(size.total), sentence: t(`size.sentence.${size.band}`) })}
         </p>
@@ -44,16 +50,25 @@
           {#each size.rows as r (r.key)}
             <li>
               <span>{t(`size.row.${r.key}`)}</span>
-              <span class={r.level}><span aria-hidden="true">{r.level === 'ok' ? '✓' : '~'}</span> {t(r.note, r.vars)}</span>
+              <span class={r.level}>
+                <span aria-hidden="true">{r.level === 'ok' ? '✓' : '~'}</span>
+                {t(r.note, r.vars)}
+              </span>
             </li>
           {/each}
         </ul>
         {#if size.largest}
-          <p class="balance">{t('size.balance', { title: size.largest.title, share: fmt(size.largest.share, { style: 'percent' }) })}</p>
+          <p class="balance">
+            {t('size.balance', { title: size.largest.title, share: fmt(size.largest.share, { style: 'percent' }) })}
+          </p>
         {/if}
         {#if size.next}
           <p class="next">
-            {t('size.next', { band: t(`size.band.${size.next.band}`), at: fmt(size.next.at), more: fmt(size.next.more) })}
+            {t('size.next', {
+              band: t(`size.band.${size.next.band}`),
+              at: fmt(size.next.at),
+              more: fmt(size.next.more),
+            })}
           </p>
         {/if}
       </div>

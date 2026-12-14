@@ -18,7 +18,9 @@ async function searchConcordance(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
 }
 
-test('at 390px a Concordance search shows cards, a card can be selected and the page does not scroll sideways', async ({ page }) => {
+test('at 390px a Concordance search shows cards, a card can be selected and the page does not scroll sideways', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await corpusWithText(page);
   await searchConcordance(page);
@@ -95,7 +97,9 @@ for (const [scheme, accent] of [
   test(`the accent token is ${accent} in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/');
-    const value = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+    const value = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+    );
     expect(value).toBe(accent);
   });
 }
@@ -117,7 +121,10 @@ test('the In termbase badge fits its column with a wider font', async ({ page })
   await corpusWithText(page);
   await openScreen(page, 'Frequency list');
   await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await page.getByRole('row', { name: /parque/ }).getByRole('button', { name: '+ Term' }).click();
+  await page
+    .getByRole('row', { name: /parque/ })
+    .getByRole('button', { name: '+ Term' })
+    .click();
   const badge = page.locator('.badge.intb').first();
   // The interface uses the system font, and Linux's is wider than macOS's.
   await page.addStyleTag({ content: '.badge.intb { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
@@ -126,7 +133,9 @@ test('the In termbase badge fits its column with a wider font', async ({ page })
   const spare = await badge.evaluate((el) => {
     const cell = el.closest('[role=gridcell]') as HTMLElement;
     const pad = getComputedStyle(cell);
-    return cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width;
+    return (
+      cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width
+    );
   });
   expect(spare).toBeGreaterThanOrEqual(16);
 });

@@ -6,7 +6,9 @@ const list = (page: import('@playwright/test').Page) => page.getByRole('navigati
 const item = (page: import('@playwright/test').Page, name: string) =>
   list(page).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) });
 
-test('a project made with the New project dialog opens on step 1 and shows its name and pair in the header', async ({ page }) => {
+test('a project made with the New project dialog opens on step 1 and shows its name and pair in the header', async ({
+  page,
+}) => {
   await page.goto('/#/projects');
   const name = unique('Client');
   await list(page).getByRole('button', { name: 'New project' }).click();
@@ -65,7 +67,9 @@ test('switching: opening another project changes the context', async ({ page }) 
   await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
 });
 
-test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s documents', async ({ page }) => {
+test('the project panel shows the Source, Target and Termbase cards; a side card opens that side’s documents', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const name = await newProject(page, 'Cards');
   await expect(page.getByRole('button', { name: /^Source · Spanish/ })).toContainText('0 texts to translate');

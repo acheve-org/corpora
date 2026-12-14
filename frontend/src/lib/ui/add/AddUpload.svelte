@@ -73,7 +73,11 @@
     <input type="text" bind:value={draft.textColumns} placeholder={t('src.upload.columnsHint')} />
   </label>
   <div class="row">
-    <Button disabled={work.busy !== null || draft.files.length !== 1} title={t('src.preview.fileHint')} onclick={previewFile}>
+    <Button
+      disabled={work.busy !== null || draft.files.length !== 1}
+      title={t('src.preview.fileHint')}
+      onclick={previewFile}
+    >
       {t('src.preview.file')}
     </Button>
   </div>

@@ -101,7 +101,10 @@
 
   const save = (r: LemmaForm) => {
     const e = edits[key(r)];
-    return run(() => saveFix(lang, { form: r.form, upos: e.onlyPos ? r.upos : '', lemma: e.lemma.trim() }), t('lemma.saved'));
+    return run(
+      () => saveFix(lang, { form: r.form, upos: e.onlyPos ? r.upos : '', lemma: e.lemma.trim() }),
+      t('lemma.saved'),
+    );
   };
   const undo = (r: LemmaForm) => run(() => removeFix(lang, r.rule!), t('lemma.removed'));
 </script>
@@ -127,20 +130,30 @@
             <div class="edit">
               <label class="lbl">
                 <span class="muted small">{t('lemma.lemma')}</span>
-                <input bind:value={e.lemma} maxlength="80" autocomplete="off" aria-label={t('lemma.lemmaOf', { form: r.form, pos: r.upos })} />
+                <input
+                  bind:value={e.lemma}
+                  maxlength="80"
+                  autocomplete="off"
+                  aria-label={t('lemma.lemmaOf', { form: r.form, pos: r.upos })}
+                />
               </label>
               <Toggle bind:checked={e.onlyPos} label={t('lemma.onlyPos', { pos: r.upos })} />
-              <Button variant="primary" disabled={busy || !dirty(r)} ariaLabel={t('lemma.saveFor', { form: r.form })} onclick={() => save(r)}>
+              <Button
+                variant="primary"
+                disabled={busy || !dirty(r)}
+                ariaLabel={t('lemma.saveFor', { form: r.form })}
+                onclick={() => save(r)}
+              >
                 {t('common.save')}
               </Button>
               {#if r.rule}
                 <IconButton
-            icon="remove"
-            disabled={busy}
-            label={t('lemma.removeFor', { form: r.form })}
-            title={t('lemma.removeFor', { form: r.form })}
-            onclick={() => undo(r)}
-          />
+                  icon="remove"
+                  disabled={busy}
+                  label={t('lemma.removeFor', { form: r.form })}
+                  title={t('lemma.removeFor', { form: r.form })}
+                  onclick={() => undo(r)}
+                />
               {/if}
             </div>
           {/if}

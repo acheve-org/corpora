@@ -89,7 +89,8 @@
   function announce(next: LanguageSetting[]): void {
     for (const r of next) {
       const prev = seen[r.code];
-      if (prev?.model === 'installing' && r.model.state === 'idle') messages.say(t('lang.modelDone', { name: r.name }), 'ok');
+      if (prev?.model === 'installing' && r.model.state === 'idle')
+        messages.say(t('lang.modelDone', { name: r.name }), 'ok');
       if (prev?.model === 'installing' && r.model.state === 'failed') {
         messages.say(t('lang.modelFailed', { name: r.name, message: r.model.message }), 'err');
       }
@@ -115,7 +116,10 @@
 
   async function load(): Promise<void> {
     try {
-      const [r, c] = await Promise.all([get<Corpus[]>('/api/references'), get<CatalogEntry[]>('/api/language-catalog')]);
+      const [r, c] = await Promise.all([
+        get<Corpus[]>('/api/references'),
+        get<CatalogEntry[]>('/api/language-catalog'),
+      ]);
       refs = r;
       catalog = c;
       await loadSettings();
@@ -154,7 +158,8 @@
   }
 
   const currentSize = (r: LanguageSetting) => chosen[r.code] ?? r.model_size ?? r.model.size ?? 'lg';
-  const sizeChanged = (r: LanguageSetting) => chosen[r.code] !== undefined && chosen[r.code] !== (r.model.size ?? r.model_size);
+  const sizeChanged = (r: LanguageSetting) =>
+    chosen[r.code] !== undefined && chosen[r.code] !== (r.model.size ?? r.model_size);
 
   const installModel = (r: LanguageSetting) =>
     act(async () => {
@@ -232,7 +237,13 @@
       {#each rows as r (r.code)}
         {@const st = langStatus(r, hasBase(r.code))}
         <li>
-          <button type="button" id={itemId(r.code)} class="pick" aria-pressed={r.code === selected?.code} onclick={() => choose(r.code)}>
+          <button
+            type="button"
+            id={itemId(r.code)}
+            class="pick"
+            aria-pressed={r.code === selected?.code}
+            onclick={() => choose(r.code)}
+          >
             <span class="ptop">
               <span class="pname">{r.name}</span>
               <Badge kind="neutral" label={r.code} />
@@ -274,12 +285,16 @@
               onclick={() => {
                 editing = r;
                 editOpen = true;
-              }}>{t('lang.edit')}</Button
+              }}
             >
+              {t('lang.edit')}
+            </Button>
             <ActionMenu
               label={t('lang.actions')}
               disabled={busy}
-              items={[{ label: t('lang.remove'), danger: true, disabled: r.corpus_count > 0, onclick: () => askRemove(r) }]}
+              items={[
+                { label: t('lang.remove'), danger: true, disabled: r.corpus_count > 0, onclick: () => askRemove(r) },
+              ]}
             />
           </div>
         </header>
@@ -292,7 +307,9 @@
               <progress aria-label={t('lang.installing')}></progress>
               <span>{t('lang.installing')}</span>
             {:else if r.model.name}
-              <span>{t('lang.modelLine', { name: r.model.name, version: r.model.version ?? '', size: r.model.size ?? '' })}</span>
+              <span>
+                {t('lang.modelLine', { name: r.model.name, version: r.model.version ?? '', size: r.model.size ?? '' })}
+              </span>
             {:else}
               <span class="muted">{t('lang.notInstalled')}</span>
             {/if}
@@ -311,13 +328,25 @@
                 <Button
                   disabled={busy || !sizeChanged(r)}
                   ariaLabel={t('lang.changeSizeFor', { name: r.name })}
-                  onclick={() => installModel(r)}>{t('lang.changeSize')}</Button
+                  onclick={() => installModel(r)}
                 >
-                <Button variant="danger" disabled={busy} ariaLabel={t('lang.uninstallFor', { name: r.name })} onclick={() => askUninstall(r)}>
+                  {t('lang.changeSize')}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  ariaLabel={t('lang.uninstallFor', { name: r.name })}
+                  onclick={() => askUninstall(r)}
+                >
                   {t('lang.uninstall')}
                 </Button>
               {:else}
-                <Button variant="primary" disabled={busy} ariaLabel={t('lang.installFor', { name: r.name })} onclick={() => installModel(r)}>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  ariaLabel={t('lang.installFor', { name: r.name })}
+                  onclick={() => installModel(r)}
+                >
                   {t('lang.install')}
                 </Button>
               {/if}
@@ -337,10 +366,18 @@
               <span>{t('lang.installing')}</span>
             {:else if r.ocr.available}
               <span>{t('lang.dataReady')}</span>
-              <Button disabled={busy} ariaLabel={t('lang.removeOcrFor', { name: r.name })} onclick={() => removeOcr(r)}>{t('lang.removeData')}</Button>
+              <Button disabled={busy} ariaLabel={t('lang.removeOcrFor', { name: r.name })} onclick={() => removeOcr(r)}>
+                {t('lang.removeData')}
+              </Button>
             {:else}
               <span class="muted">{t('lang.dataMissing')}</span>
-              <Button disabled={busy} ariaLabel={t('lang.installOcrFor', { name: r.name })} onclick={() => installOcr(r)}>{t('lang.installData')}</Button>
+              <Button
+                disabled={busy}
+                ariaLabel={t('lang.installOcrFor', { name: r.name })}
+                onclick={() => installOcr(r)}
+              >
+                {t('lang.installData')}
+              </Button>
             {/if}
             {#if r.ocr.state === 'failed'}<span class="err" role="alert">{r.ocr.message}</span>{/if}
           </div>
@@ -348,7 +385,13 @@
 
         <section class="sec" aria-labelledby="{uid}-base">
           <h3 id="{uid}-base">{t('lang.baseCorpus')}</h3>
-          <BaseCorpusCard lang={r.code} name={r.name} reference={refs.find((x) => x.lang === r.code) ?? null} {force} onchange={load} />
+          <BaseCorpusCard
+            lang={r.code}
+            name={r.name}
+            reference={refs.find((x) => x.lang === r.code) ?? null}
+            {force}
+            onchange={load}
+          />
           <!-- Applies to this base corpus's uploads. -->
           <Toggle bind:checked={force} label={t('src.force')} />
         </section>
@@ -369,7 +412,12 @@
 </ListPanel>
 
 <AddLanguageDialog bind:open={addOpen} {catalog} onadded={added} />
-<EditLanguageDialog bind:open={editOpen} lang={editing} sizes={editing ? sizesOf(editing.code) : SIZES} onsaved={load} />
+<EditLanguageDialog
+  bind:open={editOpen}
+  lang={editing}
+  sizes={editing ? sizesOf(editing.code) : SIZES}
+  onsaved={load}
+/>
 <Dialog bind:open={uninstallOpen} title={t('lang.uninstallTitle', { name: uninstalling?.name ?? '' })}>
   <p class="confirm">{t('lang.uninstallBody')}</p>
   {#if uninstalling && uninstalling.corpus_count > 0}

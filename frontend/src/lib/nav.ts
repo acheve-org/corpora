@@ -23,8 +23,16 @@ export const STEPS: readonly Step[] = [
 
 /** The tools of an *Analysis* area, the same on both sides (hidden and aligned-only ones included). */
 export const ANALYSIS_TOOLS: readonly ScreenId[] = [
-  'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
-  'equivalents', 'lookup',
+  'frequency',
+  'concordance',
+  'collocations',
+  'ngrams',
+  'dispersion',
+  'keyness',
+  'cloud',
+  'related',
+  'equivalents',
+  'lookup',
 ];
 
 /** Step 2's tools on the Source side (the texts to translate). */
@@ -43,7 +51,12 @@ export const SIDED_SCREENS: readonly ScreenId[] = [
 
 /** A place in step 2: what the rail's tree links to. */
 export type AreaId =
-  | 'source-analysis' | 'source-dropped' | 'target-documents' | 'target-analysis' | 'target-terms' | 'target-dropped'
+  | 'source-analysis'
+  | 'source-dropped'
+  | 'target-documents'
+  | 'target-analysis'
+  | 'target-terms'
+  | 'target-dropped'
   | 'entries';
 
 export type GroupId = 'source' | 'target' | 'termbase';
@@ -76,8 +89,16 @@ export const HIDDEN_TABS: readonly ScreenId[] = ['equivalents', 'lookup'];
 
 /** Screens whose results the document filter (the scope) applies to: the control is shown in the header there. */
 export const SCOPE_SCREENS: readonly ScreenId[] = [
-  'concordance', 'collocations', 'ngrams', 'frequency', 'dispersion', 'keyness', 'cloud', 'related',
-  'equivalents', 'lookup',
+  'concordance',
+  'collocations',
+  'ngrams',
+  'frequency',
+  'dispersion',
+  'keyness',
+  'cloud',
+  'related',
+  'equivalents',
+  'lookup',
 ];
 
 const SOURCES_PAGES: readonly ScreenId[] = ['sources', 'sources-add', 'sources-read'];
@@ -149,8 +170,7 @@ export function fitTabs(
     if (fitted.length) fitted.pop();
     fitted.push(active);
     // The swapped-in tab may be wider than the one it replaced: drop others until it fits with More.
-    const total = () =>
-      [...fitted, ...pinned].reduce((sum, i) => sum + (widths[i] ?? 0), 0) + moreWidth;
+    const total = () => [...fitted, ...pinned].reduce((sum, i) => sum + (widths[i] ?? 0), 0) + moreWidth;
     while (total() > available) {
       const drop = fitted.filter((i) => i !== active).pop();
       if (drop === undefined) break;

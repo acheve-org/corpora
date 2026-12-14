@@ -33,7 +33,10 @@ test('keyboard layer: slash, help overlay, rebinding, example keys', async ({ pa
   await expect(help).toBeVisible();
 
   // Rebind "go to concordance" from "/" to "g".
-  await help.getByRole('button', { name: /Go to concordance.*Change/ }).filter({ hasText: /^\/$/ }).click();
+  await help
+    .getByRole('button', { name: /Go to concordance.*Change/ })
+    .filter({ hasText: /^\/$/ })
+    .click();
   await page.keyboard.press('g');
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();

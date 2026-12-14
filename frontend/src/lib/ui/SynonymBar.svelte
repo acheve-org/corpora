@@ -78,7 +78,8 @@
     const reload = onchanged;
     const joined = onjoined;
     void change(async () => {
-      const r = option.id === null ? await addSynonym(project, id, option.term) : await joinConcepts(project, id, [option.id]);
+      const r =
+        option.id === null ? await addSynonym(project, id, option.term) : await joinConcepts(project, id, [option.id]);
       // A term that was in no concept got a row of its own: nothing was joined.
       if (r.added_id === null) joined(r);
       else await reload();
@@ -125,15 +126,19 @@
             class="x"
             title={t('tb.separate', { term })}
             aria-label={t('tb.separate', { term })}
-            onclick={() => separate(term)}><Icon name="close" /></button
+            onclick={() => separate(term)}
           >
+            <Icon name="close" />
+          </button>
         </li>
       {/each}
     </ul>
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the keys of the button and the box inside) -->
   <div class="adder" class:open {onkeydown}>
-    <button type="button" bind:this={trigger} aria-expanded={open} onclick={() => void toggle()}>{t('tb.addSynonym')}</button>
+    <button type="button" bind:this={trigger} aria-expanded={open} onclick={() => void toggle()}>
+      {t('tb.addSynonym')}
+    </button>
     {#if open}
       <div class="pop" use:dismiss={{ close: () => (open = false), trigger }}>
         <input

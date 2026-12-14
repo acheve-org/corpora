@@ -47,9 +47,21 @@
     <TargetActions candidate={candidate()} compact />
   {/if}
   {#if isDropped(flags)}
-    <IconButton data-drop icon="restore" label={t('cand.restore')} title={t('cand.restoreHint')} onclick={() => restoreTerms([item])} />
+    <IconButton
+      data-drop
+      icon="restore"
+      label={t('cand.restore')}
+      title={t('cand.restoreHint')}
+      onclick={() => restoreTerms([item])}
+    />
   {:else}
-    <IconButton data-drop icon="drop" label={t('cand.drop')} title={t('cand.dropHint')} onclick={() => dropTerms([item])} />
+    <IconButton
+      data-drop
+      icon="drop"
+      label={t('cand.drop')}
+      title={t('cand.dropHint')}
+      onclick={() => dropTerms([item])}
+    />
   {/if}
 </span>
 

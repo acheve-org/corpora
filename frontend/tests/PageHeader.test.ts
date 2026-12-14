@@ -10,26 +10,32 @@ import { loadLanguageNames } from '../src/lib/context.svelte';
 import { project } from './fixtures';
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-    json: async () =>
-      url.includes('/languages')
-        ? { es: 'Spanish', it: 'Italian' }
-        : url.includes('/facets')
-        ? { tags: [], text_types: [], date_min: '', date_max: '' }
-        : url.includes('/scope')
-          ? { filtered: false, docs: 2, total_docs: 2, words: 10, total_words: 10 }
-          : [],
-  })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () =>
+        url.includes('/languages')
+          ? { es: 'Spanish', it: 'Italian' }
+          : url.includes('/facets')
+            ? { tags: [], text_types: [], date_min: '', date_max: '' }
+            : url.includes('/scope')
+              ? { filtered: false, docs: 2, total_docs: 2, words: 10, total_words: 10 }
+              : [],
+    })),
+  );
   corpusStore.currentId = 1;
   corpusStore.clearScope();
-  vi.stubGlobal('ResizeObserver', class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
 });
 
 afterEach(() => {
@@ -42,7 +48,9 @@ afterEach(() => {
 });
 
 const tabNames = () =>
-  within(screen.getByRole('group', { name: 'Section screens' })).getAllByRole('link').map((a) => a.textContent?.trim());
+  within(screen.getByRole('group', { name: 'Section screens' }))
+    .getAllByRole('link')
+    .map((a) => a.textContent?.trim());
 
 describe('PageHeader', () => {
   it('shows the context band, a hidden title and no tab row on Concordance', async () => {
@@ -213,19 +221,21 @@ describe('PageHeader', () => {
       expect(where()).toBeNull();
       expect(band()).not.toHaveAttribute('data-group');
     });
-
   });
 
   describe('scope control', () => {
     const pill = () => screen.queryByRole('button', { name: /All documents|of .* documents/ });
 
-    it.each(['concordance', 'frequency', 'keyness'] as const)('shows the pill in the context band on %s', async (id) => {
-      go(id);
-      render(PageHeader);
-      await tick();
-      expect(pill()).toBeInTheDocument();
-      expect(screen.getByRole('group', { name: 'Working in' })).toBeInTheDocument();
-    });
+    it.each(['concordance', 'frequency', 'keyness'] as const)(
+      'shows the pill in the context band on %s',
+      async (id) => {
+        go(id);
+        render(PageHeader);
+        await tick();
+        expect(pill()).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Working in' })).toBeInTheDocument();
+      },
+    );
 
     it.each(['sources', 'termbase', 'languages', 'sources-add'] as const)('has no pill on %s', async (id) => {
       go(id);

@@ -23,24 +23,32 @@ let calls: URL[];
 beforeEach(() => {
   drawn.length = 0;
   calls = [];
-  corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never];
+  corpusStore.list = [
+    { id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never,
+  ];
   projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   go('cloud');
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-    { fillRect() {}, fillText() {}, measureText: () => ({ width: 1 }) } as never,
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    fillRect() {},
+    fillText() {},
+    measureText: () => ({ width: 1 }),
+  } as never);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      const url = new URL(path, 'http://x');
+      calls.push(url);
+      const rows = WORDS.map((item, i) => ({ item, freq: 100 - i, ll: 100 - i, dropped: item === 'a' }));
+      const body = url.pathname.endsWith('/rejections')
+        ? [{ term: 'a', created: '' }]
+        : url.pathname.endsWith('/frequency') || url.pathname.endsWith('/keyness')
+          ? rows.slice(0, Number(url.searchParams.get('limit')))
+          : {};
+      return { ok: true, status: 200, statusText: 'OK', json: async () => body } as Response;
+    }),
   );
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
-    const url = new URL(path, 'http://x');
-    calls.push(url);
-    const rows = WORDS.map((item, i) => ({ item, freq: 100 - i, ll: 100 - i, dropped: item === 'a' }));
-    const body = url.pathname.endsWith('/rejections') ? [{ term: 'a', created: '' }]
-      : url.pathname.endsWith('/frequency') || url.pathname.endsWith('/keyness')
-        ? rows.slice(0, Number(url.searchParams.get('limit')))
-        : {};
-    return { ok: true, status: 200, statusText: 'OK', json: async () => body } as Response;
-  }));
 });
 afterEach(() => {
   vi.unstubAllGlobals();

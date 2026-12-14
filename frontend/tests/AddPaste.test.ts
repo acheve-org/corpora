@@ -7,7 +7,12 @@ import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { go, route } from '../src/lib/router.svelte';
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let documentsStatus: number;
 let documentsGate: Promise<void> | null;
@@ -27,18 +32,26 @@ beforeEach(() => {
   messages.clear();
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    if (u.pathname === '/api/corpora/1/documents' && method === 'POST') {
-      if (documentsGate) await documentsGate;
-      return documentsStatus < 400 ? res(202, { job_id: 9 }) : res(documentsStatus, { detail: 'boom' });
-    }
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(u.pathname)) return res(200, []);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      if (u.pathname === '/api/corpora/1/documents' && method === 'POST') {
+        if (documentsGate) await documentsGate;
+        return documentsStatus < 400 ? res(202, { job_id: 9 }) : res(documentsStatus, { detail: 'boom' });
+      }
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(u.pathname)) return res(200, []);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {

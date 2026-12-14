@@ -8,7 +8,15 @@ import { projectStore } from '../src/lib/projects.svelte';
 import type { Job, Project } from '../src/lib/types';
 
 const job = (id: number, status: string, progress = 0): Job => ({
-  id, corpus_id: 1, kind: 'import', label: `file${id}.txt`, status, progress, error: '', code: '', result: {},
+  id,
+  corpus_id: 1,
+  kind: 'import',
+  label: `file${id}.txt`,
+  status,
+  progress,
+  error: '',
+  code: '',
+  result: {},
 });
 
 let responses: Job[][];
@@ -21,12 +29,15 @@ beforeEach(() => {
   fail = null;
   responses = [];
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    fetches.push(url);
-    if (fail) return { ok: false, status: 500, statusText: 'x', json: async () => ({ detail: fail }) };
-    const body = responses.length > 1 ? responses.shift()! : (responses[0] ?? []);
-    return { ok: true, status: 200, statusText: '', json: async () => body };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      fetches.push(url);
+      if (fail) return { ok: false, status: 500, statusText: 'x', json: async () => ({ detail: fail }) };
+      const body = responses.length > 1 ? responses.shift()! : (responses[0] ?? []);
+      return { ok: true, status: 200, statusText: '', json: async () => body };
+    }),
+  );
 });
 
 afterEach(() => {
@@ -92,10 +103,13 @@ describe('watchJobs', () => {
   it('ignores a response that arrives after stop', async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
-    vi.stubGlobal('fetch', vi.fn(async () => {
-      await gate;
-      return { ok: true, status: 200, statusText: '', json: async () => [job(1, 'running')] };
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await gate;
+        return { ok: true, status: 200, statusText: '', json: async () => [job(1, 'running')] };
+      }),
+    );
     const onDone = vi.fn();
     const onUpdate = vi.fn();
     const stop = watchJobs(4, onDone, { onUpdate });
@@ -168,7 +182,10 @@ describe('watchJobs', () => {
       { id: 1, name: 'Demo · source', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 },
     ];
     projectStore.list = [{ id: 7, name: 'Demo' } as Project];
-    responses = [[job(1, 'running', 0.5), job(2, 'queued')], [job(1, 'done', 1), job(2, 'done', 1)]];
+    responses = [
+      [job(1, 'running', 0.5), job(2, 'queued')],
+      [job(1, 'done', 1), job(2, 'done', 1)],
+    ];
     render(StatusBar);
     watchJobs(4, () => {});
     await vi.advanceTimersByTimeAsync(0);
@@ -198,17 +215,20 @@ describe('app-level job tracking', () => {
       { id: 2, name: 'B', lang: 'it', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
     ];
     corpusStore.currentId = null;
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      paths.push(url);
-      const m = /^\/api\/corpora\/(\d+)\/jobs$/.exec(url);
-      let body: unknown = [];
-      if (m) {
-        const q = state[Number(m[1])] ?? [[]];
-        body = q.length > 1 ? q.shift()! : q[0];
-      } else if (url === '/api/corpora') body = corpusStore.list;
-      else if (url.endsWith('/parallel')) body = { documents: 1, segments: 2, partners: [] };
-      return { ok: true, status: 200, statusText: '', json: async () => body };
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        paths.push(url);
+        const m = /^\/api\/corpora\/(\d+)\/jobs$/.exec(url);
+        let body: unknown = [];
+        if (m) {
+          const q = state[Number(m[1])] ?? [[]];
+          body = q.length > 1 ? q.shift()! : q[0];
+        } else if (url === '/api/corpora') body = corpusStore.list;
+        else if (url.endsWith('/parallel')) body = { documents: 1, segments: 2, partners: [] };
+        return { ok: true, status: 200, statusText: '', json: async () => body };
+      }),
+    );
   });
 
   afterEach(() => {

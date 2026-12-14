@@ -22,7 +22,11 @@
     {#if draft.preview.quality}
       <p class="quality" role={draft.preview.quality.level === 'good' ? undefined : 'alert'}>
         <Badge
-          kind={draft.preview.quality.level === 'good' ? 'approved' : draft.preview.quality.level === 'fair' ? 'candidate' : 'forbidden'}
+          kind={draft.preview.quality.level === 'good'
+            ? 'approved'
+            : draft.preview.quality.level === 'fair'
+              ? 'candidate'
+              : 'forbidden'}
           label={t(`src.quality.${draft.preview.quality.level}`)}
         />
         {t('src.quality.score', { n: draft.preview.quality.score })}
@@ -35,7 +39,9 @@
     {/if}
     {#if removedLines}
       <details class="removed">
-        <summary>{removedLines === 1 ? t('src.clean.summary1') : t('src.clean.summary', { n: fmt(removedLines) })}</summary>
+        <summary>
+          {removedLines === 1 ? t('src.clean.summary1') : t('src.clean.summary', { n: fmt(removedLines) })}
+        </summary>
         {#each groups as g (g.step)}
           <section class="group" aria-labelledby="{uid}-{g.step}">
             <div class="row">
@@ -45,12 +51,18 @@
             <ul class="lines">
               {#each g.lines.slice(0, SHOWN) as line, i (i)}<li>{line}</li>{/each}
             </ul>
-            {#if g.lines.length > SHOWN}<p class="hint">{t('src.clean.more', { n: fmt(g.lines.length - SHOWN) })}</p>{/if}
+            {#if g.lines.length > SHOWN}<p class="hint">
+                {t('src.clean.more', { n: fmt(g.lines.length - SHOWN) })}
+              </p>{/if}
           </section>
         {/each}
       </details>
     {/if}
-    {#each [...new Set([...draft.preview.warnings.filter((w) => !draft.preview?.quality || !w.includes('may be unreliable')), ...draft.preview.cleanWarnings])] as w (w)}<p class="hint">{w}</p>{/each}
+    {#each [...new Set( [...draft.preview.warnings.filter((w) => !draft.preview?.quality || !w.includes('may be unreliable')), ...draft.preview.cleanWarnings] )] as w (w)}<p
+        class="hint"
+      >
+        {w}
+      </p>{/each}
     <Field label={t('src.url.pvTitle')}>
       <input bind:value={draft.preview.title} />
     </Field>

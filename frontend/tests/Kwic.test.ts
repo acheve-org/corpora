@@ -163,7 +163,15 @@ describe('Kwic', () => {
 
   it('marks termbase hits with the approved translation on hover, and forbidden ones with a warning', () => {
     const mark = (start: number, end: number, over = {}) => ({
-      start, end, kind: 'term' as const, term: 'casa', of: '', translations: ['casa'], forbidden: [], ids: [1], ...over,
+      start,
+      end,
+      kind: 'term' as const,
+      term: 'casa',
+      of: '',
+      translations: ['casa'],
+      forbidden: [],
+      ids: [1],
+      ...over,
     });
     render(Kwic, {
       lines: [
@@ -194,7 +202,9 @@ describe('Kwic', () => {
       lines: [
         line(1, {
           right: 'de arrendamiento',
-          right_terms: [{ start: 0, end: 16, kind: 'term', term: 'x', of: '', translations: [], forbidden: ['y'], ids: [1] }],
+          right_terms: [
+            { start: 0, end: 16, kind: 'term', term: 'x', of: '', translations: [], forbidden: ['y'], ids: [1] },
+          ],
         }),
       ],
       mode: 'kwic',
@@ -335,7 +345,13 @@ describe('Kwic cards (narrow)', () => {
 
   it('filters the cards with the quick filter', () => {
     narrow();
-    render(Kwic, { lines: [line(1), line(2, { doc: 'zeta' })], mode: 'kwic', query: 'casa', selected: null, filter: 'ZETA' });
+    render(Kwic, {
+      lines: [line(1), line(2, { doc: 'zeta' })],
+      mode: 'kwic',
+      query: 'casa',
+      selected: null,
+      filter: 'ZETA',
+    });
     expect(cards()).toHaveLength(1);
     expect(cards()[0]).toHaveTextContent('zeta');
   });

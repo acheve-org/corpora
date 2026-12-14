@@ -60,12 +60,23 @@
   const share = (n: number) => `minmax(0, ${n}fr)`;
   const columns = $derived<Column<Row>[]>([
     { key: 'item', label: t('cand.col.term'), hint: t('colhelp.candTerm'), width: share(2) },
-    { key: 'usedFor', label: t('cand.col.used'), hint: t('colhelp.candUsed'), width: share(1.6),
-      value: (r) => r.usedFor.map((c) => c.terms[0]).join(', ') },
+    {
+      key: 'usedFor',
+      label: t('cand.col.used'),
+      hint: t('colhelp.candUsed'),
+      width: share(1.6),
+      value: (r) => r.usedFor.map((c) => c.terms[0]).join(', '),
+    },
     { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: share(0.8) },
-    { key: 'score', label: t('cand.col.score'), hint: t('colhelp.candScore'), num: true, width: share(1.4),
+    {
+      key: 'score',
+      label: t('cand.col.score'),
+      hint: t('colhelp.candScore'),
+      num: true,
+      width: share(1.4),
       value: (r) => (r.score === null ? '' : t('cand.measure', { measure: r.measure, score: r.score })),
-      sortValue: (r) => r.score ?? 0 },
+      sortValue: (r) => r.score ?? 0,
+    },
     { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.candFreq'), num: true, width: share(0.7) },
     { key: 'origin', label: t('cand.col.origin'), hint: t('colhelp.candOrigin'), width: share(1.2) },
     { key: 'example', label: t('cand.col.example'), hint: t('colhelp.candExample'), width: share(2.3) },
@@ -150,13 +161,13 @@
   {#if col.key === 'item'}
     <span class="cell-wrap">
       <WordLink word={row.item} unit={row.item.includes(' ') ? 'form' : 'lemma'} />
-      <ReviewStatus row={row} />
+      <ReviewStatus {row} />
     </span>
   {:else if col.key === 'usedFor'}
     <span class="cell-wrap">
-      {#each row.usedFor as concept (concept.id)}<a href={hrefFor('termbase', { concept: String(concept.id) })}
-          >{concept.terms[0]}</a
-        >{/each}
+      {#each row.usedFor as concept (concept.id)}<a href={hrefFor('termbase', { concept: String(concept.id) })}>
+          {concept.terms[0]}
+        </a>{/each}
     </span>
   {:else if col.key === 'score'}
     <span class="cell-wrap end">{cellValue(row, col)}</span>
@@ -171,9 +182,19 @@
         />
       {/if}
       {#if isDropped(row)}
-        <IconButton icon="restore" label={t('cand.restore')} title={t('cand.restoreHint')} onclick={() => void restoreTerms([row.item])} />
+        <IconButton
+          icon="restore"
+          label={t('cand.restore')}
+          title={t('cand.restoreHint')}
+          onclick={() => void restoreTerms([row.item])}
+        />
       {:else}
-        <IconButton icon="drop" label={t('cand.drop')} title={withKeys(t('cand.dropHint'), 'cand-drop')} onclick={() => void dropTerms([row.item])} />
+        <IconButton
+          icon="drop"
+          label={t('cand.drop')}
+          title={withKeys(t('cand.dropHint'), 'cand-drop')}
+          onclick={() => void dropTerms([row.item])}
+        />
       {/if}
       <IconButton
         icon="remove"
@@ -197,7 +218,13 @@
     <div class="strip">
       <span class="count">{t('cand.summary', { n: shown.length })}</span>
       <ReviewControls />
-      <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
+      <input
+        class="filter"
+        type="search"
+        bind:value={filter}
+        placeholder={t('cc.filter')}
+        aria-label={t('cc.filter')}
+      />
     </div>
     <p class="note">{t('cand.intro')}</p>
     {#if basket.items.length}

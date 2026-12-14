@@ -144,22 +144,55 @@
   function checks(d: Doc): { kind: 'candidate' | 'neutral' | 'approved'; label: string; title: string }[] {
     const out: { kind: 'candidate' | 'neutral' | 'approved'; label: string; title: string }[] = [];
     if (LANG_BADGE[d.lang_check]) {
-      out.push({ kind: 'candidate', label: t(LANG_BADGE[d.lang_check]), title: t('src.check.langHint', { v: d.lang_check }) });
+      out.push({
+        kind: 'candidate',
+        label: t(LANG_BADGE[d.lang_check]),
+        title: t('src.check.langHint', { v: d.lang_check }),
+      });
     }
     if (d.stale) out.push({ kind: 'neutral', label: t('src.check.stale'), title: d.pipeline });
-    if (d.segmented && d.pair_doc_id) out.push({ kind: 'approved', label: t('src.check.aligned'), title: t('src.check.alignedHint') });
+    if (d.segmented && d.pair_doc_id)
+      out.push({ kind: 'approved', label: t('src.check.aligned'), title: t('src.check.alignedHint') });
     return out;
   }
 
   const columns: Column<Doc>[] = [
     { key: 'sel', label: '', hint: t('colhelp.srcSelect'), width: '2.5rem', sortable: false, value: () => '' },
-    { key: 'title', label: t('src.col.title'), hint: t('colhelp.srcTitle'), width: 'minmax(12rem, 3fr)', value: (d) => `${d.title} ${d.author}` },
+    {
+      key: 'title',
+      label: t('src.col.title'),
+      hint: t('colhelp.srcTitle'),
+      width: 'minmax(12rem, 3fr)',
+      value: (d) => `${d.title} ${d.author}`,
+    },
     { key: 'text_type', label: t('src.col.type'), hint: t('colhelp.srcType'), width: '1.2fr' },
     { key: 'doc_date', label: t('src.col.date'), hint: t('colhelp.srcDate'), width: '1.3fr' },
-    { key: 'tags', label: t('src.col.tags'), hint: t('colhelp.srcTags'), width: 'minmax(8rem, 1.4fr)', value: (d) => d.tags.join(', ') },
+    {
+      key: 'tags',
+      label: t('src.col.tags'),
+      hint: t('colhelp.srcTags'),
+      width: 'minmax(8rem, 1.4fr)',
+      value: (d) => d.tags.join(', '),
+    },
     { key: 'n_tokens', label: t('src.col.words'), hint: t('colhelp.srcWords'), num: true, width: '0.9fr' },
-    { key: 'added', label: t('src.added'), hint: t('colhelp.srcAdded'), width: '2.6fr', value: (d) => fmtDateTime(d.added), sortValue: (d) => `${d.added} ${String(d.id).padStart(10, '0')}` },
-    { key: 'checks', label: t('src.col.checks'), hint: t('colhelp.srcChecks'), width: '1.4fr', value: (d) => checks(d).map((c) => c.label).join(' ') },
+    {
+      key: 'added',
+      label: t('src.added'),
+      hint: t('colhelp.srcAdded'),
+      width: '2.6fr',
+      value: (d) => fmtDateTime(d.added),
+      sortValue: (d) => `${d.added} ${String(d.id).padStart(10, '0')}`,
+    },
+    {
+      key: 'checks',
+      label: t('src.col.checks'),
+      hint: t('colhelp.srcChecks'),
+      width: '1.4fr',
+      value: (d) =>
+        checks(d)
+          .map((c) => c.label)
+          .join(' '),
+    },
   ];
 
   // ---------------------------------------------------------------- bulk selection
@@ -371,7 +404,9 @@
   {:else if col.key === 'doc_date'}
     <span class="muted">{d.doc_date}</span>
   {:else if col.key === 'tags'}
-    <span class="badges">{#each d.tags as tag (tag)}<Badge kind="neutral" label={tag} />{/each}</span>
+    <span class="badges">
+      {#each d.tags as tag (tag)}<Badge kind="neutral" label={tag} />{/each}
+    </span>
   {:else if col.key === 'added'}
     <span class="muted">{fmtDateTime(d.added)}</span>
   {:else if col.key === 'n_tokens'}
@@ -402,14 +437,18 @@
               <span class="muted">{t('dup.shared', { shared: m.shared_units, total: m.units })}</span>
               {#if m.changed.length}
                 <span class="muted">{t('dup.changed')}</span>
-                <ul class="changed">{#each m.changed as c, i (i)}<li>{c}</li>{/each}</ul>
+                <ul class="changed">
+                  {#each m.changed as c, i (i)}<li>{c}</li>{/each}
+                </ul>
               {/if}
             </li>
           {/each}
         </ul>
         <div class="dup-actions">
           <Button disabled={work.busy !== null} onclick={() => resolveJob(j, 'import')}>{t('dup.import')}</Button>
-          <Button disabled={work.busy !== null} onclick={() => resolveJob(j, 'replace')}>{t('dup.replace', { title: ms[0].title })}</Button>
+          <Button disabled={work.busy !== null} onclick={() => resolveJob(j, 'replace')}>
+            {t('dup.replace', { title: ms[0].title })}
+          </Button>
           <Button disabled={work.busy !== null} onclick={() => resolveJob(j, 'skip')}>{t('dup.skip')}</Button>
         </div>
       </div>
@@ -450,11 +489,19 @@
       <CorpusSizeGauge {docs} side={sideOf(corpusStore.current)} />
       <ImportSummary jobs={jobLog} row={jobRow} ondismiss={dismissJobLog} />
       {#if docs.length}
-        <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
+        <input
+          class="filter"
+          type="search"
+          bind:value={filter}
+          placeholder={t('cc.filter')}
+          aria-label={t('cc.filter')}
+        />
       {/if}
       {#if checked.size}
         <span class="actions" role="group" aria-label={t('src.bulk')}>
-          <Button icon="edit" disabled={work.busy !== null} onclick={() => (bulkEditOpen = true)}>{t('src.bulkEdit')}</Button>
+          <Button icon="edit" disabled={work.busy !== null} onclick={() => (bulkEditOpen = true)}>
+            {t('src.bulkEdit')}
+          </Button>
           <Button icon="remove" variant="danger" disabled={work.busy !== null} onclick={() => (bulkDelOpen = true)}>
             {t('src.bulkRemove')}
           </Button>
@@ -464,7 +511,9 @@
         <span class="actions">
           {#if staleCount}
             <span class="stale">
-              <span class="muted">{staleCount === 1 ? t('src.reann.info1') : t('src.reann.info', { n: staleCount })}</span>
+              <span class="muted">
+                {staleCount === 1 ? t('src.reann.info1') : t('src.reann.info', { n: staleCount })}
+              </span>
               <Button disabled={work.busy !== null} onclick={reannotate}>{t('src.reann.go')}</Button>
             </span>
           {/if}
@@ -502,31 +551,44 @@
 
       <!-- Selecting with the arrow keys opens the panel but leaves focus in the table, so Enter still edits.
            Below 640px the panel covers the page, so it takes focus there. -->
-      <SidePanel open={showPanel} title={selected?.title ?? ''} focusOnOpen={viewport.narrow} onclose={() => (selected = null)}>
+      <SidePanel
+        open={showPanel}
+        title={selected?.title ?? ''}
+        focusOnOpen={viewport.narrow}
+        onclose={() => (selected = null)}
+      >
         {#if selected && showPanel}
           {@const d = selected}
           <dl>
             <dt>{t('src.col.title')}</dt>
             <dd>{d.title}</dd>
-            {#if d.author}<dt>{t('src.meta.author')}</dt><dd>{d.author}</dd>{/if}
-            {#if d.source}<dt>{t('src.source')}</dt><dd class="mono">{d.source}</dd>{/if}
+            {#if d.author}<dt>{t('src.meta.author')}</dt>
+              <dd>{d.author}</dd>{/if}
+            {#if d.source}<dt>{t('src.source')}</dt>
+              <dd class="mono">{d.source}</dd>{/if}
             <dt>{t('src.kind')}</dt>
             <dd>{d.kind}</dd>
-            {#if d.text_type}<dt>{t('src.col.type')}</dt><dd>{d.text_type}</dd>{/if}
-            {#if d.doc_date}<dt>{t('src.col.date')}</dt><dd>{d.doc_date}</dd>{/if}
-            {#if d.tags.length}<dt>{t('src.col.tags')}</dt><dd>{d.tags.join(', ')}</dd>{/if}
+            {#if d.text_type}<dt>{t('src.col.type')}</dt>
+              <dd>{d.text_type}</dd>{/if}
+            {#if d.doc_date}<dt>{t('src.col.date')}</dt>
+              <dd>{d.doc_date}</dd>{/if}
+            {#if d.tags.length}<dt>{t('src.col.tags')}</dt>
+              <dd>{d.tags.join(', ')}</dd>{/if}
             <dt>{t('src.size')}</dt>
             <dd>{t('src.sizeValue', { words: fmt(d.n_tokens), chars: fmt(d.chars) })}</dd>
             <dt>{t('src.model')}</dt>
             <dd>{d.pipeline}{d.stale ? ` (${t('src.check.stale')})` : ''}</dd>
             <dt>{t('src.langCheck')}</dt>
             <dd>{d.lang_check}</dd>
-            {#if d.segmented && d.pair_doc_id}<dt>{t('src.check.aligned')}</dt><dd>{t('src.check.alignedHint')}</dd>{/if}
+            {#if d.segmented && d.pair_doc_id}<dt>{t('src.check.aligned')}</dt>
+              <dd>{t('src.check.alignedHint')}</dd>{/if}
             <dt>{t('src.added')}</dt>
             <dd>{fmtDateTime(d.added)}</dd>
           </dl>
           <div class="panel-actions">
-            <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id), ...sideParams() })}>{t('src.read')}</a>
+            <a class="linkbtn" href={hrefFor('sources-read', { doc: String(d.id), ...sideParams() })}>
+              {t('src.read')}
+            </a>
             <Button icon="edit" disabled={work.busy !== null} onclick={() => openEdit(d)}>{t('src.edit')}</Button>
             <ActionMenu
               label={t('src.moreFor', { title: d.title })}
@@ -580,7 +642,9 @@
           {#each [p.a, p.b] as d (d.id)}
             <div class="dup-doc">
               <span>{d.title} <span class="muted">({d.added}, {fmt(d.n_tokens)})</span></span>
-              <Button variant="danger" disabled={work.busy !== null} onclick={() => removeDuplicate(d)}>{t('dup.remove', { title: d.title })}</Button>
+              <Button variant="danger" disabled={work.busy !== null} onclick={() => removeDuplicate(d)}>
+                {t('dup.remove', { title: d.title })}
+              </Button>
             </div>
           {/each}
         </li>

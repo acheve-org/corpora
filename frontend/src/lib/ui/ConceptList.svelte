@@ -92,7 +92,11 @@
     const blocked = candidate ? [] : ticked.filter((c) => !c.translations.length);
     if (blocked.length) {
       bulkStatus = '';
-      const terms = blocked.slice(0, 3).map((c) => c.terms[0]).join(', ') + (blocked.length > 3 ? '…' : '');
+      const terms =
+        blocked
+          .slice(0, 3)
+          .map((c) => c.terms[0])
+          .join(', ') + (blocked.length > 3 ? '…' : '');
       messages.say(t('tb.statusBlocked', { terms }), 'err');
       return;
     }
@@ -154,7 +158,13 @@
     {#if ticked.length > 1 && ticked.every((c) => c.id > 0)}
       <Button disabled={busy} onclick={() => void markSynonyms()}>{t('tb.markSynonyms')}</Button>
     {/if}
-    <Select label={t('tb.bulkStatus')} bind:value={bulkStatus} options={statusOptions} disabled={busy} onchange={chooseStatus} />
+    <Select
+      label={t('tb.bulkStatus')}
+      bind:value={bulkStatus}
+      options={statusOptions}
+      disabled={busy}
+      onchange={chooseStatus}
+    />
     <input
       class="domain"
       bind:value={bulkDomain}
@@ -162,8 +172,12 @@
       aria-label={t('tb.bulkDomain')}
       maxlength="80"
     />
-    <Button disabled={busy} onclick={() => void update({ ids: tickedIds, domain: bulkDomain })}>{t('tb.bulkApply')}</Button>
-    <Button icon="remove" variant="danger" disabled={busy} onclick={() => (deleteOpen = true)}>{t('tb.bulkDelete')}</Button>
+    <Button disabled={busy} onclick={() => void update({ ids: tickedIds, domain: bulkDomain })}>
+      {t('tb.bulkApply')}
+    </Button>
+    <Button icon="remove" variant="danger" disabled={busy} onclick={() => (deleteOpen = true)}>
+      {t('tb.bulkDelete')}
+    </Button>
   </div>
 {/if}
 
@@ -204,8 +218,10 @@
                 class="term"
                 data-concept={c.id}
                 aria-current={c.id === openId ? 'true' : undefined}
-                onclick={() => onopen(c.id)}>{term}</button
+                onclick={() => onopen(c.id)}
               >
+                {term}
+              </button>
             {/each}
           </td>
           <td>

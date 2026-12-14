@@ -23,7 +23,9 @@
           <span class="label">{t('ctx.working')}</span>
           <div class="row">
             <span class="name" title={p.name}>{p.name}</span>
-            <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">{p.src_lang} → {p.tgt_lang}</span>
+            <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">
+              {p.src_lang} → {p.tgt_lang}
+            </span>
             {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
           </div>
         </div>
@@ -32,13 +34,15 @@
           href={screenHref('projects')}
           aria-label={t('ctx.change')}
           title={t('ctx.change')}
-          aria-current={onProjects ? 'page' : undefined}><NavIcon name="switch" /></a
+          aria-current={onProjects ? 'page' : undefined}
         >
+          <NavIcon name="switch" />
+        </a>
       {:else}
         <span class="empty">{t('ctx.none')}</span>
-        <a class="choose" href={screenHref('projects')} aria-current={onProjects ? 'page' : undefined}
-          >{t('ctx.choose')}</a
-        >
+        <a class="choose" href={screenHref('projects')} aria-current={onProjects ? 'page' : undefined}>
+          {t('ctx.choose')}
+        </a>
       {/if}
     </div>
     {#if children}<div class="extra">{@render children()}</div>{/if}

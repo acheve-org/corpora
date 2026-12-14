@@ -4,7 +4,8 @@ import { escapeRegExp, startProject, unique } from './helpers';
 // Aligned texts are hidden in this version; see docs/aligned-texts.md.
 const TABS = ['From the web', 'Upload files', 'Paste text'];
 
-const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const noHorizontalScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test('Add documents: the page, its tabs, the details card and the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

@@ -55,7 +55,14 @@
     { key: 'tscore', label: t('ex.col.tscore'), hint: t('colhelp.tscore'), num: true },
     { key: 'll', label: t('ex.col.ll'), hint: t('colhelp.ll'), num: true },
     ...(result?.withRef
-      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), hint: t('colhelp.basePerM'), num: true } as Column<CollocationRow>]
+      ? [
+          {
+            key: 'ref_per_million',
+            label: t('ex.col.basePerMillion'),
+            hint: t('colhelp.basePerM'),
+            num: true,
+          } as Column<CollocationRow>,
+        ]
       : []),
   ]);
 
@@ -72,7 +79,13 @@
     right = r;
     minFreq = min;
     const params = {
-      q: query, left: l, right: r, min_freq: min, pos: pos.trim(), exclude_stop: stop, with_reference: withRef,
+      q: query,
+      left: l,
+      right: r,
+      min_freq: min,
+      pos: pos.trim(),
+      exclude_stop: stop,
+      with_reference: withRef,
       ...scopeParams(),
     };
     runner.exec(
@@ -81,18 +94,35 @@
         rows = res.rows;
         result = { path: `/api/corpora/${id}/collocations`, params, query, nodeFreq: res.node_freq, withRef };
         go('collocations', {
-          q: query, left: String(l), right: String(r), min: String(min), pos: pos.trim(),
-          stop: stop ? '' : '0', ref: withRef ? '1' : '',
+          q: query,
+          left: String(l),
+          right: String(r),
+          min: String(min),
+          pos: pos.trim(),
+          stop: stop ? '' : '0',
+          ref: withRef ? '1' : '',
         });
       },
     );
   }
 </script>
 
-<ExploreScreen label={t('ex.colloc.toolbar')} runLabel={t('ex.run.find')} onrun={run} pending={!result && runner.idle} {csvHref}>
+<ExploreScreen
+  label={t('ex.colloc.toolbar')}
+  runLabel={t('ex.run.find')}
+  onrun={run}
+  pending={!result && runner.idle}
+  {csvHref}
+>
   {#snippet fields()}
     <Field label={t('ex.colloc.node')}>
-      <input bind:value={q} placeholder={t('ex.colloc.nodePlaceholder')} size="20" autocomplete="off" spellcheck="false" />
+      <input
+        bind:value={q}
+        placeholder={t('ex.colloc.nodePlaceholder')}
+        size="20"
+        autocomplete="off"
+        spellcheck="false"
+      />
     </Field>
     <Field label={t('ex.left')}><input type="number" min="0" max="15" bind:value={left} /></Field>
     <Field label={t('ex.right')}><input type="number" min="0" max="15" bind:value={right} /></Field>

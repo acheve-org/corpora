@@ -68,7 +68,12 @@ export interface OpenTermArgs {
 
 /** UPOS tag -> termbase part of speech (as the old UI). */
 const POS_MAP: Record<string, string> = {
-  NOUN: 'noun', VERB: 'verb', AUX: 'verb', ADJ: 'adjective', ADV: 'adverb', PROPN: 'properNoun',
+  NOUN: 'noun',
+  VERB: 'verb',
+  AUX: 'verb',
+  ADJ: 'adjective',
+  ADV: 'adverb',
+  PROPN: 'properNoun',
 };
 export const TERM_POS = ['noun', 'verb', 'adjective', 'adverb', 'properNoun', 'other'];
 /** TBX-Basic grammaticalGender values; number has no TBX-Basic category (CSV and Excel only). */
@@ -79,8 +84,21 @@ export const NUMBERS = ['singular', 'plural', 'dual', 'mass', 'other'];
 const termPos = (pos = ''): string => POS_MAP[pos] ?? (TERM_POS.includes(pos) ? pos : '');
 
 const blank = (): TermDraft => ({
-  src_term: '', tgt_term: '', status: 'candidate', pos: '', domain: '', definition: '', notes: '',
-  context: '', context_source: '', tgt_context: '', src_gender: '', src_number: '', src_note: '', tgt_gender: '', tgt_number: '',
+  src_term: '',
+  tgt_term: '',
+  status: 'candidate',
+  pos: '',
+  domain: '',
+  definition: '',
+  notes: '',
+  context: '',
+  context_source: '',
+  tgt_context: '',
+  src_gender: '',
+  src_number: '',
+  src_note: '',
+  tgt_gender: '',
+  tgt_number: '',
   tgt_note: '',
 });
 
@@ -154,8 +172,10 @@ export function openTerm(args: OpenTermArgs): void {
   termStore.opened = { src_term: args.source, tgt_term: args.target ?? '', tgt_context: args.tgtExample ?? '' };
   termStore.ctx = placed
     ? {
-        project_id: args.projectId ?? p?.id ?? 0, src_lang: args.srcLang ?? p?.src_lang ?? '',
-        tgt_lang: args.tgtLang ?? p?.tgt_lang ?? '', origin: args.origin ?? 'manual',
+        project_id: args.projectId ?? p?.id ?? 0,
+        src_lang: args.srcLang ?? p?.src_lang ?? '',
+        tgt_lang: args.tgtLang ?? p?.tgt_lang ?? '',
+        origin: args.origin ?? 'manual',
         ...(synonym ? { concept_id: args.conceptId } : {}),
       }
     : { project_id: p!.id, src_lang: p!.src_lang, tgt_lang: p!.tgt_lang, origin: args.origin ?? 'manual' };
@@ -180,7 +200,10 @@ export async function findExamples(quiet = false): Promise<void> {
   if (!q || id === null) return;
   try {
     const ex = await get<Example[]>(`/api/corpora/${id}/examples`, {
-      q, unit: q.includes(' ') ? 'form' : 'lemma', limit: 5, ...scopeParams(),
+      q,
+      unit: q.includes(' ') ? 'form' : 'lemma',
+      limit: 5,
+      ...scopeParams(),
     });
     if (termStore.draft.src_term.trim() !== q) return; // the user kept typing
     termStore.examples = ex ?? [];
@@ -204,7 +227,8 @@ export function checkLemma(): void {
   lemmaTimer = setTimeout(async () => {
     try {
       const got = await get<LemmaMatches>('/api/terms/lemma-matches', {
-        project_id: ctx.project_id, src_term: q,
+        project_id: ctx.project_id,
+        src_term: q,
         ...(termStore.editingId !== null ? { exclude_id: termStore.editingId } : {}),
       });
       if (termStore.draft.src_term.trim() !== q) return; // the user kept typing
@@ -250,8 +274,7 @@ export function setTranslation(value: string): void {
 /** Fired on `window` after a term was added or updated, so open lists can reload; `detail.src_term` is its word. */
 export const TERM_SAVED = 'term-saved';
 
-const termSaved = (src_term: string) =>
-  window.dispatchEvent(new CustomEvent(TERM_SAVED, { detail: { src_term } }));
+const termSaved = (src_term: string) => window.dispatchEvent(new CustomEvent(TERM_SAVED, { detail: { src_term } }));
 
 /** The saved message's *Translate now* link to a new entry. */
 const translateNow = (concept: number | null | undefined): MessageAction | undefined =>
@@ -275,8 +298,12 @@ export async function addTerm(args: { source: string; pos?: string; origin: stri
   adding.add(args.source);
   try {
     const saved = await post<Saved>('/api/terms', {
-      project_id: p.id, src_term: args.source, tgt_term: '', status: 'candidate',
-      pos: termPos(args.pos), origin: args.origin,
+      project_id: p.id,
+      src_term: args.source,
+      tgt_term: '',
+      status: 'candidate',
+      pos: termPos(args.pos),
+      origin: args.origin,
     });
     messages.say(t('term.saved'), 'ok', translateNow(saved?.concept_id));
     termSaved(args.source);

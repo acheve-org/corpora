@@ -17,7 +17,8 @@ export interface Discovery {
 export function filterLinks(links: Link[], query: string, sameHostOnly: boolean): Link[] {
   const q = query.trim().toLowerCase();
   return links.filter(
-    (l) => (!sameHostOnly || l.same_host) && (!q || l.url.toLowerCase().includes(q) || l.text.toLowerCase().includes(q)),
+    (l) =>
+      (!sameHostOnly || l.same_host) && (!q || l.url.toLowerCase().includes(q) || l.text.toLowerCase().includes(q)),
   );
 }
 

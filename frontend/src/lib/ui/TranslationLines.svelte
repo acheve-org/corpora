@@ -64,9 +64,9 @@
     <h3 id="{uid}-lines" class:sr-only={inline}>{t('tr.lines', { term })}</h3>
     {#if row && row.hits > 0}
       <!-- A button, not a link: the address cannot carry the working side, so a new tab would search the current one. -->
-      <button type="button" class="more" onclick={() => void openConcordance(row.base_form)}
-        >{t('tr.allLines', { n: fmt(total || row.hits) })}</button
-      >
+      <button type="button" class="more" onclick={() => void openConcordance(row.base_form)}>
+        {t('tr.allLines', { n: fmt(total || row.hits) })}
+      </button>
     {/if}
   </div>
   {#if row && row.hits === 0}

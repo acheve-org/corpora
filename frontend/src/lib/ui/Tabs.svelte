@@ -20,11 +20,19 @@
   async function onkey(e: KeyboardEvent, i: number) {
     const last = tabs.length - 1;
     const to =
-      e.key === 'ArrowRight' ? (i === last ? 0 : i + 1)
-      : e.key === 'ArrowLeft' ? (i === 0 ? last : i - 1)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : -1;
+      e.key === 'ArrowRight'
+        ? i === last
+          ? 0
+          : i + 1
+        : e.key === 'ArrowLeft'
+          ? i === 0
+            ? last
+            : i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? last
+              : -1;
     if (to < 0) return;
     e.preventDefault();
     onselect(tabs[to].id);
@@ -45,8 +53,10 @@
       aria-controls="{idBase}-panel"
       tabindex={tab.id === value ? 0 : -1}
       onclick={() => onselect(tab.id)}
-      onkeydown={(e) => onkey(e, i)}>{tab.label}</button
+      onkeydown={(e) => onkey(e, i)}
     >
+      {tab.label}
+    </button>
   {/each}
 </div>
 

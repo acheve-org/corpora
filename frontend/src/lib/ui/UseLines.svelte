@@ -40,7 +40,13 @@
 <div class="groups">
   {#each queries as q (`${round} ${q.query}`)}
     <!-- Alone, the term is named by the entry above; several are told apart by their headings. -->
-    <TranslationLines {project} side="source" term={q.term} row={{ hits: q.hits, base_form: q.query }} inline={queries.length === 1} />
+    <TranslationLines
+      {project}
+      side="source"
+      term={q.term}
+      row={{ hits: q.hits, base_form: q.query }}
+      inline={queries.length === 1}
+    />
   {/each}
 </div>
 

@@ -20,11 +20,36 @@
     onclick?: (e: MouseEvent) => void;
     children: Snippet;
   }
-  let { variant = 'default', type = 'button', disabled = false, pending = false, title, ariaLabel, expanded, controls, id, icon, onclick, children }: Props =
-    $props();
+  let {
+    variant = 'default',
+    type = 'button',
+    disabled = false,
+    pending = false,
+    title,
+    ariaLabel,
+    expanded,
+    controls,
+    id,
+    icon,
+    onclick,
+    children,
+  }: Props = $props();
 </script>
 
-<button class="btn {variant}" class:pending {type} {disabled} {title} aria-label={ariaLabel} aria-expanded={expanded} aria-controls={controls} {id} {onclick}>{#if icon}<Icon name={icon} lead />{/if}{@render children()}</button>
+<button
+  class="btn {variant}"
+  class:pending
+  {type}
+  {disabled}
+  {title}
+  aria-label={ariaLabel}
+  aria-expanded={expanded}
+  aria-controls={controls}
+  {id}
+  {onclick}
+>
+  {#if icon}<Icon name={icon} lead />{/if}{@render children()}
+</button>
 
 <style>
   .btn.pending {

@@ -44,12 +44,7 @@ function foldNeedle(needle: string, o: Opts): string {
 }
 
 /** Literal (non-regex) search; offsets always index the ORIGINAL `text`. */
-export function findRanges(
-  text: string,
-  needles: string[],
-  kind: HitKind,
-  opts: Opts = {},
-): Range[] {
+export function findRanges(text: string, needles: string[], kind: HitKind, opts: Opts = {}): Range[] {
   const o = { caseSensitive: !!opts.caseSensitive, accentInsensitive: !!opts.accentInsensitive };
   const out: Range[] = [];
   if (!text) return out;
@@ -88,7 +83,7 @@ export function mergeRanges(ranges: Range[]): Range[] {
   events.sort((a, b) => a.pos - b.pos);
   const active = new Set<Range>();
   const out: Range[] = [];
-  for (let i = 0; i < events.length; ) {
+  for (let i = 0; i < events.length;) {
     const pos = events[i].pos;
     while (i < events.length && events[i].pos === pos) {
       if (events[i].delta === 1) active.add(events[i].r);
@@ -193,7 +188,11 @@ export function targetRanges(l: MarkedLine, likelyEquiv: string[] = []): Range[]
   const terms = termRanges(l.target_terms);
   if (l.target_marks) {
     return [
-      ...l.target_marks.map((m) => ({ start: m.start, end: m.end, kind: m.guess ? ('equiv' as const) : ('term' as const) })),
+      ...l.target_marks.map((m) => ({
+        start: m.start,
+        end: m.end,
+        kind: m.guess ? ('equiv' as const) : ('term' as const),
+      })),
       ...terms,
     ];
   }

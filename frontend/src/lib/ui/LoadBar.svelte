@@ -26,10 +26,19 @@
     animation: slide 1.2s linear infinite;
   }
   @keyframes slide {
-    from { left: -35%; }
-    to { left: 100%; }
+    from {
+      left: -35%;
+    }
+    to {
+      left: 100%;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bar::after { animation: none; left: 0; width: 100%; opacity: 0.5; }
+    .bar::after {
+      animation: none;
+      left: 0;
+      width: 100%;
+      opacity: 0.5;
+    }
   }
 </style>

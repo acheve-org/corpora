@@ -50,7 +50,9 @@ describe('EmptyCard', () => {
 
 describe('ReadyHint', () => {
   it('renders title and hint without a role and without chips', () => {
-    const { container } = render(ReadyHint, { props: { title: 'Word frequencies', hint: 'Press Show to list words.' } });
+    const { container } = render(ReadyHint, {
+      props: { title: 'Word frequencies', hint: 'Press Show to list words.' },
+    });
     expect(screen.getByText('Word frequencies')).toBeInTheDocument();
     expect(screen.getByText('Press Show to list words.')).toBeInTheDocument();
     expect(container.querySelector('[role]')).toBeNull();

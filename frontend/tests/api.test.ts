@@ -64,9 +64,7 @@ describe('api client', () => {
 
 describe('csvUrl', () => {
   it('adds format=csv and drops empties', () => {
-    expect(csvUrl('/api/c/1/frequency', { unit: 'lemma', pos: '' })).toBe(
-      '/api/c/1/frequency?unit=lemma&format=csv',
-    );
+    expect(csvUrl('/api/c/1/frequency', { unit: 'lemma', pos: '' })).toBe('/api/c/1/frequency?unit=lemma&format=csv');
   });
 });
 

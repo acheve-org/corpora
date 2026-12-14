@@ -106,13 +106,19 @@
       }
       const fd = new FormData();
       for (const f of files) fd.append('files', f);
-      const res = await upload<UploadResult[]>(`/api/corpora/${r.id}/upload`, fd, { sentences: true, force_language: force });
+      const res = await upload<UploadResult[]>(`/api/corpora/${r.id}/upload`, fd, {
+        sentences: true,
+        force_language: force,
+      });
       files = [];
       if (input) input.value = '';
       const bad = res.filter((x) => !x.ok);
       const n = res.length - bad.length;
       if (bad.length) {
-        messages.say(t('src.queuedRejected', { n, list: bad.map((b) => `${b.file} (${b.error ?? ''})`).join('; ') }), 'err');
+        messages.say(
+          t('src.queuedRejected', { n, list: bad.map((b) => `${b.file} (${b.error ?? ''})`).join('; ') }),
+          'err',
+        );
       } else {
         messages.say(t('src.queued', { n }), 'ok');
       }
@@ -208,7 +214,9 @@
     />
     <div class="row">
       <Button variant="primary" disabled={busy} onclick={uploadFiles}>{t('base.upload')}</Button>
-      <Button icon="remove" variant="danger" disabled={busy} onclick={() => (delOpen = true)}>{t('common.delete')}</Button>
+      <Button icon="remove" variant="danger" disabled={busy} onclick={() => (delOpen = true)}>
+        {t('common.delete')}
+      </Button>
     </div>
     {#if logs.length}
       <ul class="jobs" aria-live="polite" aria-label={t('jobs.label')}>

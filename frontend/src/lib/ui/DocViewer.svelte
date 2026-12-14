@@ -27,9 +27,7 @@
   let seq = 0;
   let bodyEl: HTMLElement | undefined = $state();
 
-  const span = $derived(
-    hit?.matches?.length ? hit.matches[hit.matches.length - 1] - hit.matches[0] + 1 : 1,
-  );
+  const span = $derived(hit?.matches?.length ? hit.matches[hit.matches.length - 1] - hit.matches[0] + 1 : 1);
 
   // A new hit starts again from the default amount of context.
   let shownKey = '';

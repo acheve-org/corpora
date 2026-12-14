@@ -14,35 +14,113 @@ import type { Term } from '../src/lib/types';
 import { project } from './fixtures';
 
 const w = (item: string, freq: number): Candidate => ({
-  item, freq, pos: '', origin: 'frequency', measure: 'frequency', score: freq, example: '',
+  item,
+  freq,
+  pos: '',
+  origin: 'frequency',
+  measure: 'frequency',
+  score: freq,
+  example: '',
 });
-const row = (id: number, concept_id: number | null, src_term: string, tgt_term: string, status = 'candidate', over: Partial<Term> = {}): Term => ({
-  id, concept_id, project_id: 7, project: 'Acme', src_lang: 'es', tgt_lang: 'it', src_term, tgt_term, pos: '', status,
-  domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '', origin: 'manual',
-  updated: `2026-01-0${id % 10} 12:00:00`, ...over,
+const row = (
+  id: number,
+  concept_id: number | null,
+  src_term: string,
+  tgt_term: string,
+  status = 'candidate',
+  over: Partial<Term> = {},
+): Term => ({
+  id,
+  concept_id,
+  project_id: 7,
+  project: 'Acme',
+  src_lang: 'es',
+  tgt_lang: 'it',
+  src_term,
+  tgt_term,
+  pos: '',
+  status,
+  domain: '',
+  definition: '',
+  notes: '',
+  context: '',
+  context_source: '',
+  tgt_context: '',
+  origin: 'manual',
+  updated: `2026-01-0${id % 10} 12:00:00`,
+  ...over,
 });
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: Record<string, unknown>;
+}
 let calls: Call[];
 let rows: Term[];
 let refusal: { status: number; detail: unknown } | null;
 let compareGate: Promise<void> | null;
 
-const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => structuredClone(body) });
+const res = (status: number, body: unknown) => ({
+  ok: status < 400,
+  status,
+  statusText: 'x',
+  json: async () => structuredClone(body),
+});
 
 // What the Target corpus holds: hits, docs, domain and base form.
-const MEASURE: Record<string, { base_form: string; hits: number; per_million: number; docs: number; domain: string; base_per_million: number | null }> = {
-  protezione: { base_form: 'protezione', hits: 57, per_million: 120.5, docs: 19, domain: 'domain', base_per_million: 3 },
-  assicurazioni: { base_form: 'assicurazione', hits: 3, per_million: 6.2, docs: 2, domain: 'general', base_per_million: 0.01 },
+const MEASURE: Record<
+  string,
+  {
+    base_form: string;
+    hits: number;
+    per_million: number;
+    docs: number;
+    domain: string;
+    base_per_million: number | null;
+  }
+> = {
+  protezione: {
+    base_form: 'protezione',
+    hits: 57,
+    per_million: 120.5,
+    docs: 19,
+    domain: 'domain',
+    base_per_million: 3,
+  },
+  assicurazioni: {
+    base_form: 'assicurazione',
+    hits: 3,
+    per_million: 6.2,
+    docs: 2,
+    domain: 'general',
+    base_per_million: 0.01,
+  },
   'big-wall': { base_form: 'big - wall', hits: 4, per_million: 8, docs: 2, domain: 'general', base_per_million: 0 },
   nicchia: { base_form: 'nicchia', hits: 5, per_million: 2, docs: 1, domain: 'no base corpus', base_per_million: null },
   'sos*': { base_form: '', hits: 0, per_million: 0, docs: 0, domain: 'not found', base_per_million: null },
-  'uno due tre quattro cinque sei sette': { base_form: 'uno due tre quattro cinque sei sette', hits: 0, per_million: 0, docs: 0, domain: 'not counted', base_per_million: null },
+  'uno due tre quattro cinque sei sette': {
+    base_form: 'uno due tre quattro cinque sei sette',
+    hits: 0,
+    per_million: 0,
+    docs: 0,
+    domain: 'not counted',
+    base_per_million: null,
+  },
 };
-const measure = (c: string) => MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found', base_per_million: null };
+const measure = (c: string) =>
+  MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found', base_per_million: null };
 
 const corpus = (id: number, role: 'source' | 'target') => ({
-  id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id: 7, is_reference: 0, role, docs: 1, tokens: 10,
+  id,
+  name: `C${id}`,
+  lang: role === 'source' ? 'es' : 'it',
+  project_id: 7,
+  is_reference: 0,
+  role,
+  docs: 1,
+  tokens: 10,
 });
 
 const basketKey = 'corpora.candidates.7.it';
@@ -55,8 +133,10 @@ beforeEach(() => {
   refusal = null;
   compareGate = null;
   rows = [
-    row(3, 11, 'seguro', 'protezione'), row(7, 11, 'seguro', 'assicurazioni'),
-    row(4, 12, 'protección', 'protezione', 'approved'), row(6, 14, 'arnés', 'imbracatura'),
+    row(3, 11, 'seguro', 'protezione'),
+    row(7, 11, 'seguro', 'assicurazioni'),
+    row(4, 12, 'protección', 'protezione', 'approved'),
+    row(6, 14, 'arnés', 'imbracatura'),
   ];
   corpusStore.list = [corpus(1, 'source'), corpus(2, 'target')];
   corpusStore.currentId = 1;
@@ -64,45 +144,52 @@ beforeEach(() => {
   projectStore.list = [project({ id: 7 })];
   messages.clear();
   termStore.open = false;
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body });
-    const p = u.pathname;
-    if (p === '/api/terms') return res(200, rows);
-    if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 3, items: [] });
-    let m = /^\/api\/projects\/7\/translations\/(\d+)\/candidates$/.exec(p);
-    if (m && method === 'POST') {
-      if (refusal) return res(refusal.status, { detail: refusal.detail });
-      rows = [...rows, row(100 + calls.length, Number(m[1]), 'seguro', body.candidate)];
-      return res(201, { id: 100 + calls.length, tgt_term: body.candidate, status: 'candidate' });
-    }
-    m = /^\/api\/projects\/7\/translations\/\d+\/candidates\/(\d+)$/.exec(p);
-    if (m) {
-      if (refusal) return res(refusal.status, { detail: refusal.detail });
-      const id = Number(m[1]);
-      if (method === 'DELETE') {
-        rows = rows.filter((r) => r.id !== id);
-        return { ok: true, status: 204, statusText: '', json: async () => null };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, path: u.pathname, params: u.searchParams, body });
+      const p = u.pathname;
+      if (p === '/api/terms') return res(200, rows);
+      if (p === '/api/projects/7/translations') return res(200, { settled: 1, total: 3, items: [] });
+      let m = /^\/api\/projects\/7\/translations\/(\d+)\/candidates$/.exec(p);
+      if (m && method === 'POST') {
+        if (refusal) return res(refusal.status, { detail: refusal.detail });
+        rows = [...rows, row(100 + calls.length, Number(m[1]), 'seguro', body.candidate)];
+        return res(201, { id: 100 + calls.length, tgt_term: body.candidate, status: 'candidate' });
       }
-      rows = rows.map((r) => (r.id === id ? { ...r, status: body.status } : r));
-      return res(200, { candidates: [] });
-    }
-    if (p === '/api/projects/7/compare') {
-      if (compareGate) await compareGate;
-      const found = (body.candidates as string[]).map((c) => ({ candidate: c, total_docs: 41, ...measure(c) }));
-      const total = found.reduce((s, r) => s + r.hits, 0);
-      return res(200, { rows: found.map((r) => ({ ...r, share: total ? r.hits / total : 0 })) });
-    }
-    if (p === '/api/corpora/2/concordance') {
-      const q = u.searchParams.get('q');
-      return res(200, { total: 57, lines: [{ doc_id: 5, doc: 'Guida', pos: 3, left: `prima di ${q}`, node: q, right: 'disponibile' }] });
-    }
-    if (/^\/api\/projects\/7\/translations\/\d+$/.test(p)) return res(200, { entry: { example: '' }, candidates: [] });
-    if (/^\/api\/corpora\/\d+\/parallel$/.test(p)) return res(200, { documents: 0 });
-    return res(404, { detail: 'nope' });
-  }));
+      m = /^\/api\/projects\/7\/translations\/\d+\/candidates\/(\d+)$/.exec(p);
+      if (m) {
+        if (refusal) return res(refusal.status, { detail: refusal.detail });
+        const id = Number(m[1]);
+        if (method === 'DELETE') {
+          rows = rows.filter((r) => r.id !== id);
+          return { ok: true, status: 204, statusText: '', json: async () => null };
+        }
+        rows = rows.map((r) => (r.id === id ? { ...r, status: body.status } : r));
+        return res(200, { candidates: [] });
+      }
+      if (p === '/api/projects/7/compare') {
+        if (compareGate) await compareGate;
+        const found = (body.candidates as string[]).map((c) => ({ candidate: c, total_docs: 41, ...measure(c) }));
+        const total = found.reduce((s, r) => s + r.hits, 0);
+        return res(200, { rows: found.map((r) => ({ ...r, share: total ? r.hits / total : 0 })) });
+      }
+      if (p === '/api/corpora/2/concordance') {
+        const q = u.searchParams.get('q');
+        return res(200, {
+          total: 57,
+          lines: [{ doc_id: 5, doc: 'Guida', pos: 3, left: `prima di ${q}`, node: q, right: 'disponibile' }],
+        });
+      }
+      if (/^\/api\/projects\/7\/translations\/\d+$/.test(p))
+        return res(200, { entry: { example: '' }, candidates: [] });
+      if (/^\/api\/corpora\/\d+\/parallel$/.test(p)) return res(200, { documents: 0 });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -120,7 +207,9 @@ const writes = () => calls.filter((c) => c.method !== 'GET' && c.path !== '/api/
 const panel = () => screen.getByRole('heading', { level: 2 }).closest('section') as HTMLElement;
 const table = () => within(panel()).getByRole('table');
 const rowOf = (name: string) =>
-  within(table()).getAllByRole('row').find((r) => within(r).queryByText(name, { selector: '.cname' }))!;
+  within(table())
+    .getAllByRole('row')
+    .find((r) => within(r).queryByText(name, { selector: '.cname' }))!;
 const toggle = (term: string) => within(table()).getByRole('button', { name: `Lines of “${term}”` });
 const linesOf = (term: string) => within(table()).queryByRole('region', { name: `Lines of “${term}”` });
 const box = () => screen.getByRole('textbox', { name: 'Add a translation' }) as HTMLInputElement;
@@ -145,7 +234,8 @@ describe('the concept panel: translations', () => {
     for (const name of ['big-wall', 'sos*']) expect(within(rowOf(name)).queryByText('→')).toBeNull();
   });
 
-  const why = (verdict: string, term: string) => within(table()).getByRole('button', { name: `${verdict}: why, for ${term}` });
+  const why = (verdict: string, term: string) =>
+    within(table()).getByRole('button', { name: `${verdict}: why, for ${term}` });
   const notes = () => screen.queryAllByRole('note');
 
   it('explains a verdict with the figures behind it, one at a time', async () => {
@@ -161,7 +251,9 @@ describe('the concept panel: translations', () => {
 
     await fireEvent.click(why('general', 'assicurazioni'));
     expect(notes()).toHaveLength(1);
-    expect(notes()[0]).toHaveTextContent(/Not clearly more frequent here than in general (Italian|it)\. With few hits there may be too little to tell\./);
+    expect(notes()[0]).toHaveTextContent(
+      /Not clearly more frequent here than in general (Italian|it)\. With few hits there may be too little to tell\./,
+    );
     expect(notes()[0]).toHaveTextContent(/Base corpus\s*< 0\.1 per million/);
     expect(why('domain', 'protezione')).toHaveAttribute('aria-expanded', 'false');
 
@@ -171,7 +263,12 @@ describe('the concept panel: translations', () => {
 
   it('shows only the figures there is something to compare with', async () => {
     const long = 'uno due tre quattro cinque sei sette';
-    rows.push(row(20, 15, 'pared', 'big-wall'), row(21, 15, 'pared', 'sos*'), row(22, 15, 'pared', long), row(23, 15, 'pared', 'nicchia'));
+    rows.push(
+      row(20, 15, 'pared', 'big-wall'),
+      row(21, 15, 'pared', 'sos*'),
+      row(22, 15, 'pared', long),
+      row(23, 15, 'pared', 'nicchia'),
+    );
     await mount(15);
     await waitFor(() => expect(why('not counted', long)).toBeInTheDocument());
     await fireEvent.click(why('general', 'big-wall'));
@@ -232,17 +329,28 @@ describe('the concept panel: translations', () => {
     expect(within(rowOf('assicurazioni')).getByText('assicurazione')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('disponibile')).toBeInTheDocument());
     const lines = calls.find((c) => c.path === '/api/corpora/2/concordance')!;
-    expect([lines.params.get('q'), lines.params.get('unit'), lines.params.get('limit')]).toEqual(['protezione', 'lemma', '20']);
+    expect([lines.params.get('q'), lines.params.get('unit'), lines.params.get('limit')]).toEqual([
+      'protezione',
+      'lemma',
+      '20',
+    ]);
     expect(panel()).not.toHaveTextContent('Saved:');
     expect(panel()).not.toHaveTextContent('(base corpus)');
-    expect([...status('protezione').options].map((o) => o.value))
-      .toEqual(['candidate', 'approved', 'admitted', 'forbidden', 'superseded']);
+    expect([...status('protezione').options].map((o) => o.value)).toEqual([
+      'candidate',
+      'approved',
+      'admitted',
+      'forbidden',
+      'superseded',
+    ]);
   });
 
   it('shows a translation held by several rows once, and one the target texts lack as not found', async () => {
     rows = [row(3, 11, 'seguro', 'riparo'), row(7, 11, 'cierre', 'Riparo')];
     await mount(11);
-    await waitFor(() => expect(within(rowOf('riparo')).getByText('Not found in the target documents')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(rowOf('riparo')).getByText('Not found in the target documents')).toBeInTheDocument(),
+    );
     expect(compareCalls()[0].body).toEqual({ candidates: ['riparo'] });
     expect(within(table()).getAllByRole('row')).toHaveLength(2);
   });
@@ -258,7 +366,9 @@ describe('the concept panel: translations', () => {
     await fireEvent.click(toggle('assicurazioni'));
     await waitFor(() => expect(screen.getByText('prima di assicurazione')).toBeInTheDocument());
     expect(screen.getByText('prima di protezione')).toBeInTheDocument();
-    await fireEvent.click(within(linesOf('assicurazioni')!).getByRole('button', { name: 'All lines (57) in the Concordance' }));
+    await fireEvent.click(
+      within(linesOf('assicurazioni')!).getByRole('button', { name: 'All lines (57) in the Concordance' }),
+    );
     await waitFor(() => expect(route.screen).toBe('concordance'));
     expect(route.params).toEqual({ q: 'assicurazione', unit: 'lemma', side: 'target' });
     expect(corpusStore.currentId).toBe(2);
@@ -317,9 +427,18 @@ describe('the concept panel: translations', () => {
 
   it('saves a status at once, with no Save button', async () => {
     await mount(11);
-    await fireEvent.change(screen.getByRole('combobox', { name: 'Status of protezione' }), { target: { value: 'approved' } });
-    await waitFor(() => expect(calls).toContainEqual(expect.objectContaining({
-      method: 'PATCH', path: '/api/projects/7/translations/11/candidates/3', body: { status: 'approved' } })));
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Status of protezione' }), {
+      target: { value: 'approved' },
+    });
+    await waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: '/api/projects/7/translations/11/candidates/3',
+          body: { status: 'approved' },
+        }),
+      ),
+    );
     expect(screen.queryByRole('button', { name: /save|skip/i })).toBeNull();
     await waitFor(() => expect(calls.filter((c) => c.path === '/api/terms')).toHaveLength(2));
     // A status is no reason to measure again.
@@ -368,7 +487,11 @@ describe('the concept panel: translations', () => {
     await mount(11);
     await enter('  sicura ');
     await waitFor(() => expect(rowOf('sicura')).toBeDefined());
-    expect(writes()[0]).toMatchObject({ method: 'POST', path: '/api/projects/7/translations/11/candidates', body: { candidate: 'sicura' } });
+    expect(writes()[0]).toMatchObject({
+      method: 'POST',
+      path: '/api/projects/7/translations/11/candidates',
+      body: { candidate: 'sicura' },
+    });
     expect(box().value).toBe('');
     refusal = { status: 409, detail: { message: 'x', code: 'candidate_exists' } };
     await new Promise((r) => setTimeout(r, 0)); // the first add is over
@@ -486,13 +609,17 @@ describe('the concept panel: from Target terms', () => {
     refusal = { status: 409, detail: 'At most 10 candidates per entry' };
     await open();
     await fireEvent.click(within(item('cordino')).getByRole('button', { name: 'Add cordino' }));
-    await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('At most 10 candidates per entry'));
+    await waitFor(() =>
+      expect(within(dialog()).getByRole('alert')).toHaveTextContent('At most 10 candidates per entry'),
+    );
   });
 
   it('with no target terms, links to the Target Frequency list', async () => {
     await open();
-    expect(within(dialog()).getByRole('link', { name: 'Open the Target Frequency list' }))
-      .toHaveAttribute('href', '#/frequency?side=target');
+    expect(within(dialog()).getByRole('link', { name: 'Open the Target Frequency list' })).toHaveAttribute(
+      'href',
+      '#/frequency?side=target',
+    );
   });
 });
 

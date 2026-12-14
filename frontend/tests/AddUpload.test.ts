@@ -9,10 +9,24 @@ import { go, route } from '../src/lib/router.svelte';
 import type { Job } from '../src/lib/types';
 
 const job = (id: number, status: string, over: Partial<Job> = {}): Job => ({
-  id, corpus_id: 1, kind: 'import', label: `job${id}`, status, progress: 0.5, error: '', code: '', result: {}, ...over,
+  id,
+  corpus_id: 1,
+  kind: 'import',
+  label: `job${id}`,
+  status,
+  progress: 0.5,
+  error: '',
+  code: '',
+  result: {},
+  ...over,
 });
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let jobList: Job[][];
 let uploadReply: { status: number; body: unknown };
@@ -24,32 +38,48 @@ const res = (status: number, body: unknown) => ({ ok: status < 400, status, stat
 beforeEach(() => {
   calls = [];
   jobList = [[]];
-  uploadReply = { status: 202, body: [{ file: 'a.txt', ok: true, job_id: 7 }, { file: 'b.docx', ok: true, job_id: 8 }] };
+  uploadReply = {
+    status: 202,
+    body: [
+      { file: 'a.txt', ok: true, job_id: 7 },
+      { file: 'b.docx', ok: true, job_id: 8 },
+    ],
+  };
   previewFileReply = { source: 'two.pdf', title: 'two', text: 'La primera columna\nLa segunda columna', warnings: [] };
   cleanReply = { text: 'Página 1\nUna columna', removed: [], repaired: {}, warnings: [] };
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 }];
+  corpusStore.list = [
+    { id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 2, tokens: 10 },
+  ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    const p = u.pathname;
-    if (p === '/api/corpora/1/documents' && method === 'POST') return res(202, { job_id: 9 });
-    if (p === '/api/corpora/1/documents') return res(200, []);
-    if (p === '/api/corpora/1/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, jobList.length > 1 ? jobList.shift()! : jobList[0]);
-    if (p === '/api/corpora/1/upload') return res(uploadReply.status, uploadReply.body);
-    if (p === '/api/preview-file') return res(200, previewFileReply);
-    if (p === '/api/clean') return res(200, cleanReply);
-    if (p === '/api/corpora') return res(200, corpusStore.list);
-    if (/\/parallel$/.test(p)) return res(200, { documents: 0, segments: 0, partners: [] });
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      const p = u.pathname;
+      if (p === '/api/corpora/1/documents' && method === 'POST') return res(202, { job_id: 9 });
+      if (p === '/api/corpora/1/documents') return res(200, []);
+      if (p === '/api/corpora/1/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, jobList.length > 1 ? jobList.shift()! : jobList[0]);
+      if (p === '/api/corpora/1/upload') return res(uploadReply.status, uploadReply.body);
+      if (p === '/api/preview-file') return res(200, previewFileReply);
+      if (p === '/api/clean') return res(200, cleanReply);
+      if (p === '/api/corpora') return res(200, corpusStore.list);
+      if (/\/parallel$/.test(p)) return res(200, { documents: 0, segments: 0, partners: [] });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -66,7 +96,8 @@ const open = () => {
 const jobCalls = () => calls.filter((c) => c.path === '/api/corpora/1/jobs');
 const uploads = () => calls.filter((c) => c.path === '/api/corpora/1/upload');
 const docPosts = () => calls.filter((c) => c.path === '/api/corpora/1/documents' && c.method === 'POST');
-const choose = (...files: File[]) => fireEvent.change(screen.getByLabelText('Documents to upload'), { target: { files } });
+const choose = (...files: File[]) =>
+  fireEvent.change(screen.getByLabelText('Documents to upload'), { target: { files } });
 
 describe('Upload files', () => {
   it('Upload is disabled and the summary asks for files until one is chosen', async () => {
@@ -98,11 +129,20 @@ describe('Upload files', () => {
 
   it('previews one file with the quality of its text before anything is added', async () => {
     previewFileReply = {
-      source: 'scan.pdf', title: 'scan', text: 'xqzt kjhs wvbn pfrm', warnings: ['The text of this PDF may be unreliable (quality 30/100, poor): garbled. Check the preview before adding it.'],
-      quality: { score: 30, level: 'poor', issues: [{ code: 'garbled', message: 'Many words have no vowels: the text looks garbled.' }] },
+      source: 'scan.pdf',
+      title: 'scan',
+      text: 'xqzt kjhs wvbn pfrm',
+      warnings: [
+        'The text of this PDF may be unreliable (quality 30/100, poor): garbled. Check the preview before adding it.',
+      ],
+      quality: {
+        score: 30,
+        level: 'poor',
+        issues: [{ code: 'garbled', message: 'Many words have no vowels: the text looks garbled.' }],
+      },
     };
     open();
-    expect(screen.getByRole('button', { name: 'Preview file' })).toBeDisabled();            // nothing chosen yet
+    expect(screen.getByRole('button', { name: 'Preview file' })).toBeDisabled(); // nothing chosen yet
     await choose(new File(['x'], 'scan.pdf'));
     await fireEvent.click(screen.getByRole('button', { name: 'Preview file' }));
     expect(await screen.findByText('Text quality: poor')).toBeInTheDocument();
@@ -112,7 +152,7 @@ describe('Upload files', () => {
     const c = calls.find((x) => x.path === '/api/preview-file')!;
     expect(c.params.get('corpus_id')).toBe('1');
     expect((c.body as FormData).get('file')).toBeInstanceOf(File);
-    expect(docPosts()).toHaveLength(0);   // nothing added
+    expect(docPosts()).toHaveLength(0); // nothing added
     // the text can be trimmed, then added as a file document (the bar's primary is now Add to corpus)
     expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull();
     await fireEvent.input(screen.getByLabelText('Text of the page'), { target: { value: 'texto limpio' } });
@@ -125,7 +165,13 @@ describe('Upload files', () => {
   });
 
   it('a good text shows the quality without raising an alert; preview needs exactly one file', async () => {
-    previewFileReply = { source: 'two.pdf', title: 'two', text: 'Una columna', warnings: [], quality: { score: 96, level: 'good', issues: [] } };
+    previewFileReply = {
+      source: 'two.pdf',
+      title: 'two',
+      text: 'Una columna',
+      warnings: [],
+      quality: { score: 96, level: 'good', issues: [] },
+    };
     open();
     await choose(new File(['x'], 'a.pdf'), new File(['y'], 'b.pdf'));
     expect(screen.getByRole('button', { name: 'Preview file' })).toBeDisabled();
@@ -137,9 +183,15 @@ describe('Upload files', () => {
 
   it('a file preview puts back removed lines without a site and adds with its line hashes', async () => {
     previewFileReply = {
-      source: 'two.pdf', title: 'two', text: 'Una columna', warnings: [],
-      removed: [{ step: 'page_furniture', lines: ['Página 1'] }], repaired: {},
-      raw: ['Página 1\nUna columna'], fmt: 'pdf', line_hashes: 'ff00',
+      source: 'two.pdf',
+      title: 'two',
+      text: 'Una columna',
+      warnings: [],
+      removed: [{ step: 'page_furniture', lines: ['Página 1'] }],
+      repaired: {},
+      raw: ['Página 1\nUna columna'],
+      fmt: 'pdf',
+      line_hashes: 'ff00',
     };
     open();
     await choose(new File(['x'], 'two.pdf'));
@@ -149,9 +201,14 @@ describe('Upload files', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Put back' }));
     await waitFor(() => expect(calls.filter((c) => c.path === '/api/clean')).toHaveLength(1));
     expect(calls.find((c) => c.path === '/api/clean')!.body).toEqual({
-      raw: ['Página 1\nUna columna'], fmt: 'pdf', corpus_id: 1, skip: ['page_furniture'],
+      raw: ['Página 1\nUna columna'],
+      fmt: 'pdf',
+      corpus_id: 1,
+      skip: ['page_furniture'],
     });
-    await waitFor(() => expect((screen.getByLabelText('Text of the page') as HTMLTextAreaElement).value).toBe('Página 1\nUna columna'));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Text of the page') as HTMLTextAreaElement).value).toBe('Página 1\nUna columna'),
+    );
     await fireEvent.click(screen.getByRole('button', { name: 'Add to corpus' }));
     await waitFor(() => expect(docPosts()).toHaveLength(1));
     expect(docPosts()[0].body).toMatchObject({ text: 'Página 1\nUna columna', line_hashes: 'ff00' });
@@ -159,10 +216,16 @@ describe('Upload files', () => {
 
   it('Put back on a PDF shows the quality of the new text', async () => {
     previewFileReply = {
-      source: 'two.pdf', title: 'two', text: 'Una columna', warnings: [],
+      source: 'two.pdf',
+      title: 'two',
+      text: 'Una columna',
+      warnings: [],
       quality: { score: 96, level: 'good', issues: [] },
-      removed: [{ step: 'page_furniture', lines: ['Página 1'] }], repaired: {},
-      raw: ['Página 1\nUna columna'], fmt: 'pdf', line_hashes: '',
+      removed: [{ step: 'page_furniture', lines: ['Página 1'] }],
+      repaired: {},
+      raw: ['Página 1\nUna columna'],
+      fmt: 'pdf',
+      line_hashes: '',
     };
     cleanReply = { ...cleanReply, quality: { score: 70, level: 'fair', issues: [] } };
     open();
@@ -187,7 +250,10 @@ describe('Upload files', () => {
   it('uploading two files calls /upload once with both, starts job polling and goes to the list', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open();
-    jobList = [[job(7, 'running'), job(8, 'queued')], [job(7, 'done'), job(8, 'done')]];
+    jobList = [
+      [job(7, 'running'), job(8, 'queued')],
+      [job(7, 'done'), job(8, 'done')],
+    ];
     const before = jobCalls().length;
     await choose(new File(['hola'], 'a.txt', { type: 'text/plain' }), new File(['x'], 'b.docx'));
     await fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
@@ -206,7 +272,9 @@ describe('Upload files', () => {
   it('sends the metadata and the spreadsheet columns, and keeps the metadata afterwards', async () => {
     open();
     await fireEvent.input(screen.getByLabelText('Tags'), { target: { value: 'law' } });
-    await fireEvent.input(screen.getByLabelText('Spreadsheet columns to import (optional)'), { target: { value: '2,4' } });
+    await fireEvent.input(screen.getByLabelText('Spreadsheet columns to import (optional)'), {
+      target: { value: '2,4' },
+    });
     await choose(new File(['x'], 'a.txt'));
     await fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     await waitFor(() => expect(uploads()).toHaveLength(1));
@@ -222,7 +290,9 @@ describe('Upload files', () => {
     uploadReply = { status: 413, body: { detail: 'Too many files in one upload (limit 50)' } };
     await choose(new File(['x'], 'a.txt'));
     await fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    await waitFor(() => expect(messages.current).toEqual({ text: 'Too many files in one upload (limit 50)', kind: 'err' }));
+    await waitFor(() =>
+      expect(messages.current).toEqual({ text: 'Too many files in one upload (limit 50)', kind: 'err' }),
+    );
     expect(route.screen).toBe('sources-add');
     expect(draft.files.map((f) => f.name)).toEqual(['a.txt']);
     expect(screen.getByText('a.txt')).toBeInTheDocument();
@@ -230,9 +300,20 @@ describe('Upload files', () => {
 
   it('reports files the server rejected', async () => {
     open();
-    uploadReply = { status: 202, body: [{ file: 'a.txt', ok: true, job_id: 7 }, { file: 'big.pdf', ok: false, error: 'File is larger than 25 MB' }] };
+    uploadReply = {
+      status: 202,
+      body: [
+        { file: 'a.txt', ok: true, job_id: 7 },
+        { file: 'big.pdf', ok: false, error: 'File is larger than 25 MB' },
+      ],
+    };
     await choose(new File(['x'], 'a.txt'));
     await fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    await waitFor(() => expect(messages.current).toEqual({ text: '1 queued; rejected: big.pdf (File is larger than 25 MB)', kind: 'err' }));
+    await waitFor(() =>
+      expect(messages.current).toEqual({
+        text: '1 queued; rejected: big.pdf (File is larger than 25 MB)',
+        kind: 'err',
+      }),
+    );
   });
 });

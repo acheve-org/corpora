@@ -4,8 +4,26 @@ import CheckText from '../src/screens/CheckText.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 
 // The two sides of an es → it project.
-const SOURCE = { id: 7, name: 'Acme · source', lang: 'es', project_id: 3, is_reference: 0, role: 'source', docs: 1, tokens: 10 };
-const TARGET = { id: 8, name: 'Acme · target', lang: 'it', project_id: 3, is_reference: 0, role: 'target', docs: 1, tokens: 10 };
+const SOURCE = {
+  id: 7,
+  name: 'Acme · source',
+  lang: 'es',
+  project_id: 3,
+  is_reference: 0,
+  role: 'source',
+  docs: 1,
+  tokens: 10,
+};
+const TARGET = {
+  id: 8,
+  name: 'Acme · target',
+  lang: 'it',
+  project_id: 3,
+  is_reference: 0,
+  role: 'target',
+  docs: 1,
+  tokens: 10,
+};
 
 describe('CheckText', () => {
   let calls: { url: string; body: Record<string, unknown> }[];
@@ -14,17 +32,46 @@ describe('CheckText', () => {
     corpusStore.list = [SOURCE, TARGET] as never;
     corpusStore.currentId = 7;
     corpusStore.loaded = true;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, body: JSON.parse(String(init?.body)) });
-      return new Response(JSON.stringify({
-        lang: 'it',
-        lines: [{ text: 'Il contratto e l’accordo.', marks: [
-          { start: 3, end: 12, kind: 'term', term: 'contratto', of: 'contrato', translations: [], forbidden: [], ids: [1] },
-          { start: 17, end: 24, kind: 'forbidden', term: 'accordo', of: 'contrato', translations: ['contratto'], forbidden: [], ids: [2] },
-        ] }],
-        summary: { hits: 1, forbidden: 1 },
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, body: JSON.parse(String(init?.body)) });
+        return new Response(
+          JSON.stringify({
+            lang: 'it',
+            lines: [
+              {
+                text: 'Il contratto e l’accordo.',
+                marks: [
+                  {
+                    start: 3,
+                    end: 12,
+                    kind: 'term',
+                    term: 'contratto',
+                    of: 'contrato',
+                    translations: [],
+                    forbidden: [],
+                    ids: [1],
+                  },
+                  {
+                    start: 17,
+                    end: 24,
+                    kind: 'forbidden',
+                    term: 'accordo',
+                    of: 'contrato',
+                    translations: ['contratto'],
+                    forbidden: [],
+                    ids: [2],
+                  },
+                ],
+              },
+            ],
+            summary: { hits: 1, forbidden: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }),
+    );
   });
   afterEach(() => {
     vi.unstubAllGlobals();

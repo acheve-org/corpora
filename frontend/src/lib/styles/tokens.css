@@ -62,7 +62,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --bg: #1f2b2b;
   --surface: #283636;
   --panel: #243131;

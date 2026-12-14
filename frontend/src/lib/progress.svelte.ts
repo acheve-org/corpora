@@ -92,7 +92,10 @@ export function watchProgress(): () => void {
       const project = projectId();
       if (project === null) return;
       const sides = corpusStore.list.filter((c) => c.project_id === project && c.role);
-      const docs = sides.map((c) => `${c.role}:${c.docs}:${c.tokens}`).sort().join(',');
+      const docs = sides
+        .map((c) => `${c.role}:${c.docs}:${c.tokens}`)
+        .sort()
+        .join(',');
       if (lastDocs !== null && docs !== lastDocs) reloadProjects().catch(() => {});
       lastDocs = docs;
     });

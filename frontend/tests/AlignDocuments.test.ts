@@ -5,14 +5,21 @@ import { corpusStore } from '../src/lib/corpus.svelte';
 import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 
-interface Call { method: string; path: string; search?: string; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  search?: string;
+  body?: unknown;
+}
 let calls: Call[];
 let languages: Record<string, string> | null;
 const apiCalls = () => calls.filter((c) => c.path !== '/api/languages');
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
 const proposal = {
-  title: 'contrato', source_lang: 'es', target_lang: 'it',
+  title: 'contrato',
+  source_lang: 'es',
+  target_lang: 'it',
   links: [
     { src: ['Uno.'], tgt: ['Uno it.'], type: '1:1', confidence: 0.9, low: false },
     { src: ['Dos.'], tgt: ['Dos a.', 'Dos b.'], type: '1:2', confidence: 0.05, low: true },
@@ -30,16 +37,24 @@ beforeEach(() => {
   ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method: init?.method ?? 'GET', path: u.pathname, search: u.search, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    if (u.pathname === '/api/languages' && languages) return res(200, languages);
-    if (u.pathname === '/api/corpora/1/align/propose') return res(200, proposal);
-    if (u.pathname === '/api/corpora/1/align/confirm') return res(202, { job_id: 5 });
-    if (/\/jobs$/.test(u.pathname)) return res(200, []);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method: init?.method ?? 'GET',
+        path: u.pathname,
+        search: u.search,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      if (u.pathname === '/api/languages' && languages) return res(200, languages);
+      if (u.pathname === '/api/corpora/1/align/propose') return res(200, proposal);
+      if (u.pathname === '/api/corpora/1/align/confirm') return res(202, { job_id: 5 });
+      if (/\/jobs$/.test(u.pathname)) return res(200, []);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -61,7 +76,10 @@ async function propose() {
 describe('AlignDocuments', () => {
   it('asks for the translation language when several others are set up, and sends it', async () => {
     languages = { es: 'Spanish', it: 'Italian', fr: 'French' };
-    corpusStore.list = [...corpusStore.list, { id: 3, name: 'FR', lang: 'fr', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 } as never];
+    corpusStore.list = [
+      ...corpusStore.list,
+      { id: 3, name: 'FR', lang: 'fr', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 } as never,
+    ];
     render(AlignDocuments);
     const pick = await screen.findByLabelText('Language of the translation');
     await fireEvent.change(pick, { target: { value: 'fr' } });
@@ -73,7 +91,10 @@ describe('AlignDocuments', () => {
     expect(apiCalls()[0].search).toBe('?target_lang=fr');
     await fireEvent.click(screen.getByRole('button', { name: 'Confirm and import' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/api/corpora/1/align/confirm')).toBe(true));
-    expect((calls.find((c) => c.path === '/api/corpora/1/align/confirm')!.body as { partner_corpus_id: number }).partner_corpus_id).toBe(3);
+    expect(
+      (calls.find((c) => c.path === '/api/corpora/1/align/confirm')!.body as { partner_corpus_id: number })
+        .partner_corpus_id,
+    ).toBe(3);
   });
 
   it('shows no language choice with exactly two languages', async () => {
@@ -112,7 +133,9 @@ describe('AlignDocuments', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Confirm and import' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/api/corpora/1/align/confirm')).toBe(true));
     const body = calls.find((c) => c.path === '/api/corpora/1/align/confirm')!.body as {
-      links: { src: string[]; tgt: string[]; low: boolean }[]; partner_corpus_id: number; title: string;
+      links: { src: string[]; tgt: string[]; low: boolean }[];
+      partner_corpus_id: number;
+      title: string;
     };
     expect(body.links).toEqual([{ src: ['Uno.', 'Dos.'], tgt: ['Uno it.', 'Dos a.', 'Dos b.'], low: false }]);
     expect(body.partner_corpus_id).toBe(2);

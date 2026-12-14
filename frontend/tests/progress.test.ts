@@ -8,7 +8,14 @@ import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
 const corpus = (id: number, project_id: number | null, role: Corpus['role']): Corpus => ({
-  id, name: `c${id}`, lang: 'es', project_id, is_reference: 0, role, docs: 0, tokens: 0,
+  id,
+  name: `c${id}`,
+  lang: 'es',
+  project_id,
+  is_reference: 0,
+  role,
+  docs: 0,
+  tokens: 0,
 });
 
 function api(routes: Record<string, unknown>, fail: string[] = []) {
@@ -147,14 +154,22 @@ describe('noteWorklist', () => {
   it('during a reload, keeps the bench total', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
-      const path = String(u).split('?')[0];
-      if (path === '/api/projects/7/translations/progress') {
-        await gate;
-        return { ok: true, status: 200, statusText: 'OK', json: async () => ({ settled: 1, total: 9 }) };
-      }
-      return { ok: true, status: 200, statusText: 'OK', json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }] };
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: string) => {
+        const path = String(u).split('?')[0];
+        if (path === '/api/projects/7/translations/progress') {
+          await gate;
+          return { ok: true, status: 200, statusText: 'OK', json: async () => ({ settled: 1, total: 9 }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }],
+        };
+      }),
+    );
     const loading = reloadProgress();
     noteWorklist(7, 9, ['rinvio']);
     release();

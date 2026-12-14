@@ -19,7 +19,8 @@
   }
   let { open = $bindable(), id, title, onclose, returnFocus, focusOnOpen = true, children, footer }: Props = $props();
 
-  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   let body: HTMLElement | undefined = $state();
   let heading: HTMLElement | undefined = $state();

@@ -36,7 +36,9 @@ test.skip('aligned texts: import a two-column file, then search source + target'
 });
 
 // Skipped: aligned texts are hidden in this version; see docs/aligned-texts.md.
-test.skip('segment lookup: a segment with one word changed finds its stored match and translation', async ({ page }) => {
+test.skip('segment lookup: a segment with one word changed finds its stored match and translation', async ({
+  page,
+}) => {
   await startProject(page, 'Memoria');
   await page.getByRole('link', { name: '+ Add documents' }).click();
   await page.getByRole('tab', { name: 'Aligned texts' }).click();
@@ -61,8 +63,18 @@ test('related terms: words that keep similar company, learned from the corpus', 
   await startProject(page, 'Animales');
   const animals = ['perro', 'gato', 'caballo', 'conejo'];
   const things = ['coche', 'camión', 'autobús', 'furgón'];
-  const withAnimals = ['come carne fresca', 'duerme cerca del jardín', 'tiene mucho pelo suave', 'corre por el campo verde'];
-  const withThings = ['tiene cuatro ruedas grandes', 'consume mucha gasolina cara', 'circula por la carretera ancha', 'necesita un motor potente'];
+  const withAnimals = [
+    'come carne fresca',
+    'duerme cerca del jardín',
+    'tiene mucho pelo suave',
+    'corre por el campo verde',
+  ];
+  const withThings = [
+    'tiene cuatro ruedas grandes',
+    'consume mucha gasolina cara',
+    'circula por la carretera ancha',
+    'necesita un motor potente',
+  ];
   // independent choices of subject and context (a small deterministic generator), so words of one kind share contexts
   let seed = 12345;
   const next = (n: number) => {
@@ -83,7 +95,7 @@ test('related terms: words that keep similar company, learned from the corpus', 
   await expect(page.getByText(/Related terms \(statistical\)/)).toBeVisible();
   const rows = page.locator('[role="row"].body');
   await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-  const top = (await rows.allTextContents()).slice(0, 6).join(' ');      // the nearest few; the long tail has everything
+  const top = (await rows.allTextContents()).slice(0, 6).join(' '); // the nearest few; the long tail has everything
   expect(top).toContain('perro');
   expect(top).not.toMatch(/coche|camión|autobús|furgón/);
 });

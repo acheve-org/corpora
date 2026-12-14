@@ -3,18 +3,12 @@ import { findRanges, mergeRanges } from '../src/lib/highlight';
 
 describe('findRanges', () => {
   it('finds a literal phrase', () => {
-    expect(findRanges('El parque eólico', ['parque eólico'], 'query')).toEqual([
-      { start: 3, end: 16, kind: 'query' },
-    ]);
+    expect(findRanges('El parque eólico', ['parque eólico'], 'query')).toEqual([{ start: 3, end: 16, kind: 'query' }]);
   });
 
   it('treats regex metacharacters literally and never throws', () => {
-    expect(findRanges('uso de c++ y (a|b) aquí', ['c++'], 'query')).toEqual([
-      { start: 7, end: 10, kind: 'query' },
-    ]);
-    expect(findRanges('uso de c++ y (a|b) aquí', ['(a|b)'], 'query')).toEqual([
-      { start: 13, end: 18, kind: 'query' },
-    ]);
+    expect(findRanges('uso de c++ y (a|b) aquí', ['c++'], 'query')).toEqual([{ start: 7, end: 10, kind: 'query' }]);
+    expect(findRanges('uso de c++ y (a|b) aquí', ['(a|b)'], 'query')).toEqual([{ start: 13, end: 18, kind: 'query' }]);
     expect(() => findRanges('x', ['[', '\\', '*', '(', '?'], 'query')).not.toThrow();
     expect(findRanges('a', ['(a|b)'], 'query')).toEqual([]);
   });
@@ -88,7 +82,7 @@ describe('mergeRanges', () => {
     const kinds = ['equiv', 'term', 'query', 'forbidden'] as const;
     const prio = { equiv: 0, term: 1, query: 2, forbidden: 3 };
     let seed = 7;
-    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     for (let round = 0; round < 20; round++) {
       const rs = Array.from({ length: 60 }, () => {
         const start = Math.floor(rnd() * 100);

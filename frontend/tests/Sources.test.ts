@@ -10,20 +10,54 @@ import { __setViewportForTests } from '../src/lib/viewport.svelte';
 import type { Doc, Job } from '../src/lib/types';
 
 const doc = (id: number, over: Partial<Doc> = {}): Doc => ({
-  id, title: `Doc ${id}`, source: `https://example.org/${id}`, kind: 'url', text_type: 'contract',
-  doc_date: '2024', author: '', n_tokens: 1000 * id, pipeline: 'es_core_news_sm-3.8', lang_check: 'ok',
+  id,
+  title: `Doc ${id}`,
+  source: `https://example.org/${id}`,
+  kind: 'url',
+  text_type: 'contract',
+  doc_date: '2024',
+  author: '',
+  n_tokens: 1000 * id,
+  pipeline: 'es_core_news_sm-3.8',
+  lang_check: 'ok',
   // Lower ids are newer, so the default order (Added, newest first) lists Doc 1 first.
-  added: `2026-01-${String(28 - id).padStart(2, '0')} 10:00:00`, segmented: 0, pair_doc_id: null, chars: 5000, tags: ['legal'],
-  stale: false, ...over,
+  added: `2026-01-${String(28 - id).padStart(2, '0')} 10:00:00`,
+  segmented: 0,
+  pair_doc_id: null,
+  chars: 5000,
+  tags: ['legal'],
+  stale: false,
+  ...over,
 });
 const job = (id: number, status: string, over: Partial<Job> = {}): Job => ({
-  id, corpus_id: 1, kind: 'import', label: `job${id}`, status, progress: 0.5, error: '', code: '', result: {}, ...over,
+  id,
+  corpus_id: 1,
+  kind: 'import',
+  label: `job${id}`,
+  status,
+  progress: 0.5,
+  error: '',
+  code: '',
+  result: {},
+  ...over,
 });
 const corpus = (id: number, lang = 'es', project_id: number | null = null) => ({
-  id, name: `C${id}`, lang, project_id, is_reference: 0, role: null, docs: 2, tokens: 10,
+  id,
+  name: `C${id}`,
+  lang,
+  project_id,
+  is_reference: 0,
+  role: null,
+  docs: 2,
+  tokens: 10,
 });
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let docs: { status: number; body: unknown };
 let jobList: Job[][];
@@ -31,7 +65,11 @@ let uploadReply: { status: number; body: unknown };
 let previewFileReply: Record<string, unknown>;
 let partners: unknown[];
 let docsGate: Promise<void> | null;
-let discovered: { links: { url: string; text: string; same_host: boolean }[]; max_per_request: number; truncated: boolean };
+let discovered: {
+  links: { url: string; text: string; same_host: boolean }[];
+  max_per_request: number;
+  truncated: boolean;
+};
 let urlsReply: ((body: { urls: string[] }, n: number) => { status: number; body: unknown }) | null;
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
@@ -44,63 +82,86 @@ beforeEach(() => {
   discovered = { links: [], max_per_request: 20, truncated: false };
   docs = { status: 200, body: [doc(1), doc(2, { tags: [], text_type: 'manual' })] };
   jobList = [[]];
-  uploadReply = { status: 202, body: [{ file: 'a.txt', ok: true, job_id: 7 }, { file: 'b.docx', ok: true, job_id: 8 }] };
+  uploadReply = {
+    status: 202,
+    body: [
+      { file: 'a.txt', ok: true, job_id: 7 },
+      { file: 'b.docx', ok: true, job_id: 8 },
+    ],
+  };
   previewFileReply = { source: 'two.pdf', title: 'two', text: 'La primera columna\nLa segunda columna', warnings: [] };
   corpusStore.list = [corpus(1), corpus(2, 'it')];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    const body = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body });
-    const p = u.pathname;
-    if (p === '/api/corpora/1/documents' && method === 'GET') {
-      if (docsGate) await docsGate;
-      return res(docs.status, docs.body);
-    }
-    if (p === '/api/corpora/1/documents' && method === 'POST') return res(202, { job_id: 9 });
-    if (p === '/api/corpora/1/facets') return res(200, { tags: [{ tag: 'legal', docs: 1 }], text_types: [{ text_type: 'contract', docs: 1 }], date_min: '', date_max: '' });
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) {
-      const b = jobList.length > 1 ? jobList.shift()! : jobList[0];
-      return res(200, b);
-    }
-    if (p === '/api/corpora/1/upload') return res(uploadReply.status, uploadReply.body);
-    if (p === '/api/discover-links') return res(200, { url: 'https://news.example/', title: 'News', ...discovered });
-    if (p === '/api/corpora/1/urls' && urlsReply) {
-      const r = urlsReply(body as { urls: string[] }, calls.filter((c) => c.path === '/api/corpora/1/urls').length);
-      return res(r.status, r.body);
-    }
-    if (p === '/api/preview-file') return res(200, previewFileReply);
-    if (p === '/api/corpora/1/urls') {
-      return res(202, [
-        { url: 'ftp://x.example/', ok: false, error: 'Not an http(s) address' },
-        { url: 'https://a.example/1', ok: true, job_id: 31 },
-      ]);
-    }
-    if (p === '/api/jobs/5/resolve') return res(202, { job_id: 20 });
-    if (p === '/api/corpora/1/near-duplicates') {
-      return res(200, {
-        threshold: Number(u.searchParams.get('threshold')), documents: 2, fingerprinted_now: 0,
-        pairs: [{ a: { id: 1, title: 'Doc 1', source: '', added: '2026-01-01', n_tokens: 1000 },
-                  b: { id: 2, title: 'Doc 2', source: '', added: '2026-01-02', n_tokens: 990 }, similarity: 0.93 }],
-      });
-    }
-    if (p === '/api/corpora/1/aligned-partners') return res(200, partners);
-    if (p === '/api/corpora/1/reannotate') return res(202, { job_id: 12 });
-    if (p === '/api/documents' && method === 'PATCH') return res(200, { updated: (body as { ids: number[] }).ids.length });
-    if (p === '/api/documents/delete') return res(200, { deleted: (body as { ids: number[] }).ids.length });
-    if (/^\/api\/documents\/\d+$/.test(p)) return method === 'DELETE' ? res(204, null) : res(200, { ok: true });
-    if (p === '/api/corpora/1' && method === 'PATCH') return res(200, { ok: true });
-    if (p === '/api/corpora/2/documents') return res(200, []);
-    if (p === '/api/corpora/2/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (p === '/api/corpora') return res(200, corpusStore.list);
-    if (/\/parallel$/.test(p)) return res(200, { documents: 0, segments: 0, partners: [] });
-    if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }]);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      const body = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      calls.push({ method, path: u.pathname, params: u.searchParams, body });
+      const p = u.pathname;
+      if (p === '/api/corpora/1/documents' && method === 'GET') {
+        if (docsGate) await docsGate;
+        return res(docs.status, docs.body);
+      }
+      if (p === '/api/corpora/1/documents' && method === 'POST') return res(202, { job_id: 9 });
+      if (p === '/api/corpora/1/facets')
+        return res(200, {
+          tags: [{ tag: 'legal', docs: 1 }],
+          text_types: [{ text_type: 'contract', docs: 1 }],
+          date_min: '',
+          date_max: '',
+        });
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) {
+        const b = jobList.length > 1 ? jobList.shift()! : jobList[0];
+        return res(200, b);
+      }
+      if (p === '/api/corpora/1/upload') return res(uploadReply.status, uploadReply.body);
+      if (p === '/api/discover-links') return res(200, { url: 'https://news.example/', title: 'News', ...discovered });
+      if (p === '/api/corpora/1/urls' && urlsReply) {
+        const r = urlsReply(body as { urls: string[] }, calls.filter((c) => c.path === '/api/corpora/1/urls').length);
+        return res(r.status, r.body);
+      }
+      if (p === '/api/preview-file') return res(200, previewFileReply);
+      if (p === '/api/corpora/1/urls') {
+        return res(202, [
+          { url: 'ftp://x.example/', ok: false, error: 'Not an http(s) address' },
+          { url: 'https://a.example/1', ok: true, job_id: 31 },
+        ]);
+      }
+      if (p === '/api/jobs/5/resolve') return res(202, { job_id: 20 });
+      if (p === '/api/corpora/1/near-duplicates') {
+        return res(200, {
+          threshold: Number(u.searchParams.get('threshold')),
+          documents: 2,
+          fingerprinted_now: 0,
+          pairs: [
+            {
+              a: { id: 1, title: 'Doc 1', source: '', added: '2026-01-01', n_tokens: 1000 },
+              b: { id: 2, title: 'Doc 2', source: '', added: '2026-01-02', n_tokens: 990 },
+              similarity: 0.93,
+            },
+          ],
+        });
+      }
+      if (p === '/api/corpora/1/aligned-partners') return res(200, partners);
+      if (p === '/api/corpora/1/reannotate') return res(202, { job_id: 12 });
+      if (p === '/api/documents' && method === 'PATCH')
+        return res(200, { updated: (body as { ids: number[] }).ids.length });
+      if (p === '/api/documents/delete') return res(200, { deleted: (body as { ids: number[] }).ids.length });
+      if (/^\/api\/documents\/\d+$/.test(p)) return method === 'DELETE' ? res(204, null) : res(200, { ok: true });
+      if (p === '/api/corpora/1' && method === 'PATCH') return res(200, { ok: true });
+      if (p === '/api/corpora/2/documents') return res(200, []);
+      if (p === '/api/corpora/2/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (p === '/api/corpora') return res(200, corpusStore.list);
+      if (/\/parallel$/.test(p)) return res(200, { documents: 0, segments: 0, partners: [] });
+      if (p === '/api/projects') return res(200, [{ id: 7, name: 'Acme', corpora: 0, trashed: 0, terms: 0 }]);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -153,7 +214,10 @@ describe('Sources', () => {
 
   it('in a project, heads the list with what the documents are: side, language and purpose', async () => {
     projectStore.list = [project()];
-    corpusStore.list = [{ ...corpus(1, 'es', 7), role: 'source' }, { ...corpus(2, 'it', 7), role: 'target' }];
+    corpusStore.list = [
+      { ...corpus(1, 'es', 7), role: 'source' },
+      { ...corpus(2, 'it', 7), role: 'target' },
+    ];
     await ready();
     const about = screen.getByTestId('docs-about');
     expect(within(about).getByRole('heading', { name: 'Texts to translate' })).toBeInTheDocument();
@@ -395,8 +459,14 @@ describe('Sources', () => {
       const dlg = screen.getByRole('dialog', { name: 'Document details' });
       const tags = within(dlg).getByLabelText('Tags');
       const types = within(dlg).getByLabelText('Text type');
-      await waitFor(() => expect(document.getElementById(tags.getAttribute('list')!)?.querySelector('option[value="legal"]')).not.toBeNull());
-      expect(document.getElementById(types.getAttribute('list')!)?.querySelector('option[value="contract"]')).not.toBeNull();
+      await waitFor(() =>
+        expect(
+          document.getElementById(tags.getAttribute('list')!)?.querySelector('option[value="legal"]'),
+        ).not.toBeNull(),
+      );
+      expect(
+        document.getElementById(types.getAttribute('list')!)?.querySelector('option[value="contract"]'),
+      ).not.toBeNull();
     });
 
     it('from 640px, selecting with the keyboard opens the panel but keeps focus in the table, so Enter edits', async () => {
@@ -488,7 +558,7 @@ describe('Sources', () => {
       jobList = [[job(7, 'done'), job(8, 'running'), job(9, 'queued')]];
       await ready();
       const chip = await screen.findByRole('button', { name: 'Importing 1 of 3' });
-      expect(screen.queryByText('job8')).toBeNull();   // no list above the table any more
+      expect(screen.queryByText('job8')).toBeNull(); // no list above the table any more
       await fireEvent.click(chip);
       const pop = screen.getByRole('dialog', { name: 'Background jobs' });
       expect(within(pop).getByText('job8')).toBeInTheDocument();
@@ -523,8 +593,14 @@ describe('Sources', () => {
   });
 
   it('shows when each document was added and lists the newest first', async () => {
-    docs = { status: 200, body: [doc(1, { added: '2026-01-01 08:00:00' }), doc(2, { added: '2026-03-01 08:00:00' }),
-                                 doc(3, { added: '2026-02-01 08:00:00' })] };
+    docs = {
+      status: 200,
+      body: [
+        doc(1, { added: '2026-01-01 08:00:00' }),
+        doc(2, { added: '2026-03-01 08:00:00' }),
+        doc(3, { added: '2026-02-01 08:00:00' }),
+      ],
+    };
     render(Sources);
     await waitFor(() => expect(bodyRows().length).toBe(3));
     const added = screen.getByRole('columnheader', { name: /Added/ });
@@ -534,15 +610,32 @@ describe('Sources', () => {
 
   describe('near-duplicates', () => {
     const held = job(5, 'error', {
-      code: 'near_duplicate', error: 'Very similar', progress: 1,
-      result: { matches: [{ id: 1, title: 'Contract v1', source: '', added: '2026-01-01', similarity: 0.93, units: 12, shared_units: 11,
-                            changed: ['A new clause replaces the old one.'] }] },
+      code: 'near_duplicate',
+      error: 'Very similar',
+      progress: 1,
+      result: {
+        matches: [
+          {
+            id: 1,
+            title: 'Contract v1',
+            source: '',
+            added: '2026-01-01',
+            similarity: 0.93,
+            units: 12,
+            shared_units: 11,
+            changed: ['A new clause replaces the old one.'],
+          },
+        ],
+      },
     });
 
     it('shows what overlaps in a held import and sends the decision', async () => {
-      jobList = [[held]];   // the job log of the list shows the held import found on load
+      jobList = [[held]]; // the job log of the list shows the held import found on load
       await ready();
-      expect(await screen.findByRole('button', { name: '1 needs a decision' })).toHaveAttribute('aria-expanded', 'true');
+      expect(await screen.findByRole('button', { name: '1 needs a decision' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
       expect(await screen.findByText('“Contract v1” — 93% alike')).toBeInTheDocument();
       expect(screen.getByText('11 of 12 paragraphs also appear there.')).toBeInTheDocument();
       expect(screen.getByText('A new clause replaces the old one.')).toBeInTheDocument();

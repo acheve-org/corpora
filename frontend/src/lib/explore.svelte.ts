@@ -47,7 +47,10 @@ export function useRunner(o: RunnerOptions) {
    * `load` fetches for the current corpus, `apply` stores a response that is still the
    * newest (and may call `go()` to persist the options: only a run that worked reaches it). Previous results stay in place while loading and after a failure.
    */
-  async function exec<T>(load: (corpusId: number) => Promise<T>, apply: (r: T, corpusId: number) => void): Promise<void> {
+  async function exec<T>(
+    load: (corpusId: number) => Promise<T>,
+    apply: (r: T, corpusId: number) => void,
+  ): Promise<void> {
     const id = corpusStore.currentId;
     if (id === null) {
       messages.say(t('corpus.selectFirst'), 'err');

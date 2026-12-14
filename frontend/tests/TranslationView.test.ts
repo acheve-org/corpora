@@ -12,17 +12,40 @@ import type { Term } from '../src/lib/types';
 import { project } from './fixtures';
 
 const row = (id: number, concept_id: number, src_term: string, tgt_term: string, status = 'candidate'): Term => ({
-  id, concept_id, project_id: 7, project: 'Acme', src_lang: 'es', tgt_lang: 'it', src_term, tgt_term, pos: '', status,
-  domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '', origin: 'manual',
+  id,
+  concept_id,
+  project_id: 7,
+  project: 'Acme',
+  src_lang: 'es',
+  tgt_lang: 'it',
+  src_term,
+  tgt_term,
+  pos: '',
+  status,
+  domain: '',
+  definition: '',
+  notes: '',
+  context: '',
+  context_source: '',
+  tgt_context: '',
+  origin: 'manual',
   updated: '2026-01-01',
 });
 const base = () => [
-  row(1, 10, 'vivienda', 'abitazione', 'approved'), row(2, 10, 'domicilio', 'abitazione', 'approved'),
-  row(3, 11, 'seguro', 'protezione'), row(4, 12, 'protección', 'Protezione', 'approved'),
-  row(5, 11, 'seguro', 'assicurazione'), row(6, 13, 'arnés', ''),
+  row(1, 10, 'vivienda', 'abitazione', 'approved'),
+  row(2, 10, 'domicilio', 'abitazione', 'approved'),
+  row(3, 11, 'seguro', 'protezione'),
+  row(4, 12, 'protección', 'Protezione', 'approved'),
+  row(5, 11, 'seguro', 'assicurazione'),
+  row(6, 13, 'arnés', ''),
 ];
 
-interface Call { method: string; path: string; body?: Record<string, unknown>; q: string | null }
+interface Call {
+  method: string;
+  path: string;
+  body?: Record<string, unknown>;
+  q: string | null;
+}
 let calls: Call[];
 let rows: Term[];
 let compareStatus: number;
@@ -30,11 +53,20 @@ let refused: string; // a comparison with this translation fails
 let inTexts: Record<number, number>; // source hits by concept
 
 const res = (status: number, body: unknown) => ({
-  ok: status < 400, status, statusText: 'x', json: async () => body,
+  ok: status < 400,
+  status,
+  statusText: 'x',
+  json: async () => body,
 });
 const measure = (candidate: string) => ({
-  candidate, base_form: candidate.toLowerCase(), hits: candidate === 'assicurazione' ? 0 : 57, per_million: 1, docs: 19,
-  total_docs: 41, share: 1, domain: 'domain',
+  candidate,
+  base_form: candidate.toLowerCase(),
+  hits: candidate === 'assicurazione' ? 0 : 57,
+  per_million: 1,
+  docs: 19,
+  total_docs: 41,
+  share: 1,
+  domain: 'domain',
 });
 
 beforeEach(() => {
@@ -44,58 +76,75 @@ beforeEach(() => {
   refused = '';
   inTexts = { 11: 3, 12: 2 };
   corpusStore.list = [1, 2].map((id) => ({
-    id, name: `C${id}`, lang: id === 1 ? 'es' : 'it', project_id: 7, is_reference: 0,
-    role: id === 1 ? ('source' as const) : ('target' as const), docs: 1, tokens: 10,
+    id,
+    name: `C${id}`,
+    lang: id === 1 ? 'es' : 'it',
+    project_id: 7,
+    is_reference: 0,
+    role: id === 1 ? ('source' as const) : ('target' as const),
+    docs: 1,
+    tokens: 10,
   }));
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   projectStore.list = [project({ id: 7 })];
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const { pathname: p, searchParams } = new URL(url, 'http://x');
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, path: p, body, q: searchParams.get('q') });
-    if (p === '/api/terms') return res(200, rows);
-    if (p === '/api/projects/7/translations') {
-      const items = Object.entries(inTexts).map(([id, n]) => ({ concept_id: Number(id), source_hits: n, source_docs: 1 }));
-      return res(200, { settled: 2, total: 4, items });
-    }
-    const asked = p.match(/^\/api\/projects\/7\/translations\/(\d+)\/source-queries$/);
-    if (asked) {
-      const term = asked[1] === '11' ? 'seguro' : 'protección';
-      return res(200, { queries: [{ term, query: term, hits: inTexts[Number(asked[1])] }] });
-    }
-    if (p === '/api/corpora/2/examples') return res(200, [{ sentence: 'La protezione è disponibile.', doc: 'a.txt', doc_id: 1 }]);
-    if (p === '/api/corpora/1/concordance') {
-      const node = searchParams.get('q');
-      return res(200, { total: 3, lines: [{ doc_id: 1, pos: 4, doc: 'b.txt', left: 'el', node, right: 'cubre' }] });
-    }
-    if (p === '/api/projects/7/compare') {
-      if ((body.candidates as string[]).includes(refused)) return res(500, { detail: 'compare broke' });
-      return compareStatus < 400
-        ? res(200, { rows: (body.candidates as string[]).map(measure) })
-        : res(compareStatus, { detail: 'compare broke' });
-    }
-    if (p === '/api/corpora/2/concordance') {
-      return res(200, { total: 57, lines: [{ doc_id: 1, pos: 4, doc: 'a.txt', left: 'la prima', node: 'protezione', right: 'disponibile' }] });
-    }
-    const one = p.match(/^\/api\/projects\/7\/translations\/(\d+)\/candidates\/(\d+)$/);
-    if (one && method === 'PATCH') {
-      rows = rows.map((r) => (r.id === Number(one[2]) ? { ...r, status: body.status as string } : r));
-      return res(200, { candidates: [] });
-    }
-    if (one && method === 'DELETE') {
-      rows = rows.filter((r) => r.id !== Number(one[2]));
-      return res(200, {});
-    }
-    if (p === '/api/projects/7/translations/11/join') {
-      rows = rows.map((r) => (r.concept_id === 12 ? { ...r, concept_id: 11 } : r));
-      return res(200, { concept_id: 11, added_id: null, clashes: [], undo: [{ id: 4, concept_id: 12 }] });
-    }
-    if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const { pathname: p, searchParams } = new URL(url, 'http://x');
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, path: p, body, q: searchParams.get('q') });
+      if (p === '/api/terms') return res(200, rows);
+      if (p === '/api/projects/7/translations') {
+        const items = Object.entries(inTexts).map(([id, n]) => ({
+          concept_id: Number(id),
+          source_hits: n,
+          source_docs: 1,
+        }));
+        return res(200, { settled: 2, total: 4, items });
+      }
+      const asked = p.match(/^\/api\/projects\/7\/translations\/(\d+)\/source-queries$/);
+      if (asked) {
+        const term = asked[1] === '11' ? 'seguro' : 'protección';
+        return res(200, { queries: [{ term, query: term, hits: inTexts[Number(asked[1])] }] });
+      }
+      if (p === '/api/corpora/2/examples')
+        return res(200, [{ sentence: 'La protezione è disponibile.', doc: 'a.txt', doc_id: 1 }]);
+      if (p === '/api/corpora/1/concordance') {
+        const node = searchParams.get('q');
+        return res(200, { total: 3, lines: [{ doc_id: 1, pos: 4, doc: 'b.txt', left: 'el', node, right: 'cubre' }] });
+      }
+      if (p === '/api/projects/7/compare') {
+        if ((body.candidates as string[]).includes(refused)) return res(500, { detail: 'compare broke' });
+        return compareStatus < 400
+          ? res(200, { rows: (body.candidates as string[]).map(measure) })
+          : res(compareStatus, { detail: 'compare broke' });
+      }
+      if (p === '/api/corpora/2/concordance') {
+        return res(200, {
+          total: 57,
+          lines: [{ doc_id: 1, pos: 4, doc: 'a.txt', left: 'la prima', node: 'protezione', right: 'disponibile' }],
+        });
+      }
+      const one = p.match(/^\/api\/projects\/7\/translations\/(\d+)\/candidates\/(\d+)$/);
+      if (one && method === 'PATCH') {
+        rows = rows.map((r) => (r.id === Number(one[2]) ? { ...r, status: body.status as string } : r));
+        return res(200, { candidates: [] });
+      }
+      if (one && method === 'DELETE') {
+        rows = rows.filter((r) => r.id !== Number(one[2]));
+        return res(200, {});
+      }
+      if (p === '/api/projects/7/translations/11/join') {
+        rows = rows.map((r) => (r.concept_id === 12 ? { ...r, concept_id: 11 } : r));
+        return res(200, { concept_id: 11, added_id: null, clashes: [], undo: [{ id: 4, concept_id: 12 }] });
+      }
+      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -107,7 +156,8 @@ afterEach(() => {
   go('termbase');
 });
 
-const compares = () => calls.filter((c) => c.path === '/api/projects/7/compare').map((c) => c.body!.candidates as string[]);
+const compares = () =>
+  calls.filter((c) => c.path === '/api/projects/7/compare').map((c) => c.body!.candidates as string[]);
 const bodyRows = () => screen.queryAllByRole('row').filter((r) => r.closest('tbody'));
 const panelHeading = () => screen.queryByRole('heading', { level: 2 });
 const listRow = (name: RegExp) => screen.getAllByRole('row', { name })[0];
@@ -125,7 +175,11 @@ async function openPanel(term = 'protezione') {
 describe('targetHits', () => {
   it('measures in batches of ten', async () => {
     const seen: number[] = [];
-    await targetHits(7, Array.from({ length: 23 }, (_, i) => `t${i}`), (r) => seen.push(r.length));
+    await targetHits(
+      7,
+      Array.from({ length: 23 }, (_, i) => `t${i}`),
+      (r) => seen.push(r.length),
+    );
     expect(compares().map((c) => c.length)).toEqual([10, 10, 3]);
     expect(seen).toEqual([10, 10, 3]);
   });
@@ -159,7 +213,11 @@ describe('Termbase: by translation', () => {
 
   it('lists A to Z, leaving out terms without translation, with the hits once known', async () => {
     await mountView();
-    expect(bodyRows().map((r) => r.querySelector('button')!.textContent)).toEqual(['abitazione', 'assicurazione', 'protezione']);
+    expect(bodyRows().map((r) => r.querySelector('button')!.textContent)).toEqual([
+      'abitazione',
+      'assicurazione',
+      'protezione',
+    ]);
     expect(document.body).not.toHaveTextContent('arnés');
     expect(within(listRow(/abitazione/)).getByText('vivienda')).toHaveClass('approved');
     await waitFor(() => expect(listRow(/protezione/)).toHaveTextContent('57'));
@@ -197,7 +255,10 @@ describe('Termbase: by translation', () => {
 
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => row(i + 1, i + 1, `s${i}`, `t${String(i).padStart(3, '0')}`));
-  const cells = () => bodyRows().filter((r) => r.querySelector('[data-translation]')).map((r) => r.lastElementChild!.textContent!.trim());
+  const cells = () =>
+    bodyRows()
+      .filter((r) => r.querySelector('[data-translation]'))
+      .map((r) => r.lastElementChild!.textContent!.trim());
 
   it('gives up a batch that fails, measures the rest, and says so once', async () => {
     rows = many(25);
@@ -303,8 +364,13 @@ describe('Termbase: by translation', () => {
   });
 
   it('prefers the stored example of this translation, and no other', async () => {
-    rows = rows.map((r) => (r.id === 3 ? { ...r, tgt_context: 'Esempio salvato.' }
-      : r.id === 5 ? { ...r, tgt_context: 'Di un’altra traduzione.' } : r));
+    rows = rows.map((r) =>
+      r.id === 3
+        ? { ...r, tgt_context: 'Esempio salvato.' }
+        : r.id === 5
+          ? { ...r, tgt_context: 'Di un’altra traduzione.' }
+          : r,
+    );
     await mountView();
     await openPanel();
     expect(screen.getByText('Esempio salvato.')).toBeInTheDocument();
@@ -335,7 +401,8 @@ describe('Termbase: by translation', () => {
     await fireEvent.change(screen.getByLabelText('Status of protezione: seguro'), { target: { value: 'forbidden' } });
     await waitFor(() => expect(within(listRow(/protezione/)).getByText('seguro')).toHaveClass('forbidden'));
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
-      path: '/api/projects/7/translations/11/candidates/3', body: { status: 'forbidden' },
+      path: '/api/projects/7/translations/11/candidates/3',
+      body: { status: 'forbidden' },
     });
   });
 
@@ -345,7 +412,8 @@ describe('Termbase: by translation', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Remove abitazione: vivienda · domicilio' }));
     await waitFor(() => expect(panelHeading()).not.toBeInTheDocument());
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([
-      '/api/projects/7/translations/10/candidates/1', '/api/projects/7/translations/10/candidates/2',
+      '/api/projects/7/translations/10/candidates/1',
+      '/api/projects/7/translations/10/candidates/2',
     ]);
     expect(route.params.translation).toBeUndefined();
     await waitFor(() => expect(document.activeElement).toHaveTextContent('assicurazione'));

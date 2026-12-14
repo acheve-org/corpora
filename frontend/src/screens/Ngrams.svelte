@@ -45,7 +45,12 @@
   const unitOptions = $derived(['form', 'lemma'].map((u) => ({ value: u, label: t(`ex.unit.${u}`) })));
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<NgramRow>[]>(() => [
-    { key: 'item', label: t('ex.col.ngram', { n: result?.n ?? n }), hint: t('colhelp.ngram'), width: 'minmax(14rem, 3fr)' },
+    {
+      key: 'item',
+      label: t('ex.col.ngram', { n: result?.n ?? n }),
+      hint: t('colhelp.ngram'),
+      width: 'minmax(14rem, 3fr)',
+    },
     { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.freq'), num: true },
     { key: 'docs', label: t('ex.col.docs'), hint: t('colhelp.docs'), num: true },
   ]);
@@ -67,7 +72,13 @@
   }
 </script>
 
-<ExploreScreen label={t('ex.ng.toolbar')} runLabel={t('ex.run.show')} onrun={run} pending={!result && runner.idle} {csvHref}>
+<ExploreScreen
+  label={t('ex.ng.toolbar')}
+  runLabel={t('ex.run.show')}
+  onrun={run}
+  pending={!result && runner.idle}
+  {csvHref}
+>
   {#snippet fields()}
     <Field label={t('ex.ng.n')}><Select label={t('ex.ng.n')} bind:value={n} options={nOptions} /></Field>
     <Field label={t('ex.unit')}><Select label={t('ex.unit')} bind:value={unit} options={unitOptions} /></Field>

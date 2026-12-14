@@ -5,7 +5,11 @@ test('Frequency list: quiet hint and chips that run the analysis', async ({ page
   await page.goto('/');
   await startProject(page, 'Hint');
   const title = unique('Doc');
-  await pasteText(page, 'The wind farm produces clean power for the town.', { title, row: new RegExp(title), timeout: 60_000 });
+  await pasteText(page, 'The wind farm produces clean power for the town.', {
+    title,
+    row: new RegExp(title),
+    timeout: 60_000,
+  });
 
   await openScreen(page, 'Frequency list');
   await expect(page.getByText('Word frequencies', { exact: true })).toBeVisible();
@@ -68,6 +72,8 @@ test('Guided card fits a phone width', async ({ page }) => {
   await startProject(page, 'Phone');
   await openScreen(page, 'Terms & translations');
   await expect(page.getByRole('button', { name: 'Import a glossary', exact: true })).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
   expect(overflow).toBe(false);
 });

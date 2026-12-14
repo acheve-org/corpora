@@ -131,7 +131,11 @@
         fd.append(
           'mapping',
           JSON.stringify(
-            Object.fromEntries(Object.entries(mapping).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])),
+            Object.fromEntries(
+              Object.entries(mapping)
+                .filter(([, v]) => v !== '')
+                .map(([k, v]) => [k, Number(v)]),
+            ),
           ),
         );
       }
@@ -222,7 +226,9 @@
           <h3>{t('imp.rejectedTitle')}</h3>
           <ul>
             {#each report.rejected_rows as r (r.row)}
-              <li>{t('imp.rowLine', { row: r.row, term: [r.src_term, r.tgt_term].filter(Boolean).join(' → ') })}: {r.reason}</li>
+              <li>
+                {t('imp.rowLine', { row: r.row, term: [r.src_term, r.tgt_term].filter(Boolean).join(' → ') })}: {r.reason}
+              </li>
             {/each}
           </ul>
         {/if}
@@ -242,7 +248,10 @@
   </div>
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>
-    <Button disabled={!file || busy || (preview?.kind === 'sheet' && !('src_term' in mapping))} onclick={() => send(true)}>
+    <Button
+      disabled={!file || busy || (preview?.kind === 'sheet' && !('src_term' in mapping))}
+      onclick={() => send(true)}
+    >
       {t('imp.check')}
     </Button>
     <Button variant="primary" disabled={!report || report.to_add === 0 || busy} onclick={() => send(false)}>

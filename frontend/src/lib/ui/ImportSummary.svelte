@@ -28,7 +28,9 @@
   const isHeld = (j: Job) => j.code === 'near_duplicate';
   const held = $derived(jobs.filter(isHeld));
   const active = $derived(jobs.filter(isActive));
-  const failed = $derived(jobs.filter((j) => j.status === 'error' && !isHeld(j) && j.code !== 'skipped' && j.code !== 'resolved'));
+  const failed = $derived(
+    jobs.filter((j) => j.status === 'error' && !isHeld(j) && j.code !== 'skipped' && j.code !== 'resolved'),
+  );
   const skipped = $derived(jobs.filter((j) => j.code === 'skipped'));
   const done = $derived(jobs.filter((j) => j.status === 'done'));
   const phase = $derived<'decide' | 'active' | 'done'>(held.length ? 'decide' : active.length ? 'active' : 'done');
@@ -37,7 +39,9 @@
     if (phase === 'decide') return held.length === 1 ? t('jobs.sum.decide1') : t('jobs.sum.decide', { n: held.length });
     if (phase === 'active') {
       const vars = { done: jobs.length - active.length, total: jobs.length };
-      return jobs.every((j) => j.kind === 'reannotate') ? t('jobs.sum.reannotating', vars) : t('jobs.sum.importing', vars);
+      return jobs.every((j) => j.kind === 'reannotate')
+        ? t('jobs.sum.reannotating', vars)
+        : t('jobs.sum.importing', vars);
     }
     const parts = [t('jobs.sum.done', { n: done.length })];
     if (failed.length) parts.push(t('jobs.sum.failed', { n: failed.length }));
@@ -86,21 +90,37 @@
         bind:this={trigger}
         onclick={() => (open = !open)}
       >
-        {#if phase === 'active'}<span class="spin" aria-hidden="true"></span>{:else if phase === 'decide'}<span aria-hidden="true">⚠</span>{:else}<span
-            class:ok={!failed.length}
-            aria-hidden="true">{failed.length ? '!' : '✓'}</span
-          >{/if}
+        {#if phase === 'active'}<span class="spin" aria-hidden="true"></span>{:else if phase === 'decide'}<span
+            aria-hidden="true"
+          >
+            ⚠
+          </span>{:else}<span class:ok={!failed.length} aria-hidden="true">{failed.length ? '!' : '✓'}</span>{/if}
         <span aria-live="polite">{label}</span>
       </button>
       {#if phase === 'done'}
-        <button type="button" class="x" aria-label={t('jobs.sum.dismiss')} title={t('jobs.sum.dismiss')} onclick={close}><Icon name="close" /></button>
+        <button
+          type="button"
+          class="x"
+          aria-label={t('jobs.sum.dismiss')}
+          title={t('jobs.sum.dismiss')}
+          onclick={close}
+        >
+          <Icon name="close" />
+        </button>
       {/if}
     </span>
     {#if open}
-      <div class="pop" role="dialog" aria-label={t('jobs.label')} use:dismiss={{ close: () => (open = false), trigger }}>
+      <div
+        class="pop"
+        role="dialog"
+        aria-label={t('jobs.label')}
+        use:dismiss={{ close: () => (open = false), trigger }}
+      >
         <div class="head">
           <strong>{t('jobs.label')}</strong>
-          <button type="button" class="x" aria-label={t('dup.close')} onclick={closePopover}><Icon name="close" /></button>
+          <button type="button" class="x" aria-label={t('dup.close')} onclick={closePopover}>
+            <Icon name="close" />
+          </button>
         </div>
         <ul class="jobs">
           {#each [...jobs].reverse() as j (j.id)}{@render row(j)}{/each}

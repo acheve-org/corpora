@@ -12,12 +12,10 @@ const columns: Column<R>[] = [
   { key: 'n', label: 'Count', hint: '', num: true, value: (r) => r.n },
 ];
 const rowKey = (r: R) => r.id;
-const mk = (words: string[], ns: number[] = []): R[] =>
-  words.map((word, i) => ({ id: i, word, n: ns[i] ?? i }));
+const mk = (words: string[], ns: number[] = []): R[] => words.map((word, i) => ({ id: i, word, n: ns[i] ?? i }));
 
 const bodyRows = () => screen.getAllByRole('row').slice(1);
-const texts = (col: number) =>
-  bodyRows().map((r) => r.querySelectorAll('[role="gridcell"]')[col].textContent?.trim());
+const texts = (col: number) => bodyRows().map((r) => r.querySelectorAll('[role="gridcell"]')[col].textContent?.trim());
 const header = (name: string) => screen.getByRole('columnheader', { name });
 const grid = () => screen.getByRole('grid');
 
@@ -150,7 +148,12 @@ describe('DataTable', () => {
       { id: 2, word: 'beta', n: 2 },
       { id: 3, word: 'gamma', n: 3 },
     ];
-    type Probe = { selected: R | null; set: (r: R | null) => void; setFilter: (f: string) => void; setRows: (r: R[]) => void };
+    type Probe = {
+      selected: R | null;
+      set: (r: R | null) => void;
+      setFilter: (f: string) => void;
+      setRows: (r: R[]) => void;
+    };
     const hostProps = (rows: ReturnType<typeof hostRows>, extra = {}) => ({
       rows,
       columns,
@@ -234,9 +237,18 @@ describe('DataTable', () => {
   });
 
   it('ignores keys typed in cell inputs and modified keys', async () => {
-    const rows = [{ id: 1, word: 'a', n: 1 }, { id: 2, word: 'b', n: 2 }];
+    const rows = [
+      { id: 1, word: 'a', n: 1 },
+      { id: 2, word: 'b', n: 2 },
+    ];
     const onselect = vi.fn();
-    render(Host, { rows, columns, onselect, withInput: true, probe: { selected: null, set() {}, setFilter() {}, setRows() {} } });
+    render(Host, {
+      rows,
+      columns,
+      onselect,
+      withInput: true,
+      probe: { selected: null, set() {}, setFilter() {}, setRows() {} },
+    });
     const input = screen.getAllByLabelText('edit')[0];
     const notPrevented = await fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(notPrevented).toBe(true);
@@ -254,7 +266,11 @@ describe('DataTable fits its pane', () => {
     { key: 'x', label: 'X', hint: '', value: () => 'x' },
   ];
   const dt = () => document.querySelector('.dt') as HTMLElement;
-  const templates = () => screen.getAllByRole('row').slice(0, 2).map((r) => r.style.gridTemplateColumns);
+  const templates = () =>
+    screen
+      .getAllByRole('row')
+      .slice(0, 2)
+      .map((r) => r.style.gridTemplateColumns);
 
   afterEach(() => __setViewportForTests({ narrow: false }));
 
@@ -263,7 +279,9 @@ describe('DataTable fits its pane', () => {
     expect(dt()).toHaveClass('fit');
     for (const tpl of templates()) {
       // the DOM serialises the 0 minimum as `0px`
-      expect(tpl.replace(/minmax\(0px,/g, 'minmax(0,')).toBe('minmax(0, 2fr) minmax(0, 6rem) minmax(0, 1.5fr) minmax(0, 1fr)');
+      expect(tpl.replace(/minmax\(0px,/g, 'minmax(0,')).toBe(
+        'minmax(0, 2fr) minmax(0, 6rem) minmax(0, 1.5fr) minmax(0, 1fr)',
+      );
       expect(tpl.match(/minmax\(0(px)?,/g)).toHaveLength(sized.length);
     }
     const cells = bodyRows()[0].querySelectorAll('[role="gridcell"]');
@@ -302,7 +320,8 @@ describe('DataTable virtual scrolling', () => {
     expect(grid().lastElementChild).toHaveAttribute('aria-rowindex', '1001');
   });
 
-  const big = (n: number): R[] => Array.from({ length: n }, (_, i) => ({ id: i, word: `w${String(i).padStart(5, '0')}`, n: i }));
+  const big = (n: number): R[] =>
+    Array.from({ length: n }, (_, i) => ({ id: i, word: `w${String(i).padStart(5, '0')}`, n: i }));
   const dt = () => document.querySelector('.dt') as HTMLElement;
   const spacers = () => [...document.querySelectorAll<HTMLElement>('.spacer')].map((e) => parseFloat(e.style.height));
   const indexes = () => bodyRows().map((r) => Number(r.getAttribute('data-index')));
@@ -425,7 +444,10 @@ describe('DataTable filter cache', () => {
     ];
     const rows = mk(Array.from({ length: 300 }, (_, i) => `w${i}`));
     const probe = { selected: null, set() {}, setFilter() {}, setRows() {} } as {
-      selected: R | null; set: (r: R | null) => void; setFilter: (f: string) => void; setRows: (r: R[]) => void;
+      selected: R | null;
+      set: (r: R | null) => void;
+      setFilter: (f: string) => void;
+      setRows: (r: R[]) => void;
     };
     render(Host, { rows, columns: cols, probe });
     probe.setFilter('w1');

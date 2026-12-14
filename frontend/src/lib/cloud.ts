@@ -31,12 +31,7 @@ const estimate: Measure = (word, size) => word.length * size * 0.58;
  * down, each at the first point of an elliptical spiral around the centre where it fits
  * inside the bounds and clear of the words already placed. Words that never fit are skipped.
  */
-export function layoutCloud(
-  items: CloudItem[],
-  width: number,
-  height: number,
-  measure: Measure = estimate,
-): Placed[] {
+export function layoutCloud(items: CloudItem[], width: number, height: number, measure: Measure = estimate): Placed[] {
   if (!items.length) return [];
   const sorted = [...items].sort((a, b) => b.weight - a.weight);
   const max = Math.sqrt(sorted[0].weight);

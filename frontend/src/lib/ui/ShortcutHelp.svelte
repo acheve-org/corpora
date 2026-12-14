@@ -57,7 +57,9 @@
                 aria-label="{s.label}: {formatKeys(s.keys[0])}. {t('shortcuts.change')}"
                 onclick={() => rebind(s.id)}
               >
-                {#if capturingId === s.id}<span role="status">{t('shortcuts.press')}</span>{:else}<Kbd keys={s.keys[0]} />{/if}
+                {#if capturingId === s.id}<span role="status">{t('shortcuts.press')}</span>{:else}<Kbd
+                    keys={s.keys[0]}
+                  />{/if}
               </button>
             {:else}
               {#each s.keys as k (k)}<Kbd keys={k} />{/each}
@@ -68,7 +70,9 @@
       </dl>
     </section>
   {/each}
-  <p class="hint">{t('shortcuts.hint')} <button type="button" onclick={resetBindings}>{t('shortcuts.reset')}</button></p>
+  <p class="hint">
+    {t('shortcuts.hint')} <button type="button" onclick={resetBindings}>{t('shortcuts.reset')}</button>
+  </p>
 </Dialog>
 
 <style>

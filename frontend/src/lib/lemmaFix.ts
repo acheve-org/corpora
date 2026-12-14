@@ -2,7 +2,25 @@ import { delJson, get, put } from './api';
 import type { LemmaFix } from './types';
 
 /** The parts of speech a correction can be limited to (spaCy's UPOS tags). */
-export const UPOS = ['ADJ', 'ADP', 'ADV', 'AUX', 'CCONJ', 'DET', 'INTJ', 'NOUN', 'NUM', 'PART', 'PRON', 'PROPN', 'PUNCT', 'SCONJ', 'SYM', 'VERB', 'X'];
+export const UPOS = [
+  'ADJ',
+  'ADP',
+  'ADV',
+  'AUX',
+  'CCONJ',
+  'DET',
+  'INTJ',
+  'NOUN',
+  'NUM',
+  'PART',
+  'PRON',
+  'PROPN',
+  'PUNCT',
+  'SCONJ',
+  'SYM',
+  'VERB',
+  'X',
+];
 
 const base = (lang: string) => `/api/languages/${encodeURIComponent(lang)}/lemma-fixes`;
 

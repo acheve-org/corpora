@@ -4,17 +4,39 @@ import DocViewer from '../src/lib/ui/DocViewer.svelte';
 import type { ConcLine, DocContext } from '../src/lib/types';
 
 const hit = (pos: number, over: Partial<ConcLine> = {}): ConcLine => ({
-  doc_id: 7, doc: 'Contrato 7', pos, left: '', node: 'plazo', right: '', matches: [pos], ...over,
+  doc_id: 7,
+  doc: 'Contrato 7',
+  pos,
+  left: '',
+  node: 'plazo',
+  right: '',
+  matches: [pos],
+  ...over,
 });
 
 const ctx = (aligned: boolean, more = true): DocContext => ({
   document: {
-    id: 7, corpus_id: 1, title: 'Contrato 7', source: '', kind: 'paste', author: '', date: '',
-    text_type: '', tags: [], tokens: 100, aligned,
+    id: 7,
+    corpus_id: 1,
+    title: 'Contrato 7',
+    source: '',
+    kind: 'paste',
+    author: '',
+    date: '',
+    text_type: '',
+    tags: [],
+    tokens: 100,
+    aligned,
   },
   blocks: [
     { n: 1, text: 'Antes.', hit: false, pair: aligned ? 'Prima.' : '', marks: [] },
-    { n: 2, text: 'El plazo termina.', hit: true, pair: aligned ? 'Il termine scade.' : '', marks: [{ start: 3, end: 8 }] },
+    {
+      n: 2,
+      text: 'El plazo termina.',
+      hit: true,
+      pair: aligned ? 'Il termine scade.' : '',
+      marks: [{ start: 3, end: 8 }],
+    },
   ],
   more_before: more,
   more_after: false,
@@ -26,10 +48,13 @@ let body: DocContext;
 beforeEach(() => {
   urls = [];
   body = ctx(false);
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    urls.push(new URL(url, 'http://x'));
-    return { ok: true, status: 200, statusText: 'ok', json: async () => body };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      urls.push(new URL(url, 'http://x'));
+      return { ok: true, status: 200, statusText: 'ok', json: async () => body };
+    }),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -75,9 +100,15 @@ describe('DocViewer', () => {
   });
 
   it('shows the error when the context cannot be loaded', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({
-      ok: false, status: 404, statusText: 'Not Found', json: async () => ({ detail: 'Document not found' }),
-    })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: async () => ({ detail: 'Document not found' }),
+      })),
+    );
     render(DocViewer, { open: true, hit: hit(5), index: 1, total: 1 });
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Document not found'));
   });

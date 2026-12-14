@@ -67,9 +67,7 @@
   // Without the stop list every word is shown: say why, in the page (a run clears the status line when it ends).
   const unfiltered = $derived(droppedFailed(corpusStore.currentId) && !droppedWords(corpusStore.currentId));
 
-  const shown = $derived(
-    (['corpus', 'model'] as const).filter((s) => result && s in result.sources),
-  );
+  const shown = $derived((['corpus', 'model'] as const).filter((s) => result && s in result.sources));
 </script>
 
 <ExploreScreen label={t('rel.toolbar')} runLabel={t('rel.run')} onrun={run} pending={!result && runner.idle}>
@@ -77,9 +75,13 @@
     <Field label={t('rel.word')}>
       <input bind:value={q} placeholder={t('rel.wordPlaceholder')} size="20" autocomplete="off" spellcheck="false" />
     </Field>
-    <Field label={t('rel.sourceLabel')}><Select label={t('rel.sourceLabel')} bind:value={source} options={sourceOptions} /></Field>
+    <Field label={t('rel.sourceLabel')}>
+      <Select label={t('rel.sourceLabel')} bind:value={source} options={sourceOptions} />
+    </Field>
     <Field label={t('ex.pos')}><input bind:value={pos} placeholder="NOUN" size="8" /></Field>
-    <span class="switch" title={t('rel.withBaseHint')}><Toggle bind:checked={withBase} label={t('rel.withBase')} /></span>
+    <span class="switch" title={t('rel.withBaseHint')}>
+      <Toggle bind:checked={withBase} label={t('rel.withBase')} />
+    </span>
   {/snippet}
 
   {#if result}

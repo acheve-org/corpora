@@ -47,7 +47,7 @@
   let filter = $state('');
 
   const flagged = (r: Row) => r as Row & Flagged;
-  const shown = $derived(review ? visible(rows.map(flagged)) as Row[] : rows);
+  const shown = $derived(review ? (visible(rows.map(flagged)) as Row[]) : rows);
   const hasTerm = $derived(!!onterm && (!!review || !!termAction()));
   /** The table fits its pane: the word gets the most, the other columns one share each. */
   const share = (n: number) => `minmax(0, ${n}fr)`;
@@ -61,7 +61,15 @@
   const allColumns = $derived<Column<Row>[]>([
     ...columns.map((c, i) => ({ ...c, width: share(i === 0 ? 2 : 1) })),
     ...(hasTerm || onfix
-      ? [{ key: TERM_KEY, label: !hasTerm ? t('lemma.col') : termAction() === 'candidate' ? t('ex.col.use') : t('ex.col.term'), hint: t('colhelp.rowActions'), sortable: false, width: actionsWidth() }]
+      ? [
+          {
+            key: TERM_KEY,
+            label: !hasTerm ? t('lemma.col') : termAction() === 'candidate' ? t('ex.col.use') : t('ex.col.term'),
+            hint: t('colhelp.rowActions'),
+            sortable: false,
+            width: actionsWidth(),
+          },
+        ]
       : []),
   ]);
   const numeric = (r: Row, k?: string): number | null => {
@@ -126,13 +134,7 @@
 <div class="strip">
   <span class="count">{summary}</span>
   {#if review}<ReviewControls />{/if}
-  <input
-    class="filter"
-    type="search"
-    bind:value={filter}
-    placeholder={t('cc.filter')}
-    aria-label={t('cc.filter')}
-  />
+  <input class="filter" type="search" bind:value={filter} placeholder={t('cc.filter')} aria-label={t('cc.filter')} />
 </div>
 {#if note}<p class="note">{note}</p>{/if}
 <div class="table">

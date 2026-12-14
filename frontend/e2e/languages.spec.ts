@@ -3,7 +3,9 @@ import { createProject, escapeRegExp, unique, openScreen } from './helpers';
 
 // The list button of a language: its name is the language name, then the code and the status dots.
 const item = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Languages' }).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)} `) });
+  page
+    .getByRole('navigation', { name: 'Languages' })
+    .getByRole('button', { name: new RegExp(`^${escapeRegExp(name)} `) });
 // The panel shows the chosen language as a region named after it.
 const panel = (page: Page, name: string) => page.getByRole('region', { name });
 
@@ -21,9 +23,9 @@ test('the Languages screen adds a language from the catalog and removes it again
 
   await page.getByRole('button', { name: 'Add language' }).click();
   const dlg = page.getByRole('dialog', { name: 'Add a language' });
-  await expect(dlg.getByRole('radio', { name: 'Spanish' })).toHaveCount(0);   // already added
+  await expect(dlg.getByRole('radio', { name: 'Spanish' })).toHaveCount(0); // already added
   await dlg.getByRole('radio', { name: 'French' }).check();
-  await dlg.getByRole('switch', { name: 'Install the model' }).uncheck();      // no download in the test
+  await dlg.getByRole('switch', { name: 'Install the model' }).uncheck(); // no download in the test
   await dlg.getByRole('switch', { name: 'Install OCR data' }).uncheck();
   await dlg.getByRole('button', { name: 'Add', exact: true }).click();
 
@@ -44,7 +46,9 @@ test('the Languages screen adds a language from the catalog and removes it again
   await page.getByRole('navigation', { name: 'Projects' }).getByRole('button', { name: 'New project' }).click();
   const newDialog = page.getByRole('dialog', { name: 'New project' });
   for (const side of ['Translate from', 'Into']) {
-    await expect(newDialog.getByRole('combobox', { name: side }).getByRole('option', { name: 'French' })).toHaveCount(1);
+    await expect(newDialog.getByRole('combobox', { name: side }).getByRole('option', { name: 'French' })).toHaveCount(
+      1,
+    );
   }
   await page.keyboard.press('Escape');
 
@@ -52,7 +56,10 @@ test('the Languages screen adds a language from the catalog and removes it again
   await item(page, 'French').click();
   await panel(page, 'French').getByRole('button', { name: 'Language actions' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
-  await page.getByRole('dialog', { name: 'Remove French?' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove French?' })
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
   await expect(item(page, 'French')).toHaveCount(0);
   await expect(panel(page, 'French')).toHaveCount(0);
 });

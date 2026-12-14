@@ -31,8 +31,10 @@ function vars(block: string): Record<string, string> {
 
 // Light = first :root block; dark = :root[data-theme="dark"] block.
 const light = vars(css.match(/:root\s*\{([^}]*)\}/)![1]);
-const dark = { ...light, ...vars(css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/)![1]) };
-const mediaDark = vars(css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/)![1]);
+const dark = { ...light, ...vars(css.match(/:root\[data-theme=["']dark["']\]\s*\{([^}]*)\}/)![1]) };
+const mediaDark = vars(
+  css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/)![1],
+);
 
 const hits = ['query', 'equiv', 'term', 'forbidden'];
 const pairs: [string, string, string][] = [
@@ -90,13 +92,13 @@ describe.each([
 
 describe('prefers-color-scheme block mirrors the dark theme', () => {
   it('has identical values', () => {
-    const explicit = vars(css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/)![1]);
+    const explicit = vars(css.match(/:root\[data-theme=["']dark["']\]\s*\{([^}]*)\}/)![1]);
     expect(mediaDark).toEqual(explicit);
   });
 });
 
 const lightBlock = css.match(/:root\s*\{([^}]*)\}/)![1];
-const darkBlock = css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/)![1];
+const darkBlock = css.match(/:root\[data-theme=["']dark["']\]\s*\{([^}]*)\}/)![1];
 
 describe('panel, accent-soft and radius tokens', () => {
   it('the light block defines --panel, --accent-soft and --radius-lg', () => {
@@ -136,7 +138,9 @@ describe('base.css heading scale and controls', () => {
     expect(baseCss).toMatch(/^button\s*\{[^}]*background:\s*var\(--panel\)/m);
   });
   it('unticked boxes are outlined in --muted, which stands out on every row background (3:1 for UI parts)', () => {
-    expect(baseCss).toMatch(/input\[type='checkbox'\]\s*\{[^}]*appearance:\s*none;[^}]*border:\s*[\d.]+px solid var\(--muted\)/);
+    expect(baseCss).toMatch(
+      /input\[type='checkbox'\]\s*\{[^}]*appearance:\s*none;[^}]*border:\s*[\d.]+px solid var\(--muted\)/,
+    );
     for (const t of [light, dark, { ...light, ...mediaDark }]) {
       for (const bg of ['--panel', '--surface', '--accent-soft']) {
         expect(contrast(t['--muted'], t[bg])).toBeGreaterThanOrEqual(3);
@@ -211,7 +215,8 @@ function ratioTable(): string {
   const row = (fg: string, bg: string, what: string) => {
     const l = contrast(light[fg], light[bg]);
     const d = contrast(dark[fg], dark[bg]);
-    const mark = (r: number) => (r >= 7 ? `${r.toFixed(2)} (AAA)` : r >= 4.5 ? `${r.toFixed(2)} (AA)` : `${r.toFixed(2)} (fails)`);
+    const mark = (r: number) =>
+      r >= 7 ? `${r.toFixed(2)} (AAA)` : r >= 4.5 ? `${r.toFixed(2)} (AA)` : `${r.toFixed(2)} (fails)`;
     return `| ${what} | \`${fg}\` on \`${bg}\` | ${mark(l)} | ${mark(d)} |`;
   };
   return [

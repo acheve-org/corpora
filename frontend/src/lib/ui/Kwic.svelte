@@ -53,18 +53,35 @@
   const num = (l: ConcLine) => order.get(lineKey(l)) ?? 0;
 
   // Node column sized to the longest node shown (each row is its own grid).
-  const nodeWidth = $derived(
-    `${Math.min(28, Math.max(6, query.length, ...lines.map((l) => l.node.length))) + 2}ch`,
-  );
+  const nodeWidth = $derived(`${Math.min(28, Math.max(6, query.length, ...lines.map((l) => l.node.length))) + 2}ch`);
 
   const columns = $derived.by<Column<ConcLine>[]>(() => {
-    const n: Column<ConcLine> = { key: 'n', label: t('cc.n'), hint: t('colhelp.ccN'), num: true, width: '3.5rem', value: num };
+    const n: Column<ConcLine> = {
+      key: 'n',
+      label: t('cc.n'),
+      hint: t('colhelp.ccN'),
+      num: true,
+      width: '3.5rem',
+      value: num,
+    };
     const doc: Column<ConcLine> = { key: 'doc', label: t('cc.document'), hint: t('colhelp.ccDoc'), width: '12rem' };
     if (mode === 'bilingual') {
       return [
         n,
-        { key: 'source', label: t('cc.source'), hint: t('colhelp.ccSource'), width: 'minmax(0, 1fr)', value: (l) => l.source ?? '' },
-        { key: 'target', label: t('cc.target'), hint: t('colhelp.ccTarget'), width: 'minmax(0, 1fr)', value: (l) => l.target ?? '' },
+        {
+          key: 'source',
+          label: t('cc.source'),
+          hint: t('colhelp.ccSource'),
+          width: 'minmax(0, 1fr)',
+          value: (l) => l.source ?? '',
+        },
+        {
+          key: 'target',
+          label: t('cc.target'),
+          hint: t('colhelp.ccTarget'),
+          width: 'minmax(0, 1fr)',
+          value: (l) => l.target ?? '',
+        },
         doc,
       ];
     }
@@ -139,13 +156,17 @@
   {:else if col.key === 'left'}
     <span class="left"><span><Highlight text={l.left} ranges={termRanges(l.left_terms)} /></span></span>
   {:else if col.key === 'node'}
-    <span class="node"><span class="hit-query"><Highlight text={l.node} ranges={termRanges(l.node_terms)} /></span></span>
+    <span class="node">
+      <span class="hit-query"><Highlight text={l.node} ranges={termRanges(l.node_terms)} /></span>
+    </span>
   {:else if col.key === 'right'}
     <Highlight text={l.right} ranges={termRanges(l.right_terms)} />
   {:else if col.key === 'source'}
     <span class="seg src" data-side="source"><Highlight text={l.source ?? ''} ranges={sourceRanges(l)} /></span>
   {:else if col.key === 'target'}
-    <span class="seg tgt" data-side="target" title={targetIsGuess(l, likelyEquiv) ? t('cc.guessHint') : undefined}><Highlight text={l.target ?? ''} ranges={targetRanges(l, likelyEquiv)} /></span>
+    <span class="seg tgt" data-side="target" title={targetIsGuess(l, likelyEquiv) ? t('cc.guessHint') : undefined}>
+      <Highlight text={l.target ?? ''} ranges={targetRanges(l, likelyEquiv)} />
+    </span>
   {:else}
     <span class="doc" title={l.doc}>{l.doc}</span>
   {/if}
@@ -171,13 +192,27 @@
         >
           {#if mode === 'bilingual'}
             <div class="card-text">
-              <span class="seg src" data-side="source"><Highlight text={l.source ?? ''} ranges={sourceRanges(l)} /></span>
-              <span class="seg tgt" data-side="target" title={targetIsGuess(l, likelyEquiv) ? t('cc.guessHint') : undefined}><Highlight text={l.target ?? ''} ranges={targetRanges(l, likelyEquiv)} /></span>
+              <span class="seg src" data-side="source">
+                <Highlight text={l.source ?? ''} ranges={sourceRanges(l)} />
+              </span>
+              <span
+                class="seg tgt"
+                data-side="target"
+                title={targetIsGuess(l, likelyEquiv) ? t('cc.guessHint') : undefined}
+              >
+                <Highlight text={l.target ?? ''} ranges={targetRanges(l, likelyEquiv)} />
+              </span>
             </div>
           {:else}
-            <div class="card-text"><Highlight text={l.left} ranges={termRanges(l.left_terms)} /> <span class="hit-query"><Highlight text={l.node} ranges={termRanges(l.node_terms)} /></span> <Highlight text={l.right} ranges={termRanges(l.right_terms)} /></div>
+            <div class="card-text">
+              <Highlight text={l.left} ranges={termRanges(l.left_terms)} />
+              <span class="hit-query"><Highlight text={l.node} ranges={termRanges(l.node_terms)} /></span>
+              <Highlight text={l.right} ranges={termRanges(l.right_terms)} />
+            </div>
           {/if}
-          <div class="card-meta"><span class="card-n">{num(l)}</span> · <span class="doc" title={l.doc}>{l.doc}</span></div>
+          <div class="card-meta">
+            <span class="card-n">{num(l)}</span> · <span class="doc" title={l.doc}>{l.doc}</span>
+          </div>
         </div>
       {:else}
         <div class="card-empty">{loading ? t('table.loading') : (emptyText ?? t('common.noResults'))}</div>

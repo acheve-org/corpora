@@ -22,7 +22,10 @@ let posts: { path: string; body: { terms: string[] } }[];
 let hold: { id: number; release: Promise<void> } | null;
 
 const answer = (ok: boolean, body: unknown) => ({
-  ok, status: ok ? 200 : 500, statusText: ok ? 'ok' : 'Server error', json: async () => body,
+  ok,
+  status: ok ? 200 : 500,
+  statusText: ok ? 'ok' : 'Server error',
+  json: async () => body,
 });
 
 beforeEach(() => {
@@ -62,9 +65,11 @@ afterEach(() => {
 });
 
 const words = () =>
-  screen.queryAllByRole('row').filter((r) => r.querySelector('[data-restore]')).map((r) => r.textContent!);
-const restoreButton = (word: string) =>
-  screen.getByRole('button', { name: `Restore ${word}` });
+  screen
+    .queryAllByRole('row')
+    .filter((r) => r.querySelector('[data-restore]'))
+    .map((r) => r.textContent!);
+const restoreButton = (word: string) => screen.getByRole('button', { name: `Restore ${word}` });
 
 describe('the Dropped words screen', () => {
   it('lists the dropped words, newest first', async () => {

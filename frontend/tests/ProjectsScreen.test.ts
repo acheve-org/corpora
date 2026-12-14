@@ -13,10 +13,21 @@ import type { Corpus, Project } from '../src/lib/types';
 import { project } from './fixtures';
 
 const side = (id: number, project_id: number, role: 'source' | 'target', lang: string): Corpus => ({
-  id, name: `p${project_id} · ${role}`, lang, project_id, is_reference: 0, role, docs: 0, tokens: 0,
+  id,
+  name: `p${project_id} · ${role}`,
+  lang,
+  project_id,
+  is_reference: 0,
+  role,
+  docs: 0,
+  tokens: 0,
 });
 
-interface Call { method: string; path: string; body?: Record<string, unknown> }
+interface Call {
+  method: string;
+  path: string;
+  body?: Record<string, unknown>;
+}
 let calls: Call[];
 let projects: Project[];
 let corpora: Corpus[];
@@ -29,45 +40,72 @@ beforeEach(async () => {
   languages = { es: 'Spanish', it: 'Italian', en: 'English' };
   projects = [
     project({
-      id: 7, name: 'Acme', notes: 'Client prefers formal tone.', source_corpus_id: 1, target_corpus_id: 2,
-      source_docs: 12, source_tokens: 4001, target_docs: 1, target_tokens: 60000,
-      terms: 9, terms_approved: 5, terms_candidate: 4,
+      id: 7,
+      name: 'Acme',
+      notes: 'Client prefers formal tone.',
+      source_corpus_id: 1,
+      target_corpus_id: 2,
+      source_docs: 12,
+      source_tokens: 4001,
+      target_docs: 1,
+      target_tokens: 60000,
+      terms: 9,
+      terms_approved: 5,
+      terms_candidate: 4,
     }),
     project({ id: 8, name: 'Bolt', src_lang: 'en', tgt_lang: 'es', source_corpus_id: 3, target_corpus_id: 4 }),
   ];
-  corpora = [side(1, 7, 'source', 'es'), side(2, 7, 'target', 'it'), side(3, 8, 'source', 'en'), side(4, 8, 'target', 'es')];
+  corpora = [
+    side(1, 7, 'source', 'es'),
+    side(2, 7, 'target', 'it'),
+    side(3, 8, 'source', 'en'),
+    side(4, 8, 'target', 'es'),
+  ];
   corpusStore.list = [...corpora];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   projectStore.list = [];
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const path = new URL(url, 'http://x').pathname;
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, path, body });
-    if (path === '/api/languages') return res(200, languages);
-    if (path === '/api/projects' && method === 'GET') return res(200, projects);
-    if (path === '/api/projects' && method === 'POST') {
-      projects = [...projects, project({ id: 11, name: body.name, src_lang: body.src_lang, tgt_lang: body.tgt_lang, source_corpus_id: 21, target_corpus_id: 22 })];
-      corpora = [...corpora, side(21, 11, 'source', body.src_lang), side(22, 11, 'target', body.tgt_lang)];
-      return res(201, { id: 11, source_corpus_id: 21, target_corpus_id: 22 });
-    }
-    if (path === '/api/corpora' && method === 'GET') return res(200, corpora);
-    if (/^\/api\/projects\/\d+$/.test(path) && method === 'DELETE') {
-      const id = Number(path.split('/').pop());
-      projects = projects.filter((p) => p.id !== id);
-      corpora = corpora.filter((c) => c.project_id !== id);
-      return res(204, null);
-    }
-    if (/^\/api\/projects\/\d+$/.test(path) && method === 'PATCH') {
-      const id = Number(path.split('/').pop());
-      projects = projects.map((p) => (p.id === id ? { ...p, ...body } : p));
-      return res(200, {});
-    }
-    if (/\/parallel$/.test(path)) return res(200, { documents: 0, segments: 0, partners: [] });
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const path = new URL(url, 'http://x').pathname;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, path, body });
+      if (path === '/api/languages') return res(200, languages);
+      if (path === '/api/projects' && method === 'GET') return res(200, projects);
+      if (path === '/api/projects' && method === 'POST') {
+        projects = [
+          ...projects,
+          project({
+            id: 11,
+            name: body.name,
+            src_lang: body.src_lang,
+            tgt_lang: body.tgt_lang,
+            source_corpus_id: 21,
+            target_corpus_id: 22,
+          }),
+        ];
+        corpora = [...corpora, side(21, 11, 'source', body.src_lang), side(22, 11, 'target', body.tgt_lang)];
+        return res(201, { id: 11, source_corpus_id: 21, target_corpus_id: 22 });
+      }
+      if (path === '/api/corpora' && method === 'GET') return res(200, corpora);
+      if (/^\/api\/projects\/\d+$/.test(path) && method === 'DELETE') {
+        const id = Number(path.split('/').pop());
+        projects = projects.filter((p) => p.id !== id);
+        corpora = corpora.filter((c) => c.project_id !== id);
+        return res(204, null);
+      }
+      if (/^\/api\/projects\/\d+$/.test(path) && method === 'PATCH') {
+        const id = Number(path.split('/').pop());
+        projects = projects.map((p) => (p.id === id ? { ...p, ...body } : p));
+        return res(200, {});
+      }
+      if (/\/parallel$/.test(path)) return res(200, { documents: 0, segments: 0, partners: [] });
+      return res(404, { detail: 'nope' });
+    }),
+  );
   await loadLanguageNames();
 });
 
@@ -164,11 +202,15 @@ describe('Projects screen new project dialog', () => {
     await show();
     const dlg = await openNewProject();
     const names = (label: string) =>
-      within(within(dlg).getByLabelText(label)).getAllByRole('option').map((o) => o.textContent);
+      within(within(dlg).getByLabelText(label))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
     expect(names('Translate from')).toEqual(['Spanish', 'Italian', 'English']);
     expect(names('Into')).toEqual(['Spanish', 'Italian', 'English']);
     expect(within(dlg).getByLabelText('Translate from')).toHaveValue('es');
-    expect(within(dlg).getByText('Only installed languages are listed. The pair is fixed once the project exists.')).toBeInTheDocument();
+    expect(
+      within(dlg).getByText('Only installed languages are listed. The pair is fixed once the project exists.'),
+    ).toBeInTheDocument();
     expect(within(dlg).getByRole('textbox', { name: 'Name' })).toHaveAttribute('maxlength', '120');
     expect(within(dlg).getByRole('button', { name: 'Create project' })).toBeDisabled();
   });
@@ -195,8 +237,12 @@ describe('Projects screen new project dialog', () => {
     await fireEvent.change(within(dlg).getByLabelText('Translate from'), { target: { value: 'en' } });
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(corpusStore.currentId).toBe(21));
-    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/projects')?.body)
-      .toEqual({ name: 'Zed', notes: '', src_lang: 'en', tgt_lang: 'it' });
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/projects')?.body).toEqual({
+      name: 'Zed',
+      notes: '',
+      src_lang: 'en',
+      tgt_lang: 'it',
+    });
     expect(messages.current).toEqual({ text: 'Project created.', kind: 'ok' });
     await waitFor(() => expect(route.screen).toBe('sources'));
     expect(route.params).toEqual({ side: 'source' });
@@ -206,7 +252,9 @@ describe('Projects screen new project dialog', () => {
   it('shows the server error and keeps the dialog open', async () => {
     await show();
     const dlg = await openNewProject();
-    vi.mocked(fetch).mockImplementationOnce(async () => res(409, { detail: 'A project with this name already exists' }) as never);
+    vi.mocked(fetch).mockImplementationOnce(
+      async () => res(409, { detail: 'A project with this name already exists' }) as never,
+    );
     await fireEvent.input(within(dlg).getByRole('textbox', { name: 'Name' }), { target: { value: 'Acme' } });
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(messages.current?.kind).toBe('err'));
@@ -221,7 +269,11 @@ describe('Projects screen panel', () => {
     expect(screen.getByRole('button', { name: 'Rename project' })).toBeInTheDocument();
     expect(screen.getByText('Current')).toBeInTheDocument();
     const menu = await openProjectMenu();
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Delete project…']);
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((i) => i.textContent?.trim()),
+    ).toEqual(['Delete project…']);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('button', { name: 'New corpus' })).toBeNull();
     expect(screen.queryByText('Corpus settings')).toBeNull();
@@ -266,15 +318,23 @@ describe('Projects screen panel', () => {
     expect(notes).toHaveValue('Client prefers formal tone.');
     await fireEvent.input(notes, { target: { value: 'Formal tone.' } });
     await fireEvent.blur(notes);
-    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH' && c.path === '/api/projects/7')?.body).toEqual({ notes: 'Formal tone.' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH' && c.path === '/api/projects/7')?.body).toEqual({
+        notes: 'Formal tone.',
+      }),
+    );
     expect(messages.current).toEqual({ text: 'Notes saved.', kind: 'ok' });
   });
 
   it('leaves the cards usable while the notes are being saved', async () => {
     await show();
     const answer = fetch;
-    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
-      init?.method === 'PATCH' ? new Promise<never>(() => {}) : answer(url, init)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        init?.method === 'PATCH' ? new Promise<never>(() => {}) : answer(url, init),
+      ),
+    );
     const notes = screen.getByRole('textbox', { name: 'Notes' });
     await fireEvent.input(notes, { target: { value: 'Formal tone.' } });
     await fireEvent.blur(notes);
@@ -300,7 +360,9 @@ describe('Projects screen panel', () => {
     expect(input).toHaveValue('Acme');
     await fireEvent.input(input, { target: { value: ' Acme 2 ' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH' && c.path === '/api/projects/7')?.body).toEqual({ name: 'Acme 2' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH' && c.path === '/api/projects/7')?.body).toEqual({ name: 'Acme 2' }),
+    );
     expect(messages.current).toEqual({ text: 'Project renamed.', kind: 'ok' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Rename project' })).toHaveFocus());
   });
@@ -337,14 +399,20 @@ describe('Projects screen delete', () => {
   it('Cancel sends nothing', async () => {
     await show();
     await askDeleteProject();
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', { name: 'Cancel' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', { name: 'Cancel' }),
+    );
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
   });
 
   it('deleting the working project moves the working side to another project', async () => {
     await show();
     await askDeleteProject();
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', { name: 'Move to Trash' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', {
+        name: 'Move to Trash',
+      }),
+    );
     await waitFor(() => expect(corpusStore.currentId).toBe(3));
   });
 });
@@ -377,10 +445,13 @@ describe('Projects screen stacked below 900px', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^Bolt/ }));
     await tick();
     await askDeleteProject();
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', { name: 'Move to Trash' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Delete this project?' })).getByRole('button', {
+        name: 'Move to Trash',
+      }),
+    );
     await waitFor(() => expect(screen.getByRole('navigation', { name: 'Projects' })).toBeInTheDocument());
     const acme = screen.getByRole('button', { name: /^Acme/ });
     await waitFor(() => expect(acme).toHaveFocus());
   });
 });
-

@@ -21,4 +21,6 @@
   });
 </script>
 
-{#each segments as s, i (i)}{#if s.kind}<span class="hit-{s.kind}" class:in-term={s.term} title={s.title}>{s.text}</span>{:else}{s.text}{/if}{/each}
+{#each segments as s, i (i)}{#if s.kind}<span class="hit-{s.kind}" class:in-term={s.term} title={s.title}>
+      {s.text}
+    </span>{:else}{s.text}{/if}{/each}

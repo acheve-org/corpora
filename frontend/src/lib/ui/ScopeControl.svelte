@@ -90,7 +90,12 @@
       <span aria-hidden="true">▾</span>
     </button>
     {#if open}
-      <div class="panel" role="group" aria-labelledby="{uid}-title" use:dismiss={{ close: () => (open = false), trigger }}>
+      <div
+        class="panel"
+        role="group"
+        aria-labelledby="{uid}-title"
+        use:dismiss={{ close: () => (open = false), trigger }}
+      >
         <div class="title" id="{uid}-title">{t('scope.title')}</div>
         <p class="lead">{t('scope.lead')}</p>
         <div class="fields">
@@ -104,17 +109,27 @@
             />
           </Field>
           <datalist id="{uid}-tags">
-            {#each scopeView.facets.tags as x (x.tag)}<option value={x.tag}>{t('filter.docs', { docs: x.docs })}</option>{/each}
+            {#each scopeView.facets.tags as x (x.tag)}<option value={x.tag}>
+                {t('filter.docs', { docs: x.docs })}
+              </option>{/each}
           </datalist>
           <Field label={t('filter.type')}>
             <Select label={t('filter.type')} bind:value={scope.type} options={typeOptions} onchange={refreshScope} />
           </Field>
           <div class="dates">
             <Field label={t('filter.from')}>
-              <input bind:value={scope.from} placeholder={scopeView.facets.date_min || t('filter.fromPlaceholder')} oninput={refreshScopeSoon} />
+              <input
+                bind:value={scope.from}
+                placeholder={scopeView.facets.date_min || t('filter.fromPlaceholder')}
+                oninput={refreshScopeSoon}
+              />
             </Field>
             <Field label={t('filter.to')}>
-              <input bind:value={scope.to} placeholder={scopeView.facets.date_max || t('filter.toPlaceholder')} oninput={refreshScopeSoon} />
+              <input
+                bind:value={scope.to}
+                placeholder={scopeView.facets.date_max || t('filter.toPlaceholder')}
+                oninput={refreshScopeSoon}
+              />
             </Field>
           </div>
         </div>
@@ -129,7 +144,12 @@
   {#each chips as c (c.key)}
     <span class="chip">
       <span>{c.text}</span>
-      <button type="button" class="x" aria-label={t('scope.remove', { name: c.text })} onclick={() => removeChip(c.key)}>
+      <button
+        type="button"
+        class="x"
+        aria-label={t('scope.remove', { name: c.text })}
+        onclick={() => removeChip(c.key)}
+      >
         <Icon name="close" />
       </button>
     </span>

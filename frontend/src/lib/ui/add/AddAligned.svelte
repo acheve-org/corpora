@@ -35,7 +35,8 @@
   // The `new` option is always present, so partnerOptions[0] exists.
   // Like the old select (re-rendered after every reload): the first option until one is picked.
   $effect(() => {
-    if (!draft.partnerPicked || !partnerOptions.some((o) => o.value === draft.partner)) draft.partner = partnerOptions[0].value;
+    if (!draft.partnerPicked || !partnerOptions.some((o) => o.value === draft.partner))
+      draft.partner = partnerOptions[0].value;
   });
 
   onMount(() => {
@@ -50,7 +51,12 @@
 <div class="aligned">
   <div class="chips" role="group" aria-label={t('add.al.group')}>
     {#each SUBS as id (id)}
-      <button type="button" class="chip" aria-pressed={sub === id} onclick={() => go('sources-add', { m: 'al', sub: id })}>
+      <button
+        type="button"
+        class="chip"
+        aria-pressed={sub === id}
+        onclick={() => go('sources-add', { m: 'al', sub: id })}
+      >
         {t(`add.al.${id}`)}
       </button>
     {/each}
@@ -66,12 +72,26 @@
     />
     {#if draft.pairFile}<span class="chosen">{draft.pairFile.name}</span>{/if}
     <Field label={t('src.pair.partner')}>
-      <Select label={t('src.pair.partner')} bind:value={draft.partner} options={partnerOptions} onchange={() => (draft.partnerPicked = true)} />
+      <Select
+        label={t('src.pair.partner')}
+        bind:value={draft.partner}
+        options={partnerOptions}
+        onchange={() => (draft.partnerPicked = true)}
+      />
     </Field>
     {#if draft.partner === 'new'}
-      <input bind:value={draft.pairName} maxlength="120" placeholder={t('src.pair.namePlaceholder')} aria-label={t('src.pair.name')} />
+      <input
+        bind:value={draft.pairName}
+        maxlength="120"
+        placeholder={t('src.pair.namePlaceholder')}
+        aria-label={t('src.pair.name')}
+      />
       {#if otherLangs.length > 1}
-        <Select label={t('src.pair.lang')} bind:value={draft.pairLang} options={otherLangs.map((l) => ({ value: l, label: draft.langs[l] }))} />
+        <Select
+          label={t('src.pair.lang')}
+          bind:value={draft.pairLang}
+          options={otherLangs.map((l) => ({ value: l, label: draft.langs[l] }))}
+        />
       {/if}
     {/if}
     <Toggle bind:checked={draft.swap} label={t('src.pair.swap')} />

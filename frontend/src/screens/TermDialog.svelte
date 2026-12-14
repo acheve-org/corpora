@@ -33,7 +33,10 @@
       label: t(`term.status.${s}`),
     })),
   );
-  const posOptions = $derived([{ value: '', label: t('term.pos.none') }, ...TERM_POS.map((p) => ({ value: p, label: p }))]);
+  const posOptions = $derived([
+    { value: '', label: t('term.pos.none') },
+    ...TERM_POS.map((p) => ({ value: p, label: p })),
+  ]);
   const genderOptions = $derived([
     { value: '', label: t('term.pos.none') },
     ...GENDERS.map((g) => ({ value: g, label: t(`term.gender.${g}`) })),
@@ -134,7 +137,10 @@
         </datalist>
       </Field>
     </div>
-    <details class="termdata" open={!!(d.src_gender || d.src_number || d.src_note || d.tgt_gender || d.tgt_number || d.tgt_note)}>
+    <details
+      class="termdata"
+      open={!!(d.src_gender || d.src_number || d.src_note || d.tgt_gender || d.tgt_number || d.tgt_note)}
+    >
       <summary>{t('term.details')}</summary>
       <p class="hint">{t('term.detailsHint')}</p>
       <div class="row">
@@ -171,23 +177,23 @@
       <input bind:value={termStore.draft.context_source} />
     </Field>
     {#if canFind}
-    <div class="examples">
-      <Button onclick={() => findExamples(false)}>{t('term.findExamples')}</Button>
-      {#if termStore.examples.length}
-        <ul>
-          {#each termStore.examples as x, i (i)}
-            <li>
-              <button type="button" class="example" title={t('term.useExample')} onclick={() => useExample(x)}>
-                {#if i < 9}<kbd>{i + 1}</kbd>{/if}
-                {x.sentence} <span class="doc">— {x.doc}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {:else if termStore.examplesFor}
-        <p class="none">{t('term.noExamples', { q: termStore.examplesFor })}</p>
-      {/if}
-    </div>
+      <div class="examples">
+        <Button onclick={() => findExamples(false)}>{t('term.findExamples')}</Button>
+        {#if termStore.examples.length}
+          <ul>
+            {#each termStore.examples as x, i (i)}
+              <li>
+                <button type="button" class="example" title={t('term.useExample')} onclick={() => useExample(x)}>
+                  {#if i < 9}<kbd>{i + 1}</kbd>{/if}
+                  {x.sentence} <span class="doc">— {x.doc}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else if termStore.examplesFor}
+          <p class="none">{t('term.noExamples', { q: termStore.examplesFor })}</p>
+        {/if}
+      </div>
     {/if}
     <Field label={t('term.tgtExample')}>
       <textarea bind:value={termStore.draft.tgt_context} rows="3"></textarea>
@@ -195,12 +201,9 @@
   </form>
   {#snippet footer()}
     <Button onclick={() => (termStore.open = false)}>{t('common.cancel')}</Button>
-    <button
-      type="submit"
-      form="{uid}-form"
-      class="primary"
-      disabled={!d.src_term.trim() || termStore.saving}>{t('common.save')}</button
-    >
+    <button type="submit" form="{uid}-form" class="primary" disabled={!d.src_term.trim() || termStore.saving}>
+      {t('common.save')}
+    </button>
   {/snippet}
 </Dialog>
 

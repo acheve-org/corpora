@@ -7,13 +7,34 @@ import { messages } from '../src/lib/messages.svelte';
 import type { Corpus, Job } from '../src/lib/types';
 
 const ref = (id: number, lang: string, over = {}) => ({
-  id, name: `General ${lang}`, lang, project_id: null, is_reference: 1, docs: 3, tokens: 12345, ...over,
+  id,
+  name: `General ${lang}`,
+  lang,
+  project_id: null,
+  is_reference: 1,
+  docs: 3,
+  tokens: 12345,
+  ...over,
 });
 const job = (id: number, status: string, over: Partial<Job> = {}): Job => ({
-  id, corpus_id: 10, kind: 'import', label: 'leipzig.txt', status, progress: 0.4, error: '', code: '', result: {}, ...over,
+  id,
+  corpus_id: 10,
+  kind: 'import',
+  label: 'leipzig.txt',
+  status,
+  progress: 0.4,
+  error: '',
+  code: '',
+  result: {},
+  ...over,
 });
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let current: ReturnType<typeof ref> | null;
 let changed: number;
@@ -32,27 +53,35 @@ beforeEach(() => {
   corpusStore.currentId = null;
   corpusStore.loaded = true;
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    const p = u.pathname;
-    if (p === '/api/references' && method === 'POST') return res(201, { id: 11 });
-    if (p === '/api/corpora/10/documents') {
-      return res(200, [
-        { id: 1, title: 'spa_news.txt (part 1)', source: 'spa_news.txt', n_tokens: 8000 },
-        { id: 2, title: 'spa_news.txt (part 2)', source: 'spa_news.txt', n_tokens: 4000 },
-        { id: 3, title: 'spa_web.txt (part 1)', source: 'spa_web.txt', n_tokens: 345 },
-      ]);
-    }
-    if (p === '/api/corpora/10/jobs') return res(200, jobList.length > 1 ? jobList.shift()! : jobList[0]);
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
-    if (p === '/api/corpora/10/upload') return res(uploadReply.status, uploadReply.body);
-    if (p === '/api/corpora/10' && method === 'DELETE') return res(204, null);
-    if (p === '/api/corpora') return res(200, []);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      const p = u.pathname;
+      if (p === '/api/references' && method === 'POST') return res(201, { id: 11 });
+      if (p === '/api/corpora/10/documents') {
+        return res(200, [
+          { id: 1, title: 'spa_news.txt (part 1)', source: 'spa_news.txt', n_tokens: 8000 },
+          { id: 2, title: 'spa_news.txt (part 2)', source: 'spa_news.txt', n_tokens: 4000 },
+          { id: 3, title: 'spa_web.txt (part 1)', source: 'spa_web.txt', n_tokens: 345 },
+        ]);
+      }
+      if (p === '/api/corpora/10/jobs') return res(200, jobList.length > 1 ? jobList.shift()! : jobList[0]);
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
+      if (p === '/api/corpora/10/upload') return res(uploadReply.status, uploadReply.body);
+      if (p === '/api/corpora/10' && method === 'DELETE') return res(204, null);
+      if (p === '/api/corpora') return res(200, []);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -74,17 +103,20 @@ describe('BaseCorpusCard', () => {
   it('says what the base corpus is used for, with or without one', () => {
     mount('it', 'Italian', null);
     const uses = screen.getByRole('list', { name: 'Used by' });
-    expect(within(uses).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Keyness: default reference',
-      'Frequency list: Base per M',
-      'Collocations: Base per M',
-    ]);
+    expect(
+      within(uses)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Keyness: default reference', 'Frequency list: Base per M', 'Collocations: Base per M']);
   });
 
   it('guides building one when there is none, with links to the files and the recipe', () => {
     mount('it', 'Italian', null);
     expect(screen.getByText('A good base corpus is general, large, clean and varied')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Leipzig Corpora Collection' })).toHaveAttribute('href', 'https://wortschatz.uni-leipzig.de/en/download');
+    expect(screen.getByRole('link', { name: 'Leipzig Corpora Collection' })).toHaveAttribute(
+      'href',
+      'https://wortschatz.uni-leipzig.de/en/download',
+    );
     const recipe = screen.getByRole('link', { name: 'Full recipe in the docs' });
     expect(recipe.getAttribute('href')).toMatch(/docs\/base-corpora\.md#recipe-a-reliable-base-corpus$/);
     expect(recipe).toHaveAttribute('target', '_blank');
@@ -136,7 +168,9 @@ describe('BaseCorpusCard', () => {
     mount();
     await fireEvent.change(screen.getByLabelText('Sentence files'), { target: { files: [new File(['x'], 'a.txt')] } });
     await fireEvent.click(screen.getByRole('button', { name: 'Upload sentence files' }));
-    await waitFor(() => expect(messages.current).toEqual({ text: 'Too many files in one upload (limit 50)', kind: 'err' }));
+    await waitFor(() =>
+      expect(messages.current).toEqual({ text: 'Too many files in one upload (limit 50)', kind: 'err' }),
+    );
   });
 
   it('deletes only after confirmation', async () => {
