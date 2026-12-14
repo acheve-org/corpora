@@ -1354,7 +1354,8 @@ async def validate_translation(project_id: int, source_doc_id: int | None = Form
         with db.session() as conn:
             job.payload = validation.validate(
                 conn, project, source, parsed["text"], source_label=source_label, translation_label=name,
-                force_language=force_language, progress=lambda f: job.set_progress(0.3 + 0.7 * f))
+                force_language=force_language, progress=lambda f: job.set_progress(0.3 + 0.7 * f),
+                source_pasted=source_doc_id is None)
         # what the labels stand for, so the screen can word them in its own language
         job.payload.update({"source_words": source_words, "translation_pasted": data is None})
         job.meta = {"source": name, "params": {"kind": "validation", "force_language": force_language,
@@ -1814,7 +1815,10 @@ def reject_terms(corpus_id: int, body: RejectionIn):
 @app.post("/api/corpora/{corpus_id}/rejections/restore")
 def restore_terms(corpus_id: int, body: RejectionIn):
     with db.session() as conn:
-        return {"restored": candidates.restore(conn, _corpus(conn, corpus_id), body.terms)}
+        corpus = _corpus(conn, corpus_id)
+        if corpus["project_id"] is None:
+            raise HTTPException(400, "A base corpus has no stop list: there is nothing to restore")
+        return {"restored": candidates.restore(conn, corpus, body.terms)}
 
 
 @app.post("/api/corpora/{corpus_id}/term-status")
@@ -1979,7 +1983,9 @@ def bulk_delete_terms(body: TermIds):
 def update_term(term_id: int, body: TermPatch):
     sent = {k: getattr(body, k) for k in body.model_fields_set}
     with db.session() as conn:
-        row = conn.execute("SELECT * FROM terms WHERE id=? AND deleted_at IS NULL", (term_id,)).fetchone()
+        row = None
+        if trash.live_term_ids(conn, [term_id]):
+            row = conn.execute("SELECT * FROM terms WHERE id=?", (term_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Term not found")
         try:
@@ -2030,6 +2036,8 @@ def update_term(term_id: int, body: TermPatch):
 def delete_term(term_id: int):
     """Moves the entry to the Trash."""
     with db.session() as conn:
+        if not trash.live_term_ids(conn, [term_id]):
+            raise HTTPException(404, "Term not found")
         trash.trash_terms(conn, [term_id])
 
 

@@ -107,11 +107,8 @@ def clear_failures(client: str) -> None:
 
 
 # --------------------------------------------------------------------------- the login page
-_TEXT = {
+_TEXT = {                       # one entry per interface language
     "en": ("Sign in", "Password", "Sign in", "Wrong password.", "Too many attempts. Try again in {n} seconds."),
-    "es": ("Iniciar sesión", "Contraseña", "Entrar", "Contraseña incorrecta.",
-           "Demasiados intentos. Vuelve a intentarlo en {n} segundos."),
-    "it": ("Accedi", "Password", "Accedi", "Password errata.", "Troppi tentativi. Riprova tra {n} secondi."),
 }
 
 

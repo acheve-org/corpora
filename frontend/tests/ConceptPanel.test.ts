@@ -33,6 +33,9 @@ const res = (status: number, body: unknown) => ({ ok: status < 400, status, stat
 const MEASURE: Record<string, { base_form: string; hits: number; per_million: number; docs: number; domain: string }> = {
   protezione: { base_form: 'protezione', hits: 57, per_million: 120.5, docs: 19, domain: 'domain' },
   assicurazioni: { base_form: 'assicurazione', hits: 3, per_million: 6.2, docs: 2, domain: 'general' },
+  'big-wall': { base_form: 'big - wall', hits: 4, per_million: 8, docs: 2, domain: 'general' },
+  'sos*': { base_form: '', hits: 0, per_million: 0, docs: 0, domain: 'not found' },
+  'uno due tre quattro cinque sei sette': { base_form: 'uno due tre quattro cinque sei sette', hits: 0, per_million: 0, docs: 0, domain: 'not counted' },
 };
 const measure = (c: string) => MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found' };
 
@@ -132,6 +135,14 @@ async function mount(concept: number) {
 }
 
 describe('the concept panel: translations', () => {
+  it('marks a base form only when it is another form, and says when a translation could not be counted', async () => {
+    const long = 'uno due tre quattro cinque sei sette';
+    rows.push(row(20, 15, 'pared', 'big-wall'), row(21, 15, 'pared', 'sos*'), row(22, 15, 'pared', long));
+    await mount(15);
+    await waitFor(() => expect(within(rowOf(long)).getByText('not counted')).toBeInTheDocument());
+    for (const name of ['big-wall', 'sos*']) expect(within(rowOf(name)).queryByText('→')).toBeNull();
+  });
+
   it('measures the translations in the target texts and shows the lines of the first one found', async () => {
     await mount(11);
     await waitFor(() => expect(within(rowOf('protezione')).getByText('57')).toBeInTheDocument());

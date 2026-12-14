@@ -1,10 +1,12 @@
 /** The interface language: a reactive choice, remembered in localStorage, defaulting to the browser's language. */
-export type Lang = 'en' | 'es' | 'it';
+// English is the only interface language for now. To add one: its code here (`Lang`, `LANGS`, `LANG_NAMES`), its
+// catalogue in `locales/` and in `catalogues` (i18n.ts). The Menu offers the choice once there are two.
+export type Lang = 'en';
 
-export const LANGS: readonly Lang[] = ['en', 'es', 'it'];
+export const LANGS: readonly Lang[] = ['en'];
 
 /** Endonyms: each language is named in itself, so a user can always find theirs. */
-export const LANG_NAMES: Record<Lang, string> = { en: 'English', es: 'Español', it: 'Italiano' };
+export const LANG_NAMES: Record<Lang, string> = { en: 'English' };
 
 const KEY = 'corpora.lang';
 

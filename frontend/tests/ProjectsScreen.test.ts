@@ -270,6 +270,19 @@ describe('Projects screen panel', () => {
     expect(messages.current).toEqual({ text: 'Notes saved.', kind: 'ok' });
   });
 
+  it('leaves the cards usable while the notes are being saved', async () => {
+    await show();
+    const answer = fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Promise<never>(() => {}) : answer(url, init)));
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    await fireEvent.input(notes, { target: { value: 'Formal tone.' } });
+    await fireEvent.blur(notes);
+    await tick();
+    expect(screen.getByRole('button', { name: /^Source · / })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Target · / })).toBeEnabled();
+  });
+
   it('unchanged notes send nothing on blur', async () => {
     await show();
     await fireEvent.blur(screen.getByRole('textbox', { name: 'Notes' }));
@@ -371,15 +384,3 @@ describe('Projects screen stacked below 900px', () => {
   });
 });
 
-describe('Projects screen translations', () => {
-  it('card titles and the project menu are translated', async () => {
-    setLang('es');
-    await show();
-    expect(screen.getByRole('button', { name: 'Acciones del proyecto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Origen · / })).toBeInTheDocument();
-    setLang('it');
-    await tick();
-    expect(screen.getByRole('button', { name: 'Azioni del progetto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Arrivo · / })).toBeInTheDocument();
-  });
-});

@@ -539,7 +539,7 @@ export interface Worklist {
 }
 
 /** The domain signal of a candidate: against the target language's base corpus. */
-export type DomainVerdict = "domain" | "general" | "not found" | "no base corpus";
+export type DomainVerdict = "domain" | "general" | "not found" | "no base corpus" | "not counted";
 
 /** The evidence stored on a candidate when the entry was last saved. */
 export interface CandidateEvidence {

@@ -175,16 +175,4 @@ describe('StepTree', () => {
     expect(names('Termbase')).toEqual(['Terms & translations']);
   });
 
-  it('follows the interface language', async () => {
-    go('termbase');
-    render(StepTree);
-    setLang('es');
-    await tick();
-    expect(names('Base terminológica')).toEqual(['Términos y traducciones']);
-    expect(names('Destino · it')).toEqual(['Documentos 31', 'Análisis', 'Términos', 'Palabras descartadas']);
-    setLang('it');
-    await tick();
-    expect(names('Base terminologica')).toEqual(['Termini e traduzioni']);
-    expect(names('Arrivo · it')).toEqual(['Documenti 31', 'Analisi', 'Termini', 'Parole scartate']);
-  });
 });

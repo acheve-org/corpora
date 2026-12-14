@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, escapeRegExp, setInterfaceLanguage, startProject, openScreen, pasteText, unique } from './helpers';
+import { createProject, escapeRegExp, startProject, openScreen, pasteText, unique } from './helpers';
 
 const TEXT = 'El parque eólico produce energía limpia. El parque eólico de la sierra es nuevo.';
 
@@ -112,7 +112,7 @@ test('no screen scrolls sideways at 360px', async ({ page }) => {
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
-test('the In termbase badge fits its column in Spanish and Italian', async ({ page }) => {
+test('the In termbase badge fits its column with a wider font', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await corpusWithText(page);
   await openScreen(page, 'Frequency list');
@@ -121,15 +121,12 @@ test('the In termbase badge fits its column in Spanish and Italian', async ({ pa
   const badge = page.locator('.badge.intb').first();
   // The interface uses the system font, and Linux's is wider than macOS's.
   await page.addStyleTag({ content: '.badge.intb { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
-  for (const [code, label] of [['ES', 'En la base terminológica'], ['IT', 'Nella base terminologica']] as const) {
-    await setInterfaceLanguage(page, code);
-    await expect(badge).toHaveText(label);
-    // Room to spare, not a bare fit: widths differ by a few pixels between platforms.
-    const spare = await badge.evaluate((el) => {
-      const cell = el.closest('[role=gridcell]') as HTMLElement;
-      const pad = getComputedStyle(cell);
-      return cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width;
-    });
-    expect(spare, code).toBeGreaterThanOrEqual(16);
-  }
+  await expect(badge).toHaveText('In termbase');
+  // Room to spare, not a bare fit: widths differ by a few pixels between platforms.
+  const spare = await badge.evaluate((el) => {
+    const cell = el.closest('[role=gridcell]') as HTMLElement;
+    const pad = getComputedStyle(cell);
+    return cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - el.getBoundingClientRect().width;
+  });
+  expect(spare).toBeGreaterThanOrEqual(16);
 });

@@ -35,11 +35,4 @@ describe('HeaderActions', () => {
     expect(settings()).toHaveAttribute('aria-current', 'page');
   });
 
-  it('names both in the interface language', async () => {
-    render(HeaderActions);
-    setLang('es');
-    await tick();
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Menú' })).toBeInTheDocument();
-  });
 });

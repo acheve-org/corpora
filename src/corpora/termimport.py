@@ -245,12 +245,19 @@ def _parse_tbx(data: bytes):
 
 
 def _match_pair(root, entries, src: str, tgt: str) -> bool:
-    """Whether the file runs tgt -> src (its root xml:lang is the project's target language). The file must hold
-    terms in both of the project's languages."""
+    """Whether the file runs tgt -> src: its root xml:lang is the project's target language or, when it is neither
+    language of the pair, the first entry holding both has the target first. The file must hold terms in both."""
     langs = {lang for e in entries for lang, section in e["sections"].items() if section["terms"]}
     if src not in langs or tgt not in langs:
         raise ImportFailure(f"This file has no {src} → {tgt} terms")
-    return _lang(root.get(_XML_LANG)) == tgt
+    root_lang = _lang(root.get(_XML_LANG))
+    if root_lang in (src, tgt):
+        return root_lang == tgt
+    for e in entries:
+        order = [lang for lang, section in e["sections"].items() if lang in (src, tgt) and section["terms"]]
+        if len(order) == 2:
+            return order[0] == tgt
+    return False
 
 
 def tbx_records(data: bytes, src_lang: str, tgt_lang: str) -> tuple[list[dict], bool]:

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, openScreen, pickProject, setInterfaceLanguage, unique, type Side } from './helpers';
+import { createProject, openScreen, pickProject, unique, type Side } from './helpers';
 
 const TEXT: Record<Side, string> = {
   source:
@@ -75,21 +75,17 @@ for (const side of ['source', 'target'] as const) {
     await sideProject(page, side);
     for (const [screen, run] of screens) {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await setInterfaceLanguage(page, 'EN');
       await openScreen(page, screen, side);
       await run();
       await expectNoSidewaysScroll(page, screen);
       await expectTooltips(page, screen);
-      for (const code of ['EN', 'ES', 'IT'] as const) {
-        await setInterfaceLanguage(page, code);
-        for (const width of [1440, 1280, 1024]) {
-          await page.setViewportSize({ width, height: 800 });
-          await expectNoSidewaysScroll(page, `${screen} ${code} ${width}`);
-        }
-        await page.screenshot({ path: `test-results/fit-${side}-${screen.replace(/ /g, '-')}-${code}-1024.png` });
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await page.screenshot({ path: `test-results/fit-${side}-${screen.replace(/ /g, '-')}-${code}-1280.png` });
+      for (const width of [1440, 1280, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expectNoSidewaysScroll(page, `${screen} ${width}`);
       }
+      await page.screenshot({ path: `test-results/fit-${side}-${screen.replace(/ /g, '-')}-1024.png` });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.screenshot({ path: `test-results/fit-${side}-${screen.replace(/ /g, '-')}-1280.png` });
     }
   });
 }
@@ -104,16 +100,13 @@ test('Target terms never scrolls sideways', async ({ page }) => {
   await send.nth(1).click();
   await openScreen(page, 'Target terms', 'target');
   await expectTooltips(page, 'Target terms');
-  for (const code of ['EN', 'ES', 'IT'] as const) {
-    await setInterfaceLanguage(page, code);
-    for (const width of [1440, 1280, 1024]) {
-      await page.setViewportSize({ width, height: 800 });
-      await expectNoSidewaysScroll(page, `Target terms ${code} ${width}`);
-    }
-    await page.screenshot({ path: `test-results/fit-terms-${code}-1024.png` });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.screenshot({ path: `test-results/fit-terms-${code}-1280.png` });
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoSidewaysScroll(page, `Target terms ${width}`);
   }
+  await page.screenshot({ path: 'test-results/fit-terms-1024.png' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.screenshot({ path: 'test-results/fit-terms-1280.png' });
 });
 
 test('Sources keeps its titles readable with the side panel open', async ({ page }) => {

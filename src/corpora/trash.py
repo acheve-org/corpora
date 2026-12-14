@@ -26,6 +26,15 @@ def live_corpus(alias: str = "c") -> str:
     return f"{alias}.deleted_at IS NULL AND IFNULL({alias}.project_id, 0) NOT IN ({_TRASHED_PROJECTS})"
 
 
+def live_term_ids(conn, ids: list[int]) -> list[int]:
+    """Those of `ids` that are entries neither in the Trash nor of a project in the Trash."""
+    if not ids:
+        return []
+    return [r[0] for r in conn.execute(
+        f"""SELECT id FROM terms WHERE id IN ({",".join("?" * len(ids))}) AND deleted_at IS NULL
+            AND IFNULL(project_id, 0) NOT IN ({_TRASHED_PROJECTS})""", ids)]
+
+
 class TrashError(ValueError):
     """A request the Trash cannot honour (status is the HTTP code to answer with)."""
 

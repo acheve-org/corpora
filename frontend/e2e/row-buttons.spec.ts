@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createProject, openScreen, pickProject, setInterfaceLanguage, unique } from './helpers';
+import { createProject, openScreen, pickProject, unique } from './helpers';
 
 // Each noun and one three-word run come twice, so the frequency list and the n-grams (minimum 2) have rows.
 const TARGET =
@@ -61,10 +61,7 @@ test('at 1280x800 every row button on the Target side is in view without scrolli
   // Icon buttons: Add as candidate for…, → Terms, Drop, and Correct… (the lemma).
   const send = grid.getByRole('button', { name: '→ Terms' });
   await expect(send.first()).toBeVisible();
-  for (const code of ['EN', 'ES', 'IT'] as const) {
-    await setInterfaceLanguage(page, code);
-    await expectRowButtonsInView(grid, 4);
-  }
+  await expectRowButtonsInView(grid, 4);
 
   const others: [string, () => Promise<void>][] = [
     [
@@ -78,26 +75,18 @@ test('at 1280x800 every row button on the Target side is in view without scrolli
     ['Keyness', () => page.getByRole('button', { name: 'Compare', exact: true }).click()],
   ];
   for (const [screen, run] of others) {
-    await setInterfaceLanguage(page, 'EN');
     await openScreen(page, screen, 'target');
     await run();
     await expect(send.first()).toBeVisible();
-    for (const code of ['EN', 'ES', 'IT'] as const) {
-      await setInterfaceLanguage(page, code);
-      // Add as candidate for…, → Terms, Drop.
-      await expectRowButtonsInView(grid, 3);
-    }
+    // Add as candidate for…, → Terms, Drop.
+    await expectRowButtonsInView(grid, 3);
   }
 
-  await setInterfaceLanguage(page, 'EN');
   await openScreen(page, 'Frequency list', 'target');
   await page.getByRole('button', { name: 'Show', exact: true }).click();
   await send.nth(0).click();
   await send.nth(1).click();
   await openScreen(page, 'Target terms', 'target');
-  for (const code of ['EN', 'ES', 'IT'] as const) {
-    await setInterfaceLanguage(page, code);
-    // Use for…, Drop, Remove.
-    await expectRowButtonsInView(page.getByRole('grid'), 3);
-  }
+  // Use for…, Drop, Remove.
+  await expectRowButtonsInView(page.getByRole('grid'), 3);
 });

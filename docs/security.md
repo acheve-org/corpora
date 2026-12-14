@@ -14,7 +14,7 @@ CORPORA_PASSWORD='a long passphrase' uv run uvicorn corpora.main:app   # or in d
 | Item | Behaviour |
 |---|---|
 | Scope | Every page and API call needs a session. |
-| Login | `/login` (en/es/it by browser language, no script) sets a cookie: `HttpOnly`, `SameSite=Strict`, signed with a key derived from the password. |
+| Login | `/login` (in English, no script) sets a cookie: `HttpOnly`, `SameSite=Strict`, signed with a key derived from the password. |
 | Lifetime | `CORPORA_SESSION_HOURS` (12). Changing the password ends all sessions; restarting does not. |
 | Scripts | `Authorization: Bearer <password>` |
 | Log out | *Menu*, at the top right. |

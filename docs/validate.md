@@ -17,7 +17,7 @@ translation in your own tool.
 
 | Field | Content |
 |---|---|
-| Source text | **Whole document** (default): one of the live documents of the project's Source side. **Pasted passage**: the part of the source that was translated, for a partial translation. |
+| Source text | **Whole document** (default): one of the live documents of the project's Source side. **Pasted passage**: the part of the source that was translated, for a partial translation. It must be in the project's source language, with the same language check and override as the translation. |
 | Translation | Upload (DOCX, PDF, ODT, RTF, XLSX, CSV, TSV, XLIFF, SRT, VTT, TXT, Markdown, HTML; up to 25 MB, `MAX_UPLOAD_MB`) or paste. It must be in the project's target language. A language check applies; *analyse even if the language looks wrong* overrides it. |
 
 *Validate* runs as a background job, with progress in the status bar. The document filter does not apply here:
@@ -80,7 +80,8 @@ Words and 2–4-word phrases of the translation with little or no evidence in th
 - Skipped: stopwords, numbers, proper nouns (and phrases containing one), and any word or phrase that is a translation (any status) in the
   project's termbase. Those are judged by the termbase check, so a correct *scarpette* that happens to be rare in
   the Target documents is not listed.
-- **Words:** Target frequency (by lemma) of at most 1. Note *not found* or *rare*.
+- **Words:** Target frequency (by lemma) of at most 1. Note *not found* or *rare*. A word inside a use of a multi-word
+  termbase translation is left to the termbase check.
 - **Phrases:** only phrases that occur **at least twice in the translation**, with no stopword at either edge, and
   0 occurrences as a phrase in the Target documents. Note *not found as a phrase*. A phrase containing a word
   already listed as not found is dropped.

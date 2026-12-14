@@ -61,7 +61,7 @@
   const allColumns = $derived<Column<Row>[]>([
     ...columns.map((c, i) => ({ ...c, width: share(i === 0 ? 2 : 1) })),
     ...(hasTerm || onfix
-      ? [{ key: TERM_KEY, label: hasTerm ? t('ex.col.term') : t('lemma.col'), hint: t('colhelp.rowActions'), sortable: false, width: actionsWidth() }]
+      ? [{ key: TERM_KEY, label: !hasTerm ? t('lemma.col') : termAction() === 'candidate' ? t('ex.col.use') : t('ex.col.term'), hint: t('colhelp.rowActions'), sortable: false, width: actionsWidth() }]
       : []),
   ]);
   const numeric = (r: Row, k?: string): number | null => {

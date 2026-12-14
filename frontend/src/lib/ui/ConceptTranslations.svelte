@@ -178,6 +178,9 @@
     gone = true;
     compareSeq++;
   });
+
+  // The counted form joins the words with spaces (*big - wall*): that alone does not make it another form.
+  const otherForm = (base: string, typed: string) => base.toLowerCase().replace(/\s+/g, '') !== typed.replace(/\s+/g, '');
 </script>
 
 <!-- First, so that a long list of translations never pushes the box out of sight. -->
@@ -234,7 +237,7 @@
           <tr role="row" class:open>
             <td role="cell" class="name">
               <span class="cname">{x.term}</span>
-              {#if r && r.base_form.toLowerCase() !== x.key}
+              {#if r && r.base_form && otherForm(r.base_form, x.key)}
                 <span class="base" title={t('tr.baseForm')}><span aria-hidden="true">→</span> <span>{r.base_form}</span></span>
               {/if}
               {#if found}
@@ -452,6 +455,7 @@
     color: var(--status-candidate);
   }
   .verdict.not-found,
+  .verdict.not-counted,
   .verdict.no-base-corpus {
     color: var(--muted);
   }

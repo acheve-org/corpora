@@ -38,7 +38,21 @@ def _words(text: str, lang: str) -> list[tuple]:
     and after the last letter or digit is dropped, the rest kept (*punto d'ancoraggio* is punto | d' | ancoraggio,
     *big-wall* big | - | wall). A text with a `*` has no words, so a `*` is never a wildcard. The text is
     lower-cased first: a lemmatiser reads a capitalised word as a name and leaves it as it is."""
-    toks = list(nlp.annotate(text.lower(), lang))
+    return _phrase(list(nlp.annotate(text.lower(), lang)))
+
+
+def _many_words(texts: Iterable[str], lang: str) -> dict[str, list[tuple]]:
+    """`_words` of each of `texts`, in one run of the language model: one run per term is slow with many terms."""
+    lines = {text: " ".join(text.lower().split()) for text in texts}
+    wanted = [text for text, line in lines.items() if line]
+    spans: list[tuple[int, int]] = []
+    toks = list(nlp.annotate("\n".join(lines[text] for text in wanted), lang, None, spans))
+    found = {text: _phrase(toks[a:b]) for text, (a, b) in zip(wanted, spans, strict=True)}
+    return {text: found.get(text, []) for text in lines}
+
+
+def _phrase(toks: list[tuple]) -> list[tuple]:
+    """The tokens of one text as `_words` keeps them."""
     if any("*" in t[3] for t in toks):
         return []
     keep = [i for i, t in enumerate(toks) if any(ch.isalnum() for ch in t[3])]
@@ -50,27 +64,27 @@ def base_form(text: str, lang: str) -> str:
     return " ".join(t[4] for t in _words(text, lang))
 
 
-def _search(conn: sqlite3.Connection, corpus: int, query: str) -> list[dict]:
+def _search(conn: sqlite3.Connection, corpus: int, query: str) -> list[dict] | None:
     """Hits of `query` in `corpus` matched on lemmas, a multi-word query as a phrase whose words are each compared
-    with the lemmas of consecutive tokens (as `analysis.search` reads a query). A query it cannot read (empty, more
-    than 6 words) finds nothing."""
+    with the lemmas of consecutive tokens (as `analysis.search` reads a query). An empty query finds nothing; None
+    when the search cannot run (more than 6 words, or stopped for taking too long)."""
     if not query:
         return []
     try:
         hits, _, _ = analysis.search(conn, corpus, query, unit="lemma")
     except ValueError:
-        return []
+        return None
     return hits
 
 
-def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> tuple[str, list[dict]]:
+def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> tuple[str, list[dict] | None]:
     """(query used, hits) of `words` (see `_words`) in `corpus`, counting inflected forms. The words as written are
     searched against the lemmas first (*hamaca* finds *hamacas*); only when that finds nothing is the base form
     searched (*hamacas* -> *hamaca*). A word alone may lemmatise as another word (*porta* alone reads as the verb
     *portare*), so the base form is a fallback, never added to what the written words find."""
     written = " ".join(t[3] for t in words)
     hits = _search(conn, corpus, written)
-    if hits:
+    if hits or hits is None:
         return written, hits
     base = " ".join(t[4] for t in words)
     if base == written:
@@ -78,24 +92,28 @@ def _hits(conn: sqlite3.Connection, corpus: int, words: list[tuple]) -> tuple[st
     return base, _search(conn, corpus, base)
 
 
-def _source_search(conn: sqlite3.Connection, project: sqlite3.Row, term: str) -> tuple[int | None, str, list[dict]]:
-    """(Source corpus, query used, hits) of `term` (see `_hits`); no corpus, no hits."""
+def _source_search(conn: sqlite3.Connection, project: sqlite3.Row, term: str,
+                   words: list[tuple] | None = None) -> tuple[int | None, str, list[dict]]:
+    """(Source corpus, query used, hits) of `term` (see `_hits`; `words` when already read); no corpus, no hits."""
     corpus = _side(conn, project, "source")
     if corpus is None:
         return None, "", []
-    query, hits = _hits(conn, corpus, _words(term, project["src_lang"]))
-    return corpus, query, hits
+    query, hits = _hits(conn, corpus, _words(term, project["src_lang"]) if words is None else words)
+    return corpus, query, hits or []
 
 
-def concept_source_hits(conn: sqlite3.Connection, project: sqlite3.Row, terms: list[str]) -> tuple[int, int]:
+def concept_source_hits(conn: sqlite3.Connection, project: sqlite3.Row, terms: list[str],
+                        words: dict[str, list[tuple]] | None = None) -> tuple[int, int]:
     """(hits, distinct documents) of `terms`, the source terms of a concept, in the project's Source corpus, counting
     inflected forms (see `_hits`): *casa rural* and *casas rurales* both find *casas rurales*. Hits of two terms
     starting at the same position are one."""
-    found = {(h["doc_id"], h["pos"]) for term in terms for h in _source_search(conn, project, term)[2]}
+    words = words or {}
+    found = {(h["doc_id"], h["pos"]) for term in terms
+             for h in _source_search(conn, project, term, words.get(term))[2]}
     return len(found), len({doc_id for doc_id, _ in found})
 
 
-Domain = Literal["domain", "general", "not found", "no base corpus"]
+Domain = Literal["domain", "general", "not found", "no base corpus", "not counted"]
 
 
 def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str]) -> list[dict]:
@@ -113,12 +131,14 @@ def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str
     for candidate in candidates:
         query, hits = _hits(conn, corpus, _words(candidate, lang)) if corpus else (base_form(candidate, lang), [])
         domain: Domain
-        if not hits:
+        if hits is None:
+            domain, hits = "not counted", []
+        elif not hits:
             domain = "not found"
         elif not ref_size:
             domain = "no base corpus"
         else:
-            ref_hits = len(_search(conn, ref["id"], query))     # the query counted in the Target corpus
+            ref_hits = len(_search(conn, ref["id"], query) or [])   # the query counted in the Target corpus
             ll = analysis.keyness_ll(len(hits), ref_hits, size, ref_size)
             domain = "domain" if ll >= 3.84 and len(hits) / size > ref_hits / ref_size else "general"
         rows.append({"candidate": candidate, "base_form": query, "hits": len(hits),
@@ -180,9 +200,10 @@ def worklist(conn: sqlite3.Connection, project: sqlite3.Row, filter: Literal["op
     items = _concepts(conn, project)
     settled = sum(i["settled"] for i in items)
     shown = [i for i in items if filter == "all" or not i["settled"]]
+    words = _many_words((t for i in shown for t in (i["src_term"], *i["synonyms"])), project["src_lang"])
     for item in shown:
-        item["source_hits"], item["source_docs"] = concept_source_hits(conn, project,
-                                                                       [item["src_term"], *item["synonyms"]])
+        item["source_hits"], item["source_docs"] = concept_source_hits(
+            conn, project, [item["src_term"], *item["synonyms"]], words)
     shown.sort(key=lambda i: (-i["source_hits"], i["src_term"].lower()))
     return {"settled": settled, "total": len(items), "items": shown}
 
