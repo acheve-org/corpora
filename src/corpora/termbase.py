@@ -327,6 +327,9 @@ def bulk_update(conn, ids: list[int], *, status: str | None = None, domain: str 
     changes = clean({k: v for k, v in (("status", status), ("domain", domain)) if v is not None}, partial=True)
     if not changes:
         raise TermError("Nothing to change")
+    ids = trash.live_term_ids(conn, ids)
+    if not ids:
+        raise TermError("No entries selected")
     marks = ",".join("?" * len(ids))
     rows = conn.execute(f"SELECT id, tgt_term FROM terms WHERE id IN ({marks})", ids).fetchall()
     if changes.get("status") in NEEDS_TRANSLATION:
@@ -346,7 +349,7 @@ def bulk_delete(conn, ids: list[int]) -> int:
     """Move entries to the Trash (see trash.py)."""
     if not ids:
         raise TermError("No entries selected")
-    return trash.trash_terms(conn, ids)
+    return trash.trash_terms(conn, trash.live_term_ids(conn, ids))
 
 
 def drop_trashed_twin(conn, project_id: int, src_lang: str, tgt_lang: str, src_term: str, tgt_term: str,

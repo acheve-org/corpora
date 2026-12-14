@@ -160,13 +160,16 @@
       focusPencil();
     });
 
-  const saveNotes = (p: Project) => {
+  // Saved on blur without `run`: a busy screen would swallow the click that took the focus away.
+  const saveNotes = async (p: Project) => {
     if (notes === p.notes) return;
-    return run(async () => {
+    try {
       await patch(`/api/projects/${p.id}`, { notes });
       messages.say(t('proj.notesSaved'), 'ok');
       await reloadProjects();
-    });
+    } catch (err) {
+      messages.say(errMsg(err), 'err');
+    }
   };
 
   // Works on one side of a project: its corpus becomes the working corpus.

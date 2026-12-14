@@ -85,7 +85,7 @@ Closed until you click a row; *Close* or Esc closes it. On a narrow screen (belo
 | Hits · /M | Occurrences, inflected forms included, and per million words of the Target corpus. |
 | Docs | Target documents it appears in, out of all (`11/41`). |
 | Share | Its hits as a share of all the translations' hits. |
-| Domain | `domain`: clearly more frequent here than in the target language's base corpus (log-likelihood ≥ 3.84). `general`: not. `not found`: no hits (*Not found in the target documents*: more documents may find it). `no base corpus`: the language has none. |
+| Domain | `domain`: clearly more frequent here than in the target language's base corpus (log-likelihood ≥ 3.84). `general`: not. `not found`: no hits (*Not found in the target documents*: more documents may find it). `no base corpus`: the language has none. `not counted`: the search could not run (more than 6 words, punctuation aside, or too slow). |
 | Also translates | Other concepts with this translation. A name opens that concept (✓ when approved there); *Same meaning?* joins it with this one. |
 | Status | candidate, approved, admitted, forbidden, superseded. Saved as you choose it. |
 | ✎ and × | ✎ opens the term dialog for that translation (target gender, notes, target example). × removes it. |

@@ -99,4 +99,4 @@ export const candidateLines = (targetCorpus: number, query: string) =>
 
 /** The i18n key of a domain verdict. */
 export const verdictKey = (d: DomainVerdict): string =>
-  ({ domain: 'tr.verdict.domain', general: 'tr.verdict.general', 'not found': 'tr.verdict.notFound', 'no base corpus': 'tr.verdict.noBase' })[d];
+  ({ domain: 'tr.verdict.domain', general: 'tr.verdict.general', 'not found': 'tr.verdict.notFound', 'no base corpus': 'tr.verdict.noBase', 'not counted': 'tr.verdict.notCounted' })[d];

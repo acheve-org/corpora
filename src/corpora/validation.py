@@ -158,6 +158,16 @@ def _flag(approved: list[dict], variants: list[dict]) -> str:
     return "as expected"
 
 
+def _positions_of(tokens: list[tuple], translations: set[tuple[str, ...]]) -> set[int]:
+    """The indexes of `tokens` that are part of a use of a multi-word translation (matched by forms or lemmas)."""
+    wanted = {tuple(w.lower() for w in words) for words in translations if len(words) > 1}
+    forms = [t[3].lower() for t in tokens]
+    lemmas = [t[4].lower() for t in tokens]
+    return {j for n in {len(w) for w in wanted} for i in range(len(tokens) - n + 1)
+            if tuple(forms[i:i + n]) in wanted or tuple(lemmas[i:i + n]) in wanted
+            for j in range(i, i + n)}
+
+
 def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_tokens: list[tuple],
                     progress=None) -> dict:
     """Words and phrases of the translation (`nlp.annotate` tokens) with little or no evidence in the project's
@@ -174,9 +184,10 @@ def corpus_evidence(conn: sqlite3.Connection, project: sqlite3.Row, translation_
         return {"empty_target": True, "items": []}
     translations = _termbase_translations(conn, project)
 
+    used = _positions_of(translation_tokens, translations)
     first: dict[str, int] = {}
-    for t in translation_tokens:
-        if t[6] and not t[7] and t[5] not in ("PROPN", "NUM") \
+    for i, t in enumerate(translation_tokens):
+        if i not in used and t[6] and not t[7] and t[5] not in ("PROPN", "NUM") \
                 and (t[3],) not in translations and (t[4],) not in translations:
             first.setdefault(t[4], t[0])
     hits = analysis.counts_for(conn, target, "lemma", list(first))
@@ -230,7 +241,8 @@ def _termbase_translations(conn: sqlite3.Connection, project: sqlite3.Row) -> se
 
 
 def validate(conn: sqlite3.Connection, project: sqlite3.Row, source_text: str, translation_text: str, *,
-             source_label: str, translation_label: str, force_language: bool = False, progress=None) -> dict:
+             source_label: str, translation_label: str, force_language: bool = False, progress=None,
+             source_pasted: bool = False) -> dict:
     """The validation report of a translation against its source: the termbase check, the highlighted translation
     and the corpus evidence. The same text limits as Job analysis apply to both texts, and the translation must
     look like the project's target language (`language_mismatch` unless `force_language`)."""
@@ -241,6 +253,13 @@ def validate(conn: sqlite3.Connection, project: sqlite3.Row, source_text: str, t
             raise importer.ImportRejected(400, f"The {name} is too short to analyse")
         if len(text) > ingest.MAX_TEXT_CHARS:
             raise importer.ImportRejected(413, f"The {name} is too large to analyse", "too_large")
+    if source_pasted and not force_language:            # a source document was checked when it was added
+        check = langcheck.check(source_text, project["src_lang"])
+        if check["verdict"] == "mismatch":
+            raise importer.ImportRejected(
+                422, f"This source passage looks {nlp.SUPPORTED[check['detected']]}, but the project translates from "
+                     f"{nlp.SUPPORTED[project['src_lang']]}. Tick “analyse even if the language looks wrong” to "
+                     "continue.", "language_mismatch")
     lang = project["tgt_lang"]
     check = langcheck.check(translation_text, lang)
     if check["verdict"] == "mismatch" and not force_language:

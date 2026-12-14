@@ -109,6 +109,17 @@ const setText = (name: RegExp, v: string) =>
   fireEvent.input(screen.getByRole('textbox', { name }), { target: { value: v } });
 
 describe('Frequency', () => {
+  it('heads the row actions Term on the Source side and Use on the Target side', async () => {
+    for (const [role, header] of [['source', 'Term'], ['target', 'Use']] as const) {
+      corpusStore.list = [{ ...corpus(1), role }];
+      const view = render(Frequency);
+      await click('Show');
+      await waitFor(() => expect(bodyRows()).toHaveLength(3));
+      expect(screen.getByRole('columnheader', { name: new RegExp(`^${header}\\b`) })).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
   it('requests /frequency with the toolbar defaults and scope params, and lists the rows', async () => {
     corpusStore.scope.tags = 'law';
     render(Frequency);

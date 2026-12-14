@@ -247,7 +247,8 @@ def _place_project(conn: sqlite3.Connection, rep: _Report, name: str, notes: str
     one under the first free name of `name`, `name (2)`, `name (3)`…; a project in the Trash is never merged into.
     Returns `id`, `src_lang`, `tgt_lang`, `sides` ({role: corpus id}) and `created`."""
     for n in itertools.count(1):
-        candidate = name if n == 1 else f"{name} ({n})"
+        suffix = "" if n == 1 else f" ({n})"
+        candidate = name[:120 - len(suffix)].rstrip() + suffix    # a project name has at most 120 characters
         rows = conn.execute("SELECT id, src_lang, tgt_lang, deleted_at FROM projects WHERE name=? COLLATE NOCASE",
                             (candidate,)).fetchall()
         same = next((r for r in rows if r["deleted_at"] is None and (r["src_lang"], r["tgt_lang"]) == (src, tgt)),
@@ -493,7 +494,7 @@ def import_payload(conn: sqlite3.Connection, payload: dict) -> _Report:
             rep.rejected += 1
             continue
         proj = project_of(r)
-        if proj is None:
+        if proj is None or lang not in (proj["src_lang"], proj["tgt_lang"]):
             rep.rejected += 1
             continue
         cur = conn.execute("INSERT OR IGNORE INTO term_rejections (project_id, lang, term) VALUES (?,?,?)",

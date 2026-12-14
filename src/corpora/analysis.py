@@ -195,7 +195,8 @@ def _parse_query(q: str, case_sensitive: bool = False, wild: bool = False, advan
     if advanced:
         return cql.parse(q, "lemma" if _unit(unit) == "lemma" else "form", case_sensitive, accent_insensitive)
     terms = (q if case_sensitive else q.lower()).split()
-    if not terms or len(terms) > 6:
+    # punctuation tokens of a phrase (the hyphens of a-b-c-d) are matched but not counted as words
+    if not terms or len(terms) > 24 or sum(any(c.isalnum() or c == "*" for c in t) for t in terms) > 6:
         raise ValueError("Query must have 1-6 words")
     if wild:
         for term in terms:

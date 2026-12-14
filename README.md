@@ -101,7 +101,7 @@ mise run ui:e2e     # builds the UI, runs Playwright against a real API
   - A wheel (`uv build`) includes the UI only if built first.
 - **Code**: screens `frontend/src/screens/`; components `frontend/src/lib/ui/`; API client, stores, routing `frontend/src/lib/`; tokens `frontend/src/lib/styles/`. Tests: `frontend/tests/` (Vitest), `frontend/e2e/` (Playwright).
 - **Interface strings**: `frontend/src/lib/locales/en.ts`, one key per string, `{name}` placeholders. English is the only language for now.
-  - English is the source. A unit test fails if `es.ts` or `it.ts` lacks a key, has an extra, changes a placeholder, or leaves English text.
+  - English is the source. A unit test fails if another catalogue lacks a key, has an extra or changes a placeholder.
   - New language: copy `en.ts`, translate, register in `frontend/src/lib/locale.svelte.ts` and `frontend/src/lib/i18n.ts` (and the login page, `_TEXT` in `src/corpora/auth.py`). The Menu offers the choice once there are two.
 - **Colours**: edit `frontend/src/lib/styles/tokens.css`. The contrast test fails below WCAG AA and regenerates the table in [docs/accessibility.md](docs/accessibility.md).
 - **Docs**: keep the README to overview and development; user documentation goes in `docs/`.
