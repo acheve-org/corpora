@@ -14,7 +14,6 @@ afterEach(() => {
   setLang('en');
   corpusStore.aligned = false;
   corpusStore.loaded = false;
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.loaded = false;
   go('sources');
@@ -296,42 +295,32 @@ describe('Rail', () => {
       projectStore.list = [];
     });
 
-    it('a done step shows the tick and a "done" for screen readers; step 2 shows how far it is', () => {
-      projectStore.list = [project({ id: 7, source_docs: 3 })];
+    /** A project with `docs` source documents as the working one, and `total` termbase entries. */
+    function working(docs: number, total: number): void {
+      projectStore.list = [project({ id: 7, source_docs: docs })];
       corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
       corpusStore.currentId = 1;
-      progressStore.settled = 41;
-      progressStore.total = 57;
+      progressStore.total = total;
       progressStore.loaded = true;
+    }
+
+    it('a done step shows the tick and a "done" for screen readers', () => {
+      working(3, 57);
       render(Rail);
       const step1 = screen.getByRole('link', { name: /^Source texts/ });
       expect(step1.querySelector('[data-step-done]')).not.toBeNull();
       expect(step1.querySelector('[data-step-n]')?.textContent?.trim()).toBe('');
       const sr = [...step1.querySelectorAll('.sr-only')].map((e) => e.textContent?.trim());
       expect(sr).toEqual(['done']);
-      const bar = within(screen.getByRole('link', { name: /^Terminology/ })).getByRole('progressbar');
-      expect(bar).toHaveAttribute('aria-valuenow', '41');
-      expect(bar).toHaveAttribute('aria-valuemax', '57');
-      expect(bar).toHaveAccessibleName('41 of 57 settled');
-      expect(screen.getByRole('link', { name: /^Terminology/ })).toHaveAccessibleName('Terminology 41 of 57 settled');
       expect(step1).toHaveAccessibleName('Source texts done');
     });
 
-    it('step 2 is ticked once every entry is settled, without a progress mark', () => {
-      projectStore.list = [project({ id: 7 })];
-      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
-      corpusStore.currentId = 1;
-      progressStore.settled = 57;
-      progressStore.total = 57;
-      progressStore.loaded = true;
+    it('Terminology is never ticked and has no progress bar, however many entries there are', () => {
+      working(3, 57);
       render(Rail);
-      const step3 = screen.getByRole('link', { name: /^Terminology/ });
-      expect(step3.querySelector('[data-step-done]')).not.toBeNull();
-      expect(within(step3).queryByRole('progressbar')).toBeNull();
-    });
-
-    it('no progress mark before the totals are known, or with an empty termbase', () => {
-      render(Rail);
+      const link = screen.getByRole('link', { name: 'Terminology' });
+      expect(link.querySelector('[data-step-done]')).toBeNull();
+      expect(link.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
       expect(screen.queryByRole('progressbar')).toBeNull();
     });
   });

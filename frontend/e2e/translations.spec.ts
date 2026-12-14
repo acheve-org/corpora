@@ -29,10 +29,7 @@ test('settle a term: compare translations in the target documents, approve one, 
   expect(term.ok(), await term.text()).toBeTruthy();
 
   await openScreen(page, 'Terms & translations');
-  // The context header (step 2's progress) says how far the termbase is; so does the rail.
-  const header = page.getByRole('group', { name: 'Working in' });
-  await expect(header.getByText('0 of 1 settled')).toBeVisible();
-  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology 0 of 1 settled');
+  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology');
   await page.getByRole('button', { name: 'hamaca', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
 
@@ -68,8 +65,7 @@ test('settle a term: compare translations in the target documents, approve one, 
   // Each status is saved as it is chosen.
   await page.getByRole('combobox', { name: 'Status of portaledge' }).selectOption('approved');
   await page.getByRole('combobox', { name: 'Status of tenda pensile' }).selectOption('forbidden');
-  await expect(header.getByText('1 of 1 settled')).toBeVisible();
-  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology done');
+  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology');
 
   // The target example sentence stored with the evidence is in the translation's details.
   await page.getByRole('button', { name: 'Edit portaledge' }).click();

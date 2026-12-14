@@ -7,7 +7,6 @@ import { projectStore } from '../src/lib/projects.svelte';
 import { loadLanguageNames } from '../src/lib/context.svelte';
 import { go } from '../src/lib/router.svelte';
 import { progressStore } from '../src/lib/progress.svelte';
-import { setLang } from '../src/lib/i18n';
 import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
@@ -125,43 +124,23 @@ describe('ContextHeader', () => {
     expect(screen.getByText(long)).toHaveAttribute('title', long);
   });
 
-  describe('step-2 progress', () => {
-    beforeEach(() => {
-      progressStore.settled = 12345;
-      progressStore.total = 56789;
-      progressStore.loaded = true;
-    });
+  describe('termbase progress', () => {
     afterEach(() => {
-      setLang('en');
-      progressStore.settled = 0;
       progressStore.total = 0;
       progressStore.loaded = false;
     });
 
-    it('shows how many entries are settled, with a bar, on step 2 only', async () => {
+    it('is not shown, on either side of step 2 nor on the termbase', async () => {
+      progressStore.total = 57;
+      progressStore.loaded = true;
       go('concordance', { side: 'target' });
       render(ContextHeader);
-      expect(screen.getByText('12,345 of 56,789 settled')).toBeInTheDocument();
-      expect(screen.getByTestId('step-progress').querySelector('.bar')).toHaveAttribute('aria-hidden', 'true');
-      go('termbase');
-      await tick();
-      expect(screen.getByText('12,345 of 56,789 settled')).toBeInTheDocument();
-      go('validate');
-      await tick();
-      expect(screen.queryByText(/settled/)).toBeNull();
-      go('sources', { side: 'source' });
-      await tick();
-      expect(screen.queryByText(/settled/)).toBeNull();
+      for (const screenId of ['concordance', 'termbase'] as const) {
+        go(screenId);
+        await tick();
+        expect(screen.queryByTestId('step-progress')).toBeNull();
+        expect(screen.queryByText(/settled/)).toBeNull();
+      }
     });
-
-    it('not with an empty termbase (no "0 of 0 settled")', () => {
-      progressStore.settled = 0;
-      progressStore.total = 0;
-      go('termbase');
-      render(ContextHeader);
-      expect(screen.queryByTestId('step-progress')).toBeNull();
-      expect(screen.queryByText(/settled/)).toBeNull();
-    });
-
   });
 });

@@ -3,25 +3,21 @@ import type { StepId } from './nav';
 import { projectOf, reloadProjects } from './projects.svelte';
 import { TERM_SAVED } from './term.svelte';
 import { loadProgress } from './translations.svelte';
-import type { Worklist } from './types';
 
 /**
- * The working project's termbase totals (the worklist's) and translations. Feeds the rail's step marks and tree, and
- * the termbase progress in the header.
+ * The working project's termbase size and translations: the rail's tree shows them.
  */
 export const progressStore = $state<{
-  settled: number;
   total: number;
   /** The project's translations: a word of *Target terms* among them is no longer waiting. */
   used: string[];
   /** True once the totals are the working project's. */
   loaded: boolean;
-}>({ settled: 0, total: 0, used: [], loaded: false });
+}>({ total: 0, used: [], loaded: false });
 
 const projectId = (): number | null => corpusStore.current?.project_id ?? null;
 
 function clear(): void {
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.used = [];
   progressStore.loaded = false;
@@ -44,7 +40,6 @@ export async function reloadProgress(): Promise<void> {
     const list = await loadProgress(project);
     if (n !== seq) return;
     if (totalsAt === totalsSeq) {
-      progressStore.settled = list.settled;
       progressStore.total = list.total;
       progressStore.used = list.used ?? [];
     }
@@ -54,26 +49,20 @@ export async function reloadProgress(): Promise<void> {
   }
 }
 
-/** A screen loaded the worklist and the entries (the Termbase): its totals and translations are the latest (no request needed). */
-export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>, used: string[]): void {
+/** A screen loaded the worklist and the entries (the Termbase): its total and translations are the latest (no request needed). */
+export function noteWorklist(project: number, total: number, used: string[]): void {
   if (project !== projectId()) return;
   totalsSeq++; // a reload in flight predates these totals
-  progressStore.settled = list.settled;
-  progressStore.total = list.total;
+  progressStore.total = total;
   progressStore.used = used;
   progressStore.loaded = true;
 }
 
-/**
- * Whether a step of the job is done: 1 once the Source side has a document, 2 once the
- * termbase has an entry and every entry is settled; 3 never (validating is repeated, not finished).
- */
+/** Whether a step of the job is done: only *Source texts*, once the Source side has a document. */
 export function stepDone(step: StepId): boolean {
   switch (step) {
     case 'texts':
       return (projectOf(corpusStore.current)?.source_docs ?? 0) >= 1;
-    case 'termbase':
-      return progressStore.loaded && progressStore.total >= 1 && progressStore.settled === progressStore.total;
     default:
       return false;
   }

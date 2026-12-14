@@ -90,10 +90,7 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
   return name;
 }
 
-/**
- * A step of the rail by its label: its name may go on with "done" (a finished step) or step 2's progress
- * ("3 of 5 settled").
- */
+/** A step of the rail by its label: its name may go on with "done" (a finished step). */
 export const railStep = (page: Page, step: string) =>
   page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${step}( |$)`) });
 

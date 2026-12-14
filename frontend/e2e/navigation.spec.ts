@@ -103,23 +103,20 @@ test('an error stays in the footer past the fade and its Dismiss button clears i
   await expect(page.locator('#main')).toBeFocused();
 });
 
-test('on a phone, step 2 progress leaves the project name readable and stays clear of the icons', async ({ page }) => {
+test('on a phone, step 2 leaves the project name readable and clear of the icons', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
-  const name = unique('Progress '.padEnd(70, 'longname'));
-  const project = await createProject(page.request, { name });
-  const made = await page.request.post('/api/terms', { data: { project_id: project.id, src_term: 'hamaca' } });
-  expect(made.ok(), await made.text()).toBeTruthy();
+  const name = unique('Narrow '.padEnd(70, 'longname'));
+  await createProject(page.request, { name });
   await page.goto('/#/projects');
   await page.reload();
   await pickProject(page, name);
   await page.getByRole('button', { name: /^Target · / }).click(); // a step 2 screen
 
-  const progress = page.getByTestId('step-progress');
-  await expect(progress).toBeVisible();
-  const box = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!;
   const shown = page.getByRole('group', { name: 'Working in' }).getByText(name);
-  expect((await box(shown)).width).toBeGreaterThan(100);
+  await expect(shown).toBeVisible();
+  const box = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!;
+  const n = await box(shown);
+  expect(n.width).toBeGreaterThan(100);
   const edge = (await box(page.getByRole('link', { name: 'Settings', exact: true }))).x;
-  const p = await box(progress);
-  expect(p.x + p.width).toBeLessThanOrEqual(edge);
+  expect(n.x + n.width).toBeLessThanOrEqual(edge);
 });

@@ -114,7 +114,7 @@
       if (n !== seq || pid !== projectId) return;
       rows = found;
       hits = new Map(worklist.items.map((i) => [i.concept_id, { hits: i.source_hits, docs: i.source_docs }]));
-      noteWorklist(pid, worklist, found.map((r) => r.tgt_term).filter(Boolean));
+      noteWorklist(pid, worklist.total, found.map((r) => r.tgt_term).filter(Boolean));
       termStore.domains = domains;
       const ids = new Set(concepts.map((c) => c.id));
       for (const id of [...checked]) if (!ids.has(id)) checked.delete(id);

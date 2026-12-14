@@ -62,7 +62,7 @@ describe('Trash screen', () => {
 });
 
 describe('Trashed projects', () => {
-  it('refreshes the job progress after a restore (a restored term can change the settled count)', async () => {
+  it('refreshes the job progress after a restore (a restored term can change the number of entries)', async () => {
     vi.mocked(reloadProgress).mockClear();
     render(Trash);
     const row = (await screen.findByText('Acme')).closest('tr')!;

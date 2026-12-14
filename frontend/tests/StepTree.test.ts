@@ -34,7 +34,6 @@ afterEach(() => {
   corpusStore.currentId = null;
   syncBasket();
   projectStore.list = [];
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.used = [];
   localStorage.clear();
@@ -94,22 +93,20 @@ describe('StepTree', () => {
 
   it('shows the counts', () => {
     localStorage.setItem('corpora.candidates.7.it', JSON.stringify([candidate('a'), candidate('b')]));
-    progressStore.settled = 41;
     progressStore.total = 57;
     go('termbase');
     render(StepTree);
     expect(group('Target · it').getByRole('link', { name: 'Documents 31' })).toBeInTheDocument();
     expect(group('Target · it').getByRole('link', { name: 'Terms 2' })).toHaveAttribute('href', '#/candidates?side=target');
-    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 41/57' })).toBeInTheDocument();
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 57' })).toBeInTheDocument();
   });
 
-  it('has one Termbase link, with how many are settled', () => {
-    progressStore.settled = 1;
+  it('has one Termbase link, with how many entries there are', () => {
     progressStore.total = 2;
     go('termbase');
     render(StepTree);
     expect(group('Termbase').getAllByRole('link')).toHaveLength(1);
-    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 1/2' })).toHaveAttribute('href', '#/termbase');
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 2' })).toHaveAttribute('href', '#/termbase');
   });
 
   it('follows the words waiting as they are added and removed', async () => {

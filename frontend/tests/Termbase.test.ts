@@ -97,7 +97,6 @@ afterEach(() => {
   corpusStore.list = [];
   corpusStore.currentId = null;
   projectStore.list = [];
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.loaded = false;
   __setViewportForTests({ stacked: false });
@@ -136,7 +135,7 @@ describe('Termbase: the list', () => {
     expect(listCalls()).toHaveLength(1);
     expect([listCalls()[0].params.get('project'), listCalls()[0].params.get('limit')]).toEqual(['7', '20000']);
     expect(calls.find((c) => c.path === '/api/projects/7/translations')!.params.get('filter')).toBe('all');
-    expect(progressStore).toMatchObject({ settled: 2, total: 4, loaded: true });
+    expect(progressStore).toMatchObject({ total: 4, loaded: true });
     expect(progressStore.used).toContain('abitazione');
     expect(screen.getByText('2 of 4 settled')).toBeInTheDocument();
   });

@@ -6,9 +6,8 @@
   import { corpusStore } from '../corpus.svelte';
   import { loadSession } from '../session.svelte';
   import { ensureLanguageName, loadLanguageNames } from '../context.svelte';
-  import { fmt } from '../i18n';
   import { messages } from '../messages.svelte';
-  import { progressStore, stepDone, watchProgress } from '../progress.svelte';
+  import { stepDone, watchProgress } from '../progress.svelte';
   import { reloadProjects } from '../projects.svelte';
   import { viewport } from '../viewport.svelte';
   import { dismiss } from './dismiss';
@@ -35,12 +34,6 @@
     loadLanguageNames().catch(say);
     return watchProgress();
   });
-
-  // Step 2's progress mark: while the termbase has unsettled entries.
-  const showProgress = $derived(progressStore.loaded && progressStore.total > 0 && !stepDone('termbase'));
-  const progressText = $derived(
-    t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) }),
-  );
 
   // Below 900px the rail is collapsed, and step 2 opens the full one over the page.
   let rail = $state<HTMLElement | null>(null);
@@ -117,7 +110,7 @@
         aria-current={active !== s.id ? undefined : s.id === 'termbase' ? 'true' : 'page'}
         onclick={s.id === 'termbase' ? () => (over = viewport.stacked) : undefined}
       >
-        <!-- The name first (then "done", then the progress): shown as number, icon, name. -->
+        <!-- The name first (then "done"): shown as number, icon, name. -->
         {#if collapsed && s.short}
           <span class="sr-only">{t(s.label)}</span>
           <span class="label" aria-hidden="true">{t(s.short)}</span>
@@ -136,18 +129,6 @@
                 {s.n}
               {/if}
             </span>
-          {/if}
-          {#if s.id === 'termbase' && showProgress}
-            <span
-              class="progress"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuenow={progressStore.settled}
-              aria-valuemax={progressStore.total}
-              aria-label={progressText}
-              aria-valuetext={progressText}
-              ><span style:width="{(progressStore.settled / progressStore.total) * 100}%"></span></span
-            >
           {/if}
           <NavIcon name={s.id} />
         </span>
@@ -248,22 +229,6 @@
     border-color: var(--rail-accent);
     color: var(--rail-accent);
   }
-  /* Step 2's progress: a thin bar under the number. */
-  .progress {
-    position: absolute;
-    top: calc(100% - 1px);
-    left: 3px;
-    width: 12px;
-    height: 2px;
-    border-radius: 1px;
-    background: color-mix(in srgb, var(--rail-muted) 45%, transparent);
-    overflow: hidden;
-  }
-  .progress > span {
-    display: block;
-    height: 100%;
-    background: var(--rail-accent);
-  }
   .sr {
     position: absolute;
     width: 1px;
@@ -291,10 +256,6 @@
     width: 12px;
     height: 12px;
     font-size: 8px; /* literal: fits the 12px circle */
-  }
-  .collapsed .progress {
-    top: 10px;
-    left: -11px;
   }
   .collapsed .label {
     font-size: 10px; /* literal: label must fit the fixed 56px rail */

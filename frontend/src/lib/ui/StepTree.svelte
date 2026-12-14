@@ -47,8 +47,7 @@
   /** What an area holds, shown after its name; null for nothing to show. */
   function count(area: AreaId): string | null {
     if (area === 'entries') {
-      const { settled, total } = progressStore;
-      return total ? `${fmt(settled)}/${fmt(total)}` : null;
+      return progressStore.total ? fmt(progressStore.total) : null;
     }
     if (area === 'source-dropped' || area === 'target-dropped') {
       const dropped = droppedWords(area === 'source-dropped' ? sourceId : targetId)?.length;

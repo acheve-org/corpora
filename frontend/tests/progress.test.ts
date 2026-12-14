@@ -22,7 +22,6 @@ function api(routes: Record<string, unknown>, fail: string[] = []) {
 }
 
 const reset = () => {
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.loaded = false;
 };
@@ -50,20 +49,15 @@ describe('stepDone', () => {
     expect(stepDone('texts')).toBe(false);
   });
 
-  it('termbase: done iff there is an entry and every entry is settled', () => {
+  it('termbase: never done, however many entries there are', () => {
     progressStore.loaded = true;
-    expect(stepDone('termbase')).toBe(false); // no entries
     progressStore.total = 57;
-    progressStore.settled = 41;
     expect(stepDone('termbase')).toBe(false);
-    progressStore.settled = 57;
-    expect(stepDone('termbase')).toBe(true);
   });
 
   it('validate and settings: never done', () => {
     progressStore.loaded = true;
     progressStore.total = 1;
-    progressStore.settled = 1;
     expect(stepDone('validate')).toBe(false);
     expect(stepDone('settings')).toBe(false);
   });
@@ -73,17 +67,16 @@ describe('reloadProgress', () => {
   it('reads the progress counts (no worklist search) and nothing else', async () => {
     const f = api({ '/api/projects/7/translations/progress': { settled: 41, total: 57, used: ['imbracatura'] } });
     await reloadProgress();
-    expect(progressStore).toMatchObject({ settled: 41, total: 57, used: ['imbracatura'], loaded: true });
+    expect(progressStore).toMatchObject({ total: 57, used: ['imbracatura'], loaded: true });
     expect(f.mock.calls.map((c) => String(c[0]).split('?')[0])).toEqual(['/api/projects/7/translations/progress']);
   });
 
   it('a failed load says nothing and leaves the marks unchanged', async () => {
-    progressStore.settled = 3;
     progressStore.total = 4;
     progressStore.loaded = true;
     api({}, ['/api/projects/7/translations/progress']);
     await expect(reloadProgress()).resolves.toBeUndefined();
-    expect(progressStore).toMatchObject({ settled: 3, total: 4, loaded: true });
+    expect(progressStore).toMatchObject({ total: 4, loaded: true });
   });
 
   it('without a project, clears the marks', async () => {
@@ -93,7 +86,7 @@ describe('reloadProgress', () => {
     const f = api({});
     await reloadProgress();
     expect(f).not.toHaveBeenCalled();
-    expect(progressStore).toMatchObject({ settled: 0, total: 0, loaded: false });
+    expect(progressStore).toMatchObject({ total: 0, loaded: false });
   });
 });
 
@@ -151,7 +144,7 @@ describe('watchProgress', () => {
 });
 
 describe('noteWorklist', () => {
-  it('during a reload, keeps the bench totals', async () => {
+  it('during a reload, keeps the bench total', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     vi.stubGlobal('fetch', vi.fn(async (u: string) => {
@@ -163,16 +156,16 @@ describe('noteWorklist', () => {
       return { ok: true, status: 200, statusText: 'OK', json: async () => [{ id: 1, created: '2026-11-29 10:00:00', summary: { missing: 1 } }] };
     }));
     const loading = reloadProgress();
-    noteWorklist(7, { settled: 5, total: 9 }, ['rinvio']);
+    noteWorklist(7, 9, ['rinvio']);
     release();
     await loading;
-    expect(progressStore).toMatchObject({ settled: 5, total: 9, used: ['rinvio'], loaded: true });
+    expect(progressStore).toMatchObject({ total: 9, used: ['rinvio'], loaded: true });
   });
 
-  it('takes the bench totals for the working project only', () => {
-    noteWorklist(8, { settled: 9, total: 9 }, []);
+  it('takes the bench total for the working project only', () => {
+    noteWorklist(8, 9, []);
     expect(progressStore.loaded).toBe(false);
-    noteWorklist(7, { settled: 3, total: 9 }, []);
-    expect(progressStore).toMatchObject({ settled: 3, total: 9, loaded: true });
+    noteWorklist(7, 9, []);
+    expect(progressStore).toMatchObject({ total: 9, loaded: true });
   });
 });
