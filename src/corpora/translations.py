@@ -120,7 +120,8 @@ def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str
     """One row per candidate translation, in order, measured in the project's whole Target corpus (counting
     inflected forms, see `_hits`); `base_form` is the query that was counted, and the same query is counted in the
     base corpus. `share` is its part of all the candidates' hits; `domain` says whether it is significantly more
-    frequent there than in the target language's base corpus (log-likelihood keyness)."""
+    frequent there than in the target language's base corpus (log-likelihood keyness). `base_per_million` is the
+    query's frequency in that base corpus (2 decimals, never 0 when it is there), None when it was not searched."""
     lang = project["tgt_lang"]
     corpus = _side(conn, project, "target")
     size = analysis.corpus_size(conn, corpus) if corpus else 0
@@ -131,6 +132,7 @@ def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str
     for candidate in candidates:
         query, hits = _hits(conn, corpus, _words(candidate, lang)) if corpus else (base_form(candidate, lang), [])
         domain: Domain
+        base_per_million = None
         if hits is None:
             domain, hits = "not counted", []
         elif not hits:
@@ -139,11 +141,13 @@ def compare(conn: sqlite3.Connection, project: sqlite3.Row, candidates: list[str
             domain = "no base corpus"
         else:
             ref_hits = len(_search(conn, ref["id"], query) or [])   # the query counted in the Target corpus
+            base_per_million = max(round(ref_hits * 1e6 / ref_size, 2), 0.01) if ref_hits else 0.0
             ll = analysis.keyness_ll(len(hits), ref_hits, size, ref_size)
             domain = "domain" if ll >= 3.84 and len(hits) / size > ref_hits / ref_size else "general"
         rows.append({"candidate": candidate, "base_form": query, "hits": len(hits),
                      "per_million": round(len(hits) * 1e6 / size, 1) if size else 0.0,
-                     "docs": len({h["doc_id"] for h in hits}), "total_docs": total_docs, "domain": domain})
+                     "docs": len({h["doc_id"] for h in hits}), "total_docs": total_docs, "domain": domain,
+                     "base_per_million": base_per_million})
     total = sum(r["hits"] for r in rows)
     for r in rows:
         r["share"] = round(r["hits"] / total, 4) if total else 0.0
