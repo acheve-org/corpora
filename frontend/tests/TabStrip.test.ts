@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TabStrip from '../src/lib/ui/TabStrip.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { go } from '../src/lib/router.svelte';
-import { setLang } from '../src/lib/i18n';
+import { catalogues, setLang, type Lang } from '../src/lib/i18n';
 
 let containerWidth = 10000;
 let measured = 0;
@@ -150,6 +150,7 @@ describe('TabStrip', () => {
     expect(names()).toEqual(['Languages', 'Projects', 'Backup and Trash']);
   });
 
+  const extra = 'xx' as Lang;
   it('re-measures when the language changes and folds when the new names are wider', async () => {
     go('languages');
     render(TabStrip, { step: 'settings' });
@@ -158,12 +159,13 @@ describe('TabStrip', () => {
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     const before = measured;
     tabWidth = 200; // longer names arrive with the new language
-    setLang('es');
+    catalogues[extra] = { 'nav.more': 'Xx more' }; // English is the only language: make one up
+    setLang(extra);
     await tick();
     await tick();
     expect(measured).toBeGreaterThan(before);
     expect(screen.getAllByRole('link').length).toBeLessThan(3);
-    expect(screen.getByRole('button', { name: 'Más' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xx more' })).toBeInTheDocument();
   });
 
   it('focuses the active tab after choosing one from More', async () => {

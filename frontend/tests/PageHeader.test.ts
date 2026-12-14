@@ -103,14 +103,6 @@ describe('PageHeader', () => {
     expect(tabNames()).toEqual(['Validate', 'Check text']);
   });
 
-  it('follows the interface language', async () => {
-    go('concordance');
-    render(PageHeader);
-    setLang('es');
-    await tick();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('Concordance');
-  });
-
   it('shows a back link and no tabs on the Add documents page', async () => {
     go('sources-add');
     render(PageHeader);
@@ -223,13 +215,6 @@ describe('PageHeader', () => {
       expect(band()).not.toHaveAttribute('data-group');
     });
 
-    it('follows the interface language', async () => {
-      setLang('es');
-      go('frequency', { side: 'target' });
-      render(PageHeader);
-      await tick();
-      expect(where()).toHaveTextContent(/^Análisis de destino · Italian ›/);
-    });
   });
 
   describe('scope control', () => {

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidateForDialog from '../src/lib/ui/CandidateForDialog.svelte';
 import { candidateFor, openCandidateFor, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
-import { setLang } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import type { Worklist, WorklistItem } from '../src/lib/types';
@@ -137,21 +136,18 @@ describe('CandidateForDialog', () => {
     expect(calls.some((c) => c.path === '/api/projects/7/translations/progress')).toBe(false);
   });
 
-  describe('a refusal with a known code reads in the interface language', () => {
-    afterEach(() => setLang('en'));
-
+  describe('a refusal with a known code reads in the interface’s own words', () => {
     it.each([
-      ['candidate_exists', 'That candidate is already there', 'Esa candidata ya está'],
-      ['too_many_candidates', 'At most 10 candidates per entry', 'Como máximo 10 candidatas por entrada'],
-      ['term_exists', 'This term and translation are already in the termbase', 'Este término y esta traducción ya están en la base terminológica'],
-    ])('%s', async (code, message, es) => {
-      addReply = { status: 409, body: { detail: { message, code } } };
+      ['candidate_exists', 'That candidate is already there'],
+      ['too_many_candidates', 'At most 10 candidates per entry'],
+      ['term_exists', 'This term and translation are already in the termbase'],
+    ])('%s', async (code, text) => {
+      addReply = { status: 409, body: { detail: { message: 'server text', code } } };
       await openFor();
       await fireEvent.click(entry('hamaca'));
       const add = within(dialog()).getByRole('button', { name: 'Add' });
-      setLang('es');
       await fireEvent.click(add);
-      await waitFor(() => expect(messages.current).toEqual({ text: es, kind: 'err' }));
+      await waitFor(() => expect(messages.current).toEqual({ text, kind: 'err' }));
       expect(candidateFor.open).toBe(true);
     });
 
@@ -160,7 +156,6 @@ describe('CandidateForDialog', () => {
       await openFor();
       await fireEvent.click(entry('hamaca'));
       const add = within(dialog()).getByRole('button', { name: 'Add' });
-      setLang('es');
       await fireEvent.click(add);
       await waitFor(() => expect(messages.current).toEqual({ text: 'Something new', kind: 'err' }));
     });

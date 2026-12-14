@@ -10,12 +10,11 @@ afterEach(() => {
 const trigger = () => screen.getByRole('button', { name: 'Menu' });
 
 describe('AppMenu', () => {
-  it('is closed at first and opens the Theme and Language groups', async () => {
+  it('is closed at first and opens the Theme group', async () => {
     render(AppMenu);
     expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();
     await fireEvent.click(trigger());
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
   });
 
   it('switches the theme', async () => {

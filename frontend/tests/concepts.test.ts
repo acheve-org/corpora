@@ -139,12 +139,10 @@ describe('concept API client', () => {
   });
 
   it.each([
-    ['synonym_exists', 'That term is already there', 'Ese término ya está'],
-    ['one_term', 'The entry has no other term', 'La entrada no tiene ningún otro término'],
-  ])('words the refusal %s', (code, en, es) => {
+    ['synonym_exists', 'That term is already there'],
+    ['one_term', 'The entry has no other term'],
+  ])('words the refusal %s', (code, text) => {
     const err = new ApiError('server text', 409, code);
-    expect(candidateError(err)).toBe(en);
-    setLang('es');
-    expect(candidateError(err)).toBe(es);
+    expect(candidateError(err)).toBe(text);
   });
 });

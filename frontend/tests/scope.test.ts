@@ -73,14 +73,6 @@ describe('chips and active', () => {
     expect(scopeChips().at(-1)).toEqual({ key: 'dates', text: '…–2024' });
   });
 
-  it('localizes the chip prefixes and follows a language change', () => {
-    corpusStore.scope.tags = 'wind';
-    corpusStore.scope.type = 'news';
-    expect(scopeChips()[0].text).toBe('Tags: wind');
-    setLang('es');
-    expect(scopeChips().map((c) => c.text)).toEqual(['Etiquetas: wind', 'Tipo: news']);
-  });
-
   it('is active as soon as a field is set, with no summary yet', () => {
     expect(scopeView.info).toBeNull();
     corpusStore.scope.type = 'news';

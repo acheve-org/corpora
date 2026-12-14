@@ -109,7 +109,6 @@ test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page
   const useMenu = async () => {
     await menu.click();
     await expect(dark).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('button', { name: 'Italiano', exact: true })).toBeInViewport({ ratio: 1 });
     await dark.click();
     await expect(dark).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');

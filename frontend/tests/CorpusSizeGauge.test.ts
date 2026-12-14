@@ -86,11 +86,4 @@ describe('CorpusSizeGauge', () => {
     expect(popover()).toHaveTextContent('“Investigator brochure v4” holds 46% of the words, so its wording will dominate lists.');
   });
 
-  it('speaks Spanish', async () => {
-    setLang('es');
-    render(CorpusSizeGauge, { docs: balanced });
-    expect(pill()).toHaveTextContent('182 mil palabras · manejable');
-    await fireEvent.click(pill());
-    expect(screen.getByRole('group', { name: /^182\.400 palabras: / })).toHaveTextContent('Concordancia, frecuencia');
-  });
 });

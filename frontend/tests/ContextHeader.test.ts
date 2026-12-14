@@ -163,14 +163,5 @@ describe('ContextHeader', () => {
       expect(screen.queryByText(/settled/)).toBeNull();
     });
 
-    it('in the interface language, and not before the totals are known', async () => {
-      go('termbase');
-      setLang('es');
-      render(ContextHeader);
-      expect(screen.getByText(/12\.345 .* 56\.789/)).toBeInTheDocument();
-      progressStore.loaded = false;
-      await tick();
-      expect(screen.queryByTestId('step-progress')).toBeNull();
-    });
   });
 });

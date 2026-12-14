@@ -68,12 +68,6 @@ describe('SetupSteps', () => {
     expect(screen.getByText('A project is one translation job, from one language into another.')).toBeInTheDocument();
   });
 
-  it('is translated', () => {
-    setLang('es');
-    render(SetupSteps, { props: { step: 'language' } });
-    expect(title(items()[0])).toBe('Instala al menos dos idiomas (1 de 2)');
-  });
-
   it.each<SetupStep>(['language', 'project'])('%s: marks the done check glyph as decorative', (step) => {
     const { container } = render(SetupSteps, { props: { step } });
     for (const mark of container.querySelectorAll('.mark')) {

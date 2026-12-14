@@ -9,7 +9,7 @@ import {
 } from '../src/lib/candidates.svelte';
 import { CANDIDATE_ADDED, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
-import { setLang, t } from '../src/lib/i18n';
+import { t } from '../src/lib/i18n';
 import { messages } from '../src/lib/messages.svelte';
 import { projectStore } from '../src/lib/projects.svelte';
 import { TERM_SAVED, termStore } from '../src/lib/term.svelte';
@@ -185,20 +185,15 @@ describe('the row actions of an analysis table', () => {
     );
   });
 
-  it.each(['en', 'es', 'it'] as const)('%s: each button name contains the text it shows (label in name)', (lang) => {
+  it('each button name contains the text it shows (label in name)', () => {
     corpusStore.currentId = 2;
-    setLang(lang);
-    try {
-      render(ReviewActions, props);
-      for (const button of screen.getAllByRole('button')) {
-        const shown = button.textContent!.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        expect(button).toHaveAccessibleName(new RegExp(shown, 'i'));
-      }
-      // The empty Target terms page names the button as the rows show it.
-      expect(t('cand.emptyHint')).toContain(t('cand.sendShort'));
-    } finally {
-      setLang('en');
+    render(ReviewActions, props);
+    for (const button of screen.getAllByRole('button')) {
+      const shown = button.textContent!.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      expect(button).toHaveAccessibleName(new RegExp(shown, 'i'));
     }
+    // The empty Target terms page names the button as the rows show it.
+    expect(t('cand.emptyHint')).toContain(t('cand.sendShort'));
   });
 });
 

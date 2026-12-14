@@ -385,18 +385,16 @@ describe('Validate: without a project', () => {
 });
 
 describe('Validate: review fixes', () => {
-  it('words the labels of a pasted source and translation in the interface language', async () => {
-    setLang('es');
+  it('words the labels of a pasted source and translation in the interface’s own words', async () => {
     const pasted = { source_label: 'pasted passage, 5 words', translation_label: 'pasted text', source_words: 5, translation_pasted: true };
     savedList = [{ ...SAVED, ...pasted }];
     validation.report = report(pasted);
     render(Validate);
-    expect(await screen.findByText('fragmento pegado, 5 palabras → texto pegado')).toBeInTheDocument();
-    expect(await screen.findByText(/· fragmento pegado, 5 palabras → texto pegado ·/)).toBeInTheDocument();
+    expect(await screen.findByText('pasted passage, 5 words → pasted text')).toBeInTheDocument();
+    expect(await screen.findByText(/· pasted passage, 5 words → pasted text ·/)).toBeInTheDocument();
   });
 
   it('keeps a document title and a file name as they are, and old reports as stored', async () => {
-    setLang('es');
     savedList = [{ ...SAVED, source_label: 'pasted passage, 3 words', translation_label: 'pasted text' }];
     validation.report = report({ source_words: null, translation_pasted: false });
     render(Validate);

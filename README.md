@@ -19,7 +19,7 @@ Self-hosted tool for translators. A **project** is one translation job, from one
 - **Termbase** per project, in the project's direction: build terminology from any result, concepts with synonyms (grouped by lemma, or joined by you), one *Terms & translations* page that weighs your translations against the target documents, TBX/Excel/CSV import and export, term checks in concordances.
 - **Validate a translation**: check a finished translation against its source and the termbase (forbidden, missing or mixed translations, highlighted in the text) and against the Target documents (wording with little or no evidence). The texts are analysed and forgotten.
 - **Languages** you choose: add, edit or remove them, with a spaCy model, OCR data, a base corpus and hand corrections of wrong lemmas for each.
-- Interface in English, Spanish and Italian; optional password and encrypted backups.
+- Interface in English (ready for more languages); optional password and encrypted backups.
 
 ## Quick start
 
@@ -100,8 +100,8 @@ mise run ui:e2e     # builds the UI, runs Playwright against a real API
   - `docker compose up --build` builds the UI in a Node stage: Docker users need neither Node nor a build.
   - A wheel (`uv build`) includes the UI only if built first.
 - **Code**: screens `frontend/src/screens/`; components `frontend/src/lib/ui/`; API client, stores, routing `frontend/src/lib/`; tokens `frontend/src/lib/styles/`. Tests: `frontend/tests/` (Vitest), `frontend/e2e/` (Playwright).
-- **Interface strings**: `frontend/src/lib/locales/{en,es,it}.ts`, one key per string, `{name}` placeholders.
+- **Interface strings**: `frontend/src/lib/locales/en.ts`, one key per string, `{name}` placeholders. English is the only language for now.
   - English is the source. A unit test fails if `es.ts` or `it.ts` lacks a key, has an extra, changes a placeholder, or leaves English text.
-  - New language: copy `en.ts`, translate, register in `frontend/src/lib/locale.svelte.ts` and `frontend/src/lib/i18n.ts`.
+  - New language: copy `en.ts`, translate, register in `frontend/src/lib/locale.svelte.ts` and `frontend/src/lib/i18n.ts` (and the login page, `_TEXT` in `src/corpora/auth.py`). The Menu offers the choice once there are two.
 - **Colours**: edit `frontend/src/lib/styles/tokens.css`. The contrast test fails below WCAG AA and regenerates the table in [docs/accessibility.md](docs/accessibility.md).
 - **Docs**: keep the README to overview and development; user documentation goes in `docs/`.

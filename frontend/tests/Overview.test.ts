@@ -78,14 +78,6 @@ describe('Overview', () => {
     expect(row('Validate')).toHaveTextContent('No saved validation yet');
   });
 
-  it('formats the words in the interface language', async () => {
-    setLang('es');
-    await reloadProgress();
-    render(Overview);
-    await tick();
-    expect(screen.getByText(/18\.400/)).toBeInTheDocument();
-  });
-
   it('shows the latest saved validation with the flag summary of Validate', async () => {
     reports = [
       { id: 9, title: 'x', created: '2026-11-29 10:00:00', summary: { 'forbidden used': 1, missing: 2, mixed: 0, 'as expected': 5, 'not settled': 0 } },
@@ -107,10 +99,6 @@ describe('Overview', () => {
 
   it.each([
     ['en', { settled: 1, total: 1 }, '1 entry, 1 settled'],
-    ['es', { settled: 1, total: 57 }, '57 entradas, 1 resuelta'],
-    ['es', { settled: 41, total: 57 }, '57 entradas, 41 resueltas'],
-    ['it', { settled: 1, total: 57 }, '57 voci, 1 risolta'],
-    ['it', { settled: 0, total: 1 }, '1 voce, 0 risolte'],
   ] as const)('the termbase counts agree with their numbers (%s, %o)', async (lang, totals, text) => {
     setLang(lang);
     worklist = { ...totals, items: [] };

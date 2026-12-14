@@ -43,18 +43,6 @@ describe('Rail', () => {
     }
   });
 
-  it('names step 3 Terminology, in every language', async () => {
-    render(Rail);
-    const step3 = () => screen.getAllByRole('link')[2];
-    expect(step3()).toHaveAttribute('title', 'Terminology');
-    setLang('es');
-    await tick();
-    expect(step3()).toHaveAttribute('title', 'Terminología');
-    setLang('it');
-    await tick();
-    expect(step3()).toHaveAttribute('title', 'Terminologia');
-  });
-
   it('shows the tree under step 3 only while step 3 is open', async () => {
     go('sources');
     render(Rail);
@@ -273,21 +261,11 @@ describe('Rail', () => {
     it('narrow: short labels, full names', async () => {
       go('keyness');
       render(Rail);
-      for (const [lang, short, full] of [
-        ['en', 'Terms', 'Terminology'],
-        ['es', 'Términos', 'Terminología'],
-        ['it', 'Termini', 'Terminologia'],
-      ] as const) {
-        setLang(lang);
-        await tick();
-        const link = screen.getByRole('link', { name: full });
-        expect(link).toHaveAttribute('title', full);
-        expect(link.querySelector('.label')?.textContent?.trim()).toBe(short);
-        expect(link.querySelector('.label')).toHaveAttribute('aria-hidden', 'true');
-      }
+      const link = screen.getByRole('link', { name: 'Terminology' });
+      expect(link).toHaveAttribute('title', 'Terminology');
+      expect(link.querySelector('.label')?.textContent?.trim()).toBe('Terms');
+      expect(link.querySelector('.label')).toHaveAttribute('aria-hidden', 'true');
       // The full rail shows the full name.
-      setLang('en');
-      await tick();
       await open();
       expect(step3().querySelector('.label')?.textContent?.trim()).toBe('Terminology');
     });

@@ -371,15 +371,3 @@ describe('Projects screen stacked below 900px', () => {
   });
 });
 
-describe('Projects screen translations', () => {
-  it('card titles and the project menu are translated', async () => {
-    setLang('es');
-    await show();
-    expect(screen.getByRole('button', { name: 'Acciones del proyecto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Origen · / })).toBeInTheDocument();
-    setLang('it');
-    await tick();
-    expect(screen.getByRole('button', { name: 'Azioni del progetto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Arrivo · / })).toBeInTheDocument();
-  });
-});

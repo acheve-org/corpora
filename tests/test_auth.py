@@ -56,14 +56,11 @@ def test_health_check_stays_public_and_reveals_nothing(locked):
     assert locked.get("/healthz").json() == {"ok": True}
 
 
-def test_login_page_is_self_contained_and_follows_the_browser_language(locked):
-    page = locked.get("/login")
-    assert page.status_code == 200 and 'type="password"' in page.text and "<script" not in page.text
-    assert 'lang="en"' in page.text
-    es = locked.get("/login", headers={"accept-language": "es-ES,es;q=0.9"})
-    assert 'lang="es"' in es.text and "Contraseña" in es.text
-    assert 'lang="it"' in locked.get("/login", headers={"accept-language": "it"}).text
-    assert 'lang="en"' in locked.get("/login", headers={"accept-language": "fr"}).text
+def test_login_page_is_self_contained_and_in_english_for_every_browser_language(locked):
+    for accept in ("", "es-ES,es;q=0.9", "it", "fr"):
+        page = locked.get("/login", headers={"accept-language": accept})
+        assert page.status_code == 200 and 'type="password"' in page.text and "<script" not in page.text
+        assert 'lang="en"' in page.text and "Sign in" in page.text
 
 
 def test_a_good_password_opens_a_session(locked):

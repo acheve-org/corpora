@@ -175,16 +175,6 @@ export async function openScreen(page: Page, name: string, side: Side = 'source'
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
-const LANG_BUTTON = { EN: 'English', ES: 'Español', IT: 'Italiano' } as const;
-
-/** Switches the interface language through the header Menu. */
-export async function setInterfaceLanguage(page: Page, code: 'EN' | 'ES' | 'IT'): Promise<void> {
-  const menu = page.getByRole('button', { name: /^(Menu|Menú|Menù)$/ });
-  await menu.click();
-  await page.getByRole('button', { name: LANG_BUTTON[code], exact: true }).click();
-  await page.keyboard.press('Escape');
-}
-
 /** Opens the add page from Sources and returns once its tabs are shown. */
 async function openAddPage(page: Page): Promise<void> {
   await page.getByRole('link', { name: '+ Add documents' }).click();
