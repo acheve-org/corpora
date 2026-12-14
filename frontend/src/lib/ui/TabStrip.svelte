@@ -8,7 +8,7 @@
 
   let { step }: { step: StepId } = $props();
 
-  // Step 3 has no tab row: its areas and tools are the tree in the rail. The other steps are the same on both sides.
+  // Step 2 has no tab row: its areas and tools are the tree in the rail. The other steps are the same on both sides.
   const tabs = $derived(step === 'termbase' ? [] : stepTabs(step, 'source', corpusStore.aligned));
   const active = $derived(tabs.indexOf(route.screen));
 

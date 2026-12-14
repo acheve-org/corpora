@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Step 3's tree in the rail: its areas grouped by side, as nested lists of links. An *Analysis* area lists its tools
+  // Step 2's tree in the rail: its areas grouped by side, as nested lists of links. An *Analysis* area lists its tools
   // only while it is the current one.
   import { untrack } from 'svelte';
   import { waitingCount } from '../candidates.svelte';
@@ -47,8 +47,7 @@
   /** What an area holds, shown after its name; null for nothing to show. */
   function count(area: AreaId): string | null {
     if (area === 'entries') {
-      const { settled, total } = progressStore;
-      return total ? `${fmt(settled)}/${fmt(total)}` : null;
+      return progressStore.total ? fmt(progressStore.total) : null;
     }
     if (area === 'source-dropped' || area === 'target-dropped') {
       const dropped = droppedWords(area === 'source-dropped' ? sourceId : targetId)?.length;

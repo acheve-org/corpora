@@ -129,6 +129,14 @@ async function ready() {
 }
 
 describe('Sources', () => {
+  it('with no project, the default address offers to choose one', () => {
+    corpusStore.list = [];
+    corpusStore.currentId = null;
+    render(Sources);
+    expect(screen.getByRole('link', { name: 'Choose a project' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('shows an empty state without a corpus', async () => {
     corpusStore.list = [];
     corpusStore.currentId = null;

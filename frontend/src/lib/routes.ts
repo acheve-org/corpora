@@ -1,7 +1,6 @@
 /** Addresses: the screens and how a `#/screen?params` hash maps to one (no state, so any module can read the URL). */
 
 export type ScreenId =
-  | 'overview'
   | 'sources'
   | 'sources-add'
   | 'sources-read'
@@ -25,7 +24,7 @@ export type ScreenId =
   | 'trash';
 
 export const SCREENS: readonly ScreenId[] = [
-  'overview', 'sources', 'sources-add', 'sources-read', 'languages', 'projects', 'concordance', 'collocations', 'ngrams', 'frequency',
+  'sources', 'sources-add', 'sources-read', 'languages', 'projects', 'concordance', 'collocations', 'ngrams', 'frequency',
   'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'candidates', 'dropped', 'check', 'validate',
   'trash',
 ];
@@ -44,7 +43,9 @@ export function parse(hash: string): { screen: ScreenId; params: Record<string, 
   const name = q < 0 ? m : m.slice(0, q);
   const query = q < 0 ? '' : m.slice(q + 1);
   const wanted = BY_PATH[name] ?? name;
-  const screen = (SCREENS as readonly string[]).includes(wanted) ? (wanted as ScreenId) : 'overview';
+  // An empty address, or one of no screen (the old overview), opens the Source texts.
+  if (!(SCREENS as readonly string[]).includes(wanted)) return { screen: 'sources', params: { side: 'source' } };
+  const screen = wanted as ScreenId;
   return { screen, params: Object.fromEntries(new URLSearchParams(query)) };
 }
 

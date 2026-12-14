@@ -14,9 +14,9 @@ describe('nav model', () => {
     for (const s of SCOPE_SCREENS) expect(SCREENS).toContain(s);
   });
 
-  it('the steps are Project, Texts, Termbase, Validate and Settings, numbered 1 to 4', () => {
-    expect(STEPS.map((s) => s.id)).toEqual(['project', 'texts', 'termbase', 'validate', 'settings']);
-    expect(STEPS.map((s) => s.n)).toEqual([1, 2, 3, 4, undefined]);
+  it('the steps are Source texts, Terminology, Validate and Settings, numbered 1 to 3', () => {
+    expect(STEPS.map((s) => s.id)).toEqual(['texts', 'termbase', 'validate', 'settings']);
+    expect(STEPS.map((s) => s.n)).toEqual([1, 2, 3, undefined]);
   });
 
   it('every screen belongs to a step', () => {
@@ -37,11 +37,10 @@ describe('nav model', () => {
     expect(stepOf('termbase', null)).toBe('termbase');
     expect(stepOf('check', 'target')).toBe('validate');
     expect(stepOf('validate', 'source')).toBe('validate');
-    expect(stepOf('overview', null)).toBe('project');
     expect(stepOf('trash', 'target')).toBe('settings');
   });
 
-  it('stepTabs lists that side\'s tools, then the shared ones, on step 3', () => {
+  it('stepTabs lists that side\'s tools, then the shared ones, on step 2', () => {
     expect(stepTabs('termbase', 'target', false)).toEqual([
       'sources', 'frequency', 'concordance', 'collocations', 'ngrams', 'dispersion', 'keyness', 'cloud', 'related',
       'candidates', 'dropped', 'termbase',
@@ -58,7 +57,6 @@ describe('nav model', () => {
   });
 
   it('stepTabs gives the fixed lists of the other steps', () => {
-    expect(stepTabs('project', 'source', false)).toEqual(['overview']);
     expect(stepTabs('texts', 'target', false)).toEqual(['sources']);
     expect(stepTabs('validate', 'source', false)).toEqual(['validate', 'check']);
     expect(stepTabs('settings', 'source', false)).toEqual(['languages', 'projects', 'trash']);
@@ -75,7 +73,7 @@ describe('nav model', () => {
     expect(SIDED_SCREENS).toContain('dropped');
   });
 
-  it('AREA_GROUPS lists the areas of step 3 by side, in the tree\'s order', () => {
+  it('AREA_GROUPS lists the areas of step 2 by side, in the tree\'s order', () => {
     expect(AREA_GROUPS).toEqual([
       { id: 'source', areas: ['source-analysis', 'source-dropped'] },
       { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
@@ -83,7 +81,7 @@ describe('nav model', () => {
     ]);
   });
 
-  it('areaOf names the place in step 3', () => {
+  it('areaOf names the place in step 2', () => {
     expect(areaOf('keyness', 'source')).toBe('source-analysis');
     expect(areaOf('keyness', 'target')).toBe('target-analysis');
     expect(areaOf('sources-read', 'target')).toBe('target-documents');

@@ -83,7 +83,7 @@ test('at 390px Projects shows the list first, then the project panel with Back a
   await expect(page.locator('table')).toHaveCount(0);
   expect(await noHorizontalScroll(page)).toBe(true);
 
-  // The Target card opens step 3 on the Target side, on its documents: the page does not scroll sideways.
+  // The Target card opens step 2 on the Target side, on its documents: the page does not scroll sideways.
   await page.getByRole('button', { name: /^Target · Italian/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
@@ -92,7 +92,7 @@ test('at 390px Projects shows the list first, then the project panel with Back a
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
-test('at 360px by 600px the rail is collapsed, and step 3 opens it over the page', async ({ page }) => {
+test('at 360px by 600px the rail is collapsed, and step 2 opens it over the page', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 600 });
   await startProject(page, 'Rail');
 

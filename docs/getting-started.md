@@ -19,17 +19,17 @@ docker compose up
 
 ## Workflow
 
-The rail on the left follows the job in four steps, numbered and ticked when done: **1 Project**, **2 Texts**,
-**3 Terminology** and **4 Validate**, with **Settings** an icon at the top right. The steps guide but never block: every step opens
-at any time, and steps 3 and 4 loop (validating sends you back to the termbase). See
-[interface.md](interface.md#the-steps).
+A job starts with a project: *Settings* > *Projects*, then *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides, switches to its **Source** side and opens step 1 (*Sources*) to add the texts to translate. On first run a checklist guides you through installing two languages and starting a project ([interface.md](interface.md)). A project has two sides:
 
-1. **Project.** Create the project on *Settings* > *Projects*: *+ New project* above the list opens a dialog with *Name*, *Translate from* and *Into* (installed languages only, two different ones). The pair is fixed once the project exists. *Create project* makes the project and its two sides, switches to its **Source** side and opens step 2 (*Sources*) to add the texts to translate. On first run a checklist guides you through installing two languages and starting a project ([interface.md](interface.md)).
-   - **Source** (`es` in an `es → it` project): only the texts to translate.
-   - **Target** (`it`): target-language reference documents, where you look for how each concept is said.
+- **Source** (`es` in an `es → it` project): only the texts to translate.
+- **Target** (`it`): target-language reference documents, where you look for how each concept is said.
 
-   Step 1, the *Overview*, then shows the working project with one row per step (its state and one action: *Edit*, *Add*, *Continue*, *Open*). With a project, an empty address opens it.
-2. **Texts** (the texts to translate, on the Source side). Step 2 always shows the Source side's *Sources*; the Target side's reference documents are added in step 3 (*Documents*). *+ Add documents* (also the three tiles on an empty side) opens the *Add documents* page. Choose a method in its tabs:
+The rail on the left then follows the job in three steps: **1 Source texts**, **2 Terminology** and **3 Validate**,
+with **Settings** an icon at the top right. Step 1 is ticked once there is a text to translate. The steps guide but
+never block: every step opens at any time, and steps 2 and 3 loop (validating sends you back to the termbase). See
+[interface.md](interface.md#the-steps). With a project, an empty address opens *Source texts*.
+
+1. **Source texts** (the texts to translate, on the Source side). Step 1 always shows the Source side's *Sources*; the Target side's reference documents are added in step 2 (*Documents*). *+ Add documents* (also the three tiles on an empty side) opens the *Add documents* page. Choose a method in its tabs:
 
    | Method | Behaviour |
    |---|---|
@@ -46,14 +46,14 @@ at any time, and steps 3 and 4 loop (validating sends you back to the termbase).
    Index imports flag in the job report: very short texts, cookie/JavaScript/paywall boilerplate, landing-page titles, repeated titles. Flagged documents are still added.
 
    To check what was stored, select the document on *Sources* and choose *Read* in its side panel: the whole text opens in a reader, with *Find in document*. See [importing.md](importing.md).
-3. **Terminology**: where most of the work happens. The rail opens it as a tree: *Source* (*Analysis*), *Target* (*Documents*, *Analysis*, *Terms*) and *Termbase* (*Terms & translations*). A line above the work area says where you are, and the side is in the address (`?side=target`), so a reload or a shared link keeps it. The header shows *{settled} of {total} settled* with a bar.
+2. **Terminology**: where most of the work happens. The rail opens it as a tree: *Source* (*Analysis*), *Target* (*Documents*, *Analysis*, *Terms*) and *Termbase* (*Terms & translations*). A line above the work area says where you are, and the side is in the address (`?side=target`), so a reload or a shared link keeps it.
    - **Source**: explore the texts to translate (Frequency list, Concordance, Collocations, N-grams, Dispersion plot, Keyness, Word cloud, Related terms) and add terms with *+ Term*. The confirmation offers *Translate now*, which opens the new entry on *Terms & translations*.
    - **Target**: add reference documents (*Documents*), then explore them for how each concept is said. A word here becomes a candidate translation, never a new term: *Candidate for…* (on a table row; *Add as candidate for…* elsewhere) picks the entry (by default the one last opened in the termbase), and *Open the term* goes there. *→ Terms* keeps a word in *Terms*, to use later with *Use for…*.
    - **Terms & translations**: add each entry's translations, compare them in the Target documents, settle them and join synonyms ([termbase.md](termbase.md#terms--translations)).
    - Click any word in a table to open its concordance on the same side. Every table: sort by header, *Filter in results*, CSV export. Tables over 400 rows render only visible rows; sorting, filtering and keyboard act on all rows.
    - **Keyness**: reference is the language's [base corpus](base-corpora.md) by default, or a side of another project in the same language. *Show* adds under-used words (negative LL), including words only in the reference.
    - **Dispersion plot**: one bar per document, one mark per hit. Same query options as the concordance; hit counts match. Click a mark to read the passage, then step through hits.
-4. **Validate**: check a finished translation against its source, the termbase and the Target documents ([validate.md](validate.md)); *Check text* marks the termbase entries in a pasted passage, on the working side. Fix what it flags in step 3, then validate again.
+3. **Validate**: check a finished translation against its source, the termbase and the Target documents ([validate.md](validate.md)); *Check text* marks the termbase entries in a pasted passage, on the working side. Fix what it flags in step 2, then validate again.
 
 Screen details: [analysis.md](analysis.md).
 
@@ -63,7 +63,7 @@ Screen details: [analysis.md](analysis.md).
   - Created with its pair and its two sides (`POST /api/projects` with `name`, `notes`, `src_lang`, `tgt_lang`; it returns the project's `id`, `source_corpus_id` and `target_corpus_id`). The pair cannot be changed afterwards, and a project has exactly two sides: none can be added, moved or removed on its own.
   - *Settings* > *Projects* lists, renames, opens and deletes projects ([interface.md](interface.md)).
   - *Delete project…* asks first, then moves the project to the Trash as **one** item: both sides, their documents, the termbase, the stop list and saved validation reports go with it. Restoring it from *Backup and Trash* brings everything back; *Delete forever* removes it for good. Documents or terms trashed one by one earlier stay in the Trash on their own while the project is live, and go with it when it is purged.
-  - The working project and side are remembered in the browser: a reload comes back to them. The side is chosen in step 3's tree (step 2 is always the Source side).
+  - The working project and side are remembered in the browser: a reload comes back to them. The side is chosen in step 2's tree (step 1 is always the Source side).
   - Base corpora have no project and are never a working side ([base-corpora.md](base-corpora.md)).
   - The upgrade to this version clears projects, their documents and terms ([operations.md](operations.md#database-upgrades)).
 - **Document details**:

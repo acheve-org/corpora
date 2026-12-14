@@ -129,7 +129,7 @@
       await reloadProjects();
       await corpusStore.reload();
       await corpusStore.select(made.source_corpus_id);
-      // Step 2: the texts to translate come next.
+      // Step 1: the texts to translate come next.
       go('sources', { side: 'source' });
     });
   };

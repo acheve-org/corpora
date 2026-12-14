@@ -14,20 +14,19 @@ afterEach(() => {
   setLang('en');
   corpusStore.aligned = false;
   corpusStore.loaded = false;
-  progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.loaded = false;
   go('sources');
 });
 
 describe('Rail', () => {
-  it('is a nav landmark with the four steps only, in order, with their numbers', () => {
+  it('is a nav landmark with the three steps only, in order, with their numbers', () => {
     render(Rail);
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Project', 'Texts', 'Terminology', 'Validate']);
+    expect(links.map((a) => a.getAttribute('title'))).toEqual(['Source texts', 'Terminology', 'Validate']);
     expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual([
-      '1', '2', '3', '4',
+      '1', '2', '3',
     ]);
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
@@ -35,7 +34,7 @@ describe('Rail', () => {
 
   it('every rail entry has an accessible name and a visible label', () => {
     render(Rail);
-    for (const name of ['Project', 'Texts', 'Terminology', 'Validate']) {
+    for (const name of ['Source texts', 'Terminology', 'Validate']) {
       const link = screen.getByRole('link', { name });
       expect(link.querySelector('.label')?.textContent?.trim()).toBe(name);
       expect(link).toHaveAttribute('title', name);
@@ -43,7 +42,7 @@ describe('Rail', () => {
     }
   });
 
-  it('shows the tree under step 3 only while step 3 is open', async () => {
+  it('shows the tree under step 2 only while step 2 is open', async () => {
     go('sources');
     render(Rail);
     expect(screen.queryByRole('group', { name: 'Termbase' })).toBeNull();
@@ -78,7 +77,7 @@ describe('Rail', () => {
   const steps = () => screen.getAllByRole('link').filter((a) => a.hasAttribute('title'));
   const activeSteps = () => steps().filter((a) => a.hasAttribute('aria-current'));
 
-  it('marks only the active step, and step 3 as the branch holding the current page', () => {
+  it('marks only the active step, and step 2 as the branch holding the current page', () => {
     go('keyness');
     render(Rail);
     expect(activeSteps()).toHaveLength(1);
@@ -88,10 +87,10 @@ describe('Rail', () => {
     expect(pages.map((a) => a.textContent?.trim())).toEqual(['Keyness']);
   });
 
-  it('files the documents under Texts on the Source side and under Terminology on the Target side', async () => {
+  it('files the documents under Source texts on the Source side and under Terminology on the Target side', async () => {
     go('sources');
     render(Rail);
-    expect(activeSteps()[0]).toHaveAttribute('title', 'Texts');
+    expect(activeSteps()[0]).toHaveAttribute('title', 'Source texts');
     expect(activeSteps()[0]).toHaveAttribute('aria-current', 'page');
     go('sources', { side: 'target' });
     await tick();
@@ -107,8 +106,7 @@ describe('Rail', () => {
     render(Rail);
     expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/concordance?q=x&side=source');
     expect(screen.getByRole('link', { name: 'Validate' })).toHaveAttribute('href', '#/validate');
-    expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '#/overview');
-    expect(screen.getByRole('link', { name: 'Texts' })).toHaveAttribute('href', '#/sources?side=source');
+    expect(screen.getByRole('link', { name: 'Source texts' })).toHaveAttribute('href', '#/sources?side=source');
   });
 
   it('a step whose last screen is hidden links to its first visible tab', () => {
@@ -119,7 +117,7 @@ describe('Rail', () => {
     expect(screen.getByRole('link', { name: 'Terminology' })).toHaveAttribute('href', '#/frequency?side=source');
   });
 
-  it('the first visible tab keeps the side step 3 was last on', () => {
+  it('the first visible tab keeps the side step 2 was last on', () => {
     go('equivalents', { side: 'target' });
     go('validate');
     corpusStore.aligned = false;
@@ -152,20 +150,20 @@ describe('Rail', () => {
     /** Open over the page. */
     const isOver = () => document.querySelector('.rail')!.classList.contains('over');
 
-    /** Opens the rail over the page from step 3. */
+    /** Opens the rail over the page from step 2. */
     async function open(): Promise<void> {
       await fireEvent.click(step3());
       await waitFor(() => expect(tree()).not.toBeNull());
     }
 
-    it('narrow: no tree until step 3 is chosen', async () => {
+    it('narrow: no tree until step 2 is chosen', async () => {
       go('keyness');
       render(Rail);
       expect(tree()).toBeNull();
       expect(isOver()).toBe(false);
       await open();
       expect(isOver()).toBe(true);
-      // Not a disclosure: step 3 again keeps it open, so it announces no expanded state.
+      // Not a disclosure: step 2 again keeps it open, so it announces no expanded state.
       expect(step3()).not.toHaveAttribute('aria-expanded');
       await fireEvent.click(step3());
       await new Promise((r) => setTimeout(r, 10));
@@ -214,7 +212,7 @@ describe('Rail', () => {
       await waitFor(() => expect(tree()).toBeNull());
     });
 
-    it('narrow: leaving step 3 by the address (Back, Forward) closes the rail', async () => {
+    it('narrow: leaving step 2 by the address (Back, Forward) closes the rail', async () => {
       go('keyness');
       render(Rail);
       await open();
@@ -223,7 +221,7 @@ describe('Rail', () => {
       expect(isOver()).toBe(false);
     });
 
-    it('narrow: step 3 chosen from another step opens the rail', async () => {
+    it('narrow: step 2 chosen from another step opens the rail', async () => {
       go('validate');
       render(Rail);
       await open();
@@ -234,11 +232,11 @@ describe('Rail', () => {
       go('keyness');
       render(Rail);
       await open();
-      await fireEvent.click(screen.getByRole('link', { name: 'Texts' }));
+      await fireEvent.click(screen.getByRole('link', { name: 'Source texts' }));
       await waitFor(() => expect(isOver()).toBe(false));
     });
 
-    it('narrow: Escape closes it and focuses step 3', async () => {
+    it('narrow: Escape closes it and focuses step 2', async () => {
       go('keyness');
       render(Rail);
       await open();
@@ -270,6 +268,13 @@ describe('Rail', () => {
       expect(step3().querySelector('.label')?.textContent?.trim()).toBe('Terminology');
     });
 
+    it('narrow: step 1 shows Texts and is named Source texts', () => {
+      render(Rail);
+      const link = screen.getByRole('link', { name: 'Source texts' });
+      expect(link.querySelector('.label')?.textContent?.trim()).toBe('Texts');
+      expect(link.querySelector('.label')).toHaveAttribute('aria-hidden', 'true');
+    });
+
     it('narrow: widening the window forgets the open rail', async () => {
       go('keyness');
       render(Rail);
@@ -290,45 +295,32 @@ describe('Rail', () => {
       projectStore.list = [];
     });
 
-    it('a done step shows the tick and a "done" for screen readers; step 3 shows how far it is', () => {
-      projectStore.list = [project({ id: 7, source_docs: 0 })];
+    /** A project with `docs` source documents as the working one, and `total` termbase entries. */
+    function working(docs: number, total: number): void {
+      projectStore.list = [project({ id: 7, source_docs: docs })];
       corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
       corpusStore.currentId = 1;
-      progressStore.settled = 41;
-      progressStore.total = 57;
+      progressStore.total = total;
       progressStore.loaded = true;
+    }
+
+    it('a done step shows the tick and a "done" for screen readers', () => {
+      working(3, 57);
       render(Rail);
-      const step1 = screen.getByRole('link', { name: /^Project/ });
+      const step1 = screen.getByRole('link', { name: /^Source texts/ });
       expect(step1.querySelector('[data-step-done]')).not.toBeNull();
       expect(step1.querySelector('[data-step-n]')?.textContent?.trim()).toBe('');
       const sr = [...step1.querySelectorAll('.sr-only')].map((e) => e.textContent?.trim());
       expect(sr).toEqual(['done']);
-      const step2 = screen.getByRole('link', { name: 'Texts' });
-      expect(step2.querySelector('[data-step-done]')).toBeNull();
-      expect(step2.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
-      const bar = within(screen.getByRole('link', { name: /^Terminology/ })).getByRole('progressbar');
-      expect(bar).toHaveAttribute('aria-valuenow', '41');
-      expect(bar).toHaveAttribute('aria-valuemax', '57');
-      expect(bar).toHaveAccessibleName('41 of 57 settled');
-      expect(screen.getByRole('link', { name: /^Terminology/ })).toHaveAccessibleName('Terminology 41 of 57 settled');
-      expect(step1).toHaveAccessibleName('Project done');
+      expect(step1).toHaveAccessibleName('Source texts done');
     });
 
-    it('step 3 is ticked once every entry is settled, without a progress mark', () => {
-      projectStore.list = [project({ id: 7 })];
-      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
-      corpusStore.currentId = 1;
-      progressStore.settled = 57;
-      progressStore.total = 57;
-      progressStore.loaded = true;
+    it('Terminology is never ticked and has no progress bar, however many entries there are', () => {
+      working(3, 57);
       render(Rail);
-      const step3 = screen.getByRole('link', { name: /^Terminology/ });
-      expect(step3.querySelector('[data-step-done]')).not.toBeNull();
-      expect(within(step3).queryByRole('progressbar')).toBeNull();
-    });
-
-    it('no progress mark before the totals are known, or with an empty termbase', () => {
-      render(Rail);
+      const link = screen.getByRole('link', { name: 'Terminology' });
+      expect(link.querySelector('[data-step-done]')).toBeNull();
+      expect(link.querySelector('[data-step-n]')?.textContent?.trim()).toBe('2');
       expect(screen.queryByRole('progressbar')).toBeNull();
     });
   });

@@ -2,10 +2,9 @@
   import type { Snippet } from 'svelte';
   import { corpusStore } from '../corpus.svelte';
   import { languageName, workingContext } from '../context.svelte';
-  import { fmt, t } from '../i18n';
-  import { stepOf, type GroupId } from '../nav';
-  import { progressStore } from '../progress.svelte';
-  import { route, screenHref, sideOfRoute } from '../router.svelte';
+  import { t } from '../i18n';
+  import type { GroupId } from '../nav';
+  import { route, screenHref } from '../router.svelte';
   import NavIcon from './NavIcon.svelte';
 
   /** `actions` stay in the band's top-right corner, whatever the rest wraps to. */
@@ -13,10 +12,6 @@
 
   const ctx = $derived(workingContext());
   const onProjects = $derived(route.screen === 'projects');
-  // Step 3's progress: how many termbase entries are settled (the worklist totals).
-  const showProgress = $derived(
-    progressStore.loaded && progressStore.total > 0 && stepOf(route.screen, sideOfRoute(route.params)) === 'termbase',
-  );
 </script>
 
 <div class="band" data-group={group}>
@@ -30,17 +25,6 @@
             <span class="name" title={p.name}>{p.name}</span>
             <span class="pair" title="{languageName(p.src_lang)} → {languageName(p.tgt_lang)}">{p.src_lang} → {p.tgt_lang}</span>
             {#if corpusStore.aligned}<span class="badge aligned">{t('src.check.aligned')}</span>{/if}
-            {#if showProgress}
-              <span class="progress" data-testid="step-progress">
-                <span class="ptext"
-                  >{t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) })}</span
-                >
-                <span class="bar" aria-hidden="true"
-                  ><span style:width="{progressStore.total ? (progressStore.settled / progressStore.total) * 100 : 0}%"
-                  ></span></span
-                >
-              </span>
-            {/if}
           </div>
         </div>
         <a
@@ -73,7 +57,7 @@
     border-bottom: 1px solid var(--line);
     min-width: 0;
   }
-  /* Step 3: the top edge takes the colour of the side (the padding makes room, so the band keeps its height). */
+  /* Step 2: the top edge takes the colour of the side (the padding makes room, so the band keeps its height). */
   .band[data-group] {
     padding-top: 9px;
     border-top: 3px solid;
@@ -147,27 +131,6 @@
     font-size: var(--fs-small);
     font-weight: 600;
   }
-  .progress {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--s-1);
-    color: var(--muted);
-    font-size: var(--fs-small);
-    white-space: nowrap;
-  }
-  .bar {
-    width: 48px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--line);
-    overflow: hidden;
-  }
-  .bar > span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-  }
   .aligned::first-letter {
     text-transform: uppercase;
   }
@@ -221,7 +184,7 @@
       align-self: center;
     }
   }
-  /* A phone: the name keeps its line (the pair and the progress go under it), and so does the filter. */
+  /* A phone: the name keeps its line (the pair goes under it), and so does the filter. */
   @media (max-width: 699px) {
     .row {
       flex-wrap: wrap;

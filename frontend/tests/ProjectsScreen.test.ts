@@ -186,7 +186,7 @@ describe('Projects screen new project dialog', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  it('posts the name and the pair, then opens step 2 on the new project source side', async () => {
+  it('posts the name and the pair, then opens step 1 on the new project source side', async () => {
     go('projects');
     await show();
     const dlg = await openNewProject();

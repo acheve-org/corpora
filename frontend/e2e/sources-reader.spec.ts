@@ -126,7 +126,7 @@ test('at 390px neither Sources nor the reader scrolls sideways', async ({ page }
   await pasteText(page, TARGET_TEXT, { title: 'riferimento', row: /riferimento/, timeout: 60_000 });
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByRole('button', { name: /words · small/ })).toBeVisible();
-  // The tab row refits once it has observed its new width (step 3's switch does not shrink): poll until then.
+  // The tab row refits once it has observed its new width (step 2's switch does not shrink): poll until then.
   await expect.poll(() => noHorizontalScroll(page)).toBe(true);
 
   await page.getByRole('button', { name: /words · small/ }).click();

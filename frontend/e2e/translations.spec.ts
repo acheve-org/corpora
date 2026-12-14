@@ -29,10 +29,7 @@ test('settle a term: compare translations in the target documents, approve one, 
   expect(term.ok(), await term.text()).toBeTruthy();
 
   await openScreen(page, 'Terms & translations');
-  // The context header (step 3's progress) says how far the termbase is; so does the rail.
-  const header = page.getByRole('group', { name: 'Working in' });
-  await expect(header.getByText('0 of 1 settled')).toBeVisible();
-  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology 0 of 1 settled');
+  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology');
   await page.getByRole('button', { name: 'hamaca', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
 
@@ -68,8 +65,7 @@ test('settle a term: compare translations in the target documents, approve one, 
   // Each status is saved as it is chosen.
   await page.getByRole('combobox', { name: 'Status of portaledge' }).selectOption('approved');
   await page.getByRole('combobox', { name: 'Status of tenda pensile' }).selectOption('forbidden');
-  await expect(header.getByText('1 of 1 settled')).toBeVisible();
-  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology done');
+  await expect(railStep(page, 'Terminology')).toHaveAccessibleName('Terminology');
 
   // The target example sentence stored with the evidence is in the translation's details.
   await page.getByRole('button', { name: 'Edit portaledge' }).click();
@@ -83,13 +79,6 @@ test('settle a term: compare translations in the target documents, approve one, 
   const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'hamaca', exact: true }) });
   await expect(row).toContainText('✓ portaledge');
   await expect(row).toContainText('tenda pensile');
-
-  // The overview shows the same counts, step by step.
-  await openScreen(page, 'Overview');
-  const steps = page.getByRole('list', { name: 'The steps of the job' });
-  await expect(steps.getByRole('listitem', { name: 'Texts' })).toContainText('1 document to translate');
-  await expect(steps.getByRole('listitem', { name: 'Terminology' })).toContainText(`1 entry, 1 settled · ${TARGET.length} target documents`);
-  await expect(steps.getByRole('listitem', { name: 'Validate' })).toContainText('No saved validation yet');
 });
 
 // The list beside the panel at 1400px, and a phone: neither is wide enough for the table's columns.

@@ -23,7 +23,7 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(dialog).toBeHidden();
 
-  // It opens on step 2, the Source side's texts.
+  // It opens on step 1, the Source side's texts.
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await expect(page).toHaveURL(/#\/sources\?side=source$/);
   await expect(context(page)).toContainText(name);
@@ -48,7 +48,7 @@ test('a project has a Source and a Target side: the side survives a reload, Proj
   await page.reload();
   await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(title)) })).toBeVisible();
-  // The Source side does not have it: step 2 is always the Source side.
+  // The Source side does not have it: step 1 is always the Source side.
   await openScreen(page, 'Sources');
   await expect(page).toHaveURL(/side=source/);
   await expect(page.getByText('No documents yet.')).toBeVisible();

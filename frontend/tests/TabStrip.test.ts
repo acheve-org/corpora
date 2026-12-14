@@ -62,7 +62,7 @@ describe('TabStrip', () => {
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#/projects');
   });
 
-  it('renders nothing for step 3: its areas are in the rail', async () => {
+  it('renders nothing for step 2: its areas are in the rail', async () => {
     go('concordance');
     render(TabStrip, { step: 'termbase' });
     await tick();
