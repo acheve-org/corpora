@@ -74,8 +74,10 @@
     class:active={route.screen === tabs[i]}
     href={screenHref(tabs[i])}
     title={label(tabs[i])}
-    aria-current={route.screen === tabs[i] ? 'page' : undefined}>{label(tabs[i])}</a
+    aria-current={route.screen === tabs[i] ? 'page' : undefined}
   >
+    {label(tabs[i])}
+  </a>
 {/snippet}
 
 {#if tabs.length >= 2}
@@ -95,8 +97,10 @@
             class="tab more"
             aria-expanded={open}
             bind:this={moreBtn}
-            onclick={() => (open = !open)}>{t('nav.more')}</button
+            onclick={() => (open = !open)}
           >
+            {t('nav.more')}
+          </button>
           {#if open}
             <div class="pop" use:dismiss={{ close: () => (open = false), trigger: moreBtn }}>
               {#each folded as i (tabs[i])}
@@ -106,8 +110,10 @@
                   onclick={() => {
                     open = false;
                     refocus = true;
-                  }}>{label(tabs[i])}</a
+                  }}
                 >
+                  {label(tabs[i])}
+                </a>
               {/each}
             </div>
           {/if}

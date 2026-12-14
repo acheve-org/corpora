@@ -25,17 +25,48 @@ interface Case {
 
 const CASES: Case[] = [
   { name: 'Frequency', comp: Frequency as never, title: 'Word frequencies', run: 'Show', path: '/frequency', body: [] },
-  { name: 'Collocations', comp: Collocations as never, title: 'Find collocations', run: 'Find',
-    input: ['Node word (lemma)', 'casa'], path: '/collocations', body: { node_freq: 1, rows: [] } },
+  {
+    name: 'Collocations',
+    comp: Collocations as never,
+    title: 'Find collocations',
+    run: 'Find',
+    input: ['Node word (lemma)', 'casa'],
+    path: '/collocations',
+    body: { node_freq: 1, rows: [] },
+  },
   { name: 'N-grams', comp: Ngrams as never, title: 'Recurring word sequences', run: 'Show', path: '/ngrams', body: [] },
-  { name: 'Dispersion', comp: Dispersion as never, title: 'Where does a word occur?', run: 'Plot',
-    input: ['Word or phrase', 'casa'], path: '/dispersion', body: { total: 0, range: 0, docs: [] } },
+  {
+    name: 'Dispersion',
+    comp: Dispersion as never,
+    title: 'Where does a word occur?',
+    run: 'Plot',
+    input: ['Word or phrase', 'casa'],
+    path: '/dispersion',
+    body: { total: 0, range: 0, docs: [] },
+  },
   { name: 'Word cloud', comp: WordCloud as never, title: 'Word cloud', run: 'Draw', path: '/frequency', body: [] },
-  { name: 'Related', comp: Related as never, title: 'Terms that keep similar company', run: 'Find',
-    input: ['Word (lemma)', 'gato'], path: '/related',
-    body: { query: 'gato', sources: { corpus: { trained: true, known: true, small: false, tokens: 1, vocabulary: 1 } }, related: { corpus: [] } } },
-  { name: 'Concordance', comp: Concordance as never, title: 'Search the corpus', run: 'Search',
-    input: ['Word or phrase', 'casa'], path: '/concordance', body: { total: 0, lines: [] } },
+  {
+    name: 'Related',
+    comp: Related as never,
+    title: 'Terms that keep similar company',
+    run: 'Find',
+    input: ['Word (lemma)', 'gato'],
+    path: '/related',
+    body: {
+      query: 'gato',
+      sources: { corpus: { trained: true, known: true, small: false, tokens: 1, vocabulary: 1 } },
+      related: { corpus: [] },
+    },
+  },
+  {
+    name: 'Concordance',
+    comp: Concordance as never,
+    title: 'Search the corpus',
+    run: 'Search',
+    input: ['Word or phrase', 'casa'],
+    path: '/concordance',
+    body: { total: 0, lines: [] },
+  },
 ];
 
 let mode: 'ok' | 'fail' | 'hang';
@@ -46,24 +77,30 @@ beforeEach(() => {
   mode = 'ok';
   calls = [];
   route.params = {};
-  corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 } as never];
+  corpusStore.list = [
+    { id: 1, name: 'ES', lang: 'es', project_id: null, is_reference: 0, docs: 2, tokens: 10 } as never,
+  ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   corpusStore.clearScope();
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    calls.push(String(url));
-    const json = (status: number, b: unknown) =>
-      new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
-    const u = String(url);
-    if (u.endsWith('/facets')) return json(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (u.endsWith('/scope')) return json(200, { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 });
-    const c = CASES.find((x) => u.includes(`/api/corpora/1${x.path}`));
-    if (!c) return json(200, []);
-    if (mode === 'hang') await new Promise<void>((r) => (release = r));
-    if (mode === 'fail') return json(500, { detail: 'boom' });
-    return json(200, c.body);
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      calls.push(String(url));
+      const json = (status: number, b: unknown) =>
+        new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+      const u = String(url);
+      if (u.endsWith('/facets')) return json(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (u.endsWith('/scope'))
+        return json(200, { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 });
+      const c = CASES.find((x) => u.includes(`/api/corpora/1${x.path}`));
+      if (!c) return json(200, []);
+      if (mode === 'hang') await new Promise<void>((r) => (release = r));
+      if (mode === 'fail') return json(500, { detail: 'boom' });
+      return json(200, c.body);
+    }),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 

@@ -18,30 +18,53 @@ import { messages } from '../src/lib/messages.svelte';
 import { t } from '../src/lib/i18n';
 
 /** The cleaning fields of a preview that removed nothing. */
-const noCleaning = { removed: [], raw: ['x'], fmt: 'text' as const, lineHashes: '', skipped: [], cleanText: 'x', cleanWarnings: [] };
+const noCleaning = {
+  removed: [],
+  raw: ['x'],
+  fmt: 'text' as const,
+  lineHashes: '',
+  skipped: [],
+  cleanText: 'x',
+  cleanWarnings: [],
+};
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let postStatus: number;
 
 beforeEach(() => {
   calls = [];
   postStatus = 202;
-  corpusStore.list = [{ id: 1, name: 'C1', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
+  corpusStore.list = [
+    { id: 1, name: 'C1', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
+  ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method: init?.method ?? 'GET', path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    if (u.pathname.endsWith('/documents') && init?.method === 'POST') {
-      return { ok: postStatus < 400, status: postStatus, statusText: 'x', json: async () => ({ detail: 'boom' }) };
-    }
-    return { ok: true, status: 200, statusText: 'x', json: async () => [] };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({
+        method: init?.method ?? 'GET',
+        path: u.pathname,
+        params: u.searchParams,
+        body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+      });
+      if (u.pathname.endsWith('/documents') && init?.method === 'POST') {
+        return { ok: postStatus < 400, status: postStatus, statusText: 'x', json: async () => ({ detail: 'boom' }) };
+      }
+      return { ok: true, status: 200, statusText: 'x', json: async () => [] };
+    }),
+  );
 });
 
 afterEach(() => {
@@ -151,7 +174,11 @@ describe('act', () => {
     expect(await act('a', async () => true)).toBe(true);
     expect(await act('a', async () => false)).toBe(false);
     expect(await act('a', async () => {})).toBe(false);
-    expect(await act('a', async () => { throw new Error('no'); })).toBe(false);
+    expect(
+      await act('a', async () => {
+        throw new Error('no');
+      }),
+    ).toBe(false);
     expect(work.busy).toBeNull();
   });
 
@@ -200,7 +227,15 @@ describe('submit actions', () => {
     expect(c.path).toBe('/api/corpora/1/documents');
     expect(c.params.get('background')).toBe('true');
     expect(c.params.get('force_language')).toBe('false');
-    expect(c.body).toEqual({ title: 'Pasted text', text: 'Some text', kind: 'paste', tags: 'wind', text_type: '', doc_date: '', author: '' });
+    expect(c.body).toEqual({
+      title: 'Pasted text',
+      text: 'Some text',
+      kind: 'paste',
+      tags: 'wind',
+      text_type: '',
+      doc_date: '',
+      author: '',
+    });
     expect(draft.pasteText).toBe('');
     expect(draft.pasteTitle).toBe('');
   });
@@ -223,14 +258,28 @@ describe('submit actions', () => {
   it('a late discover-links reply after a corpus change does not repopulate the catalog', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const inner = (globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<unknown>);
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      if (String(url).startsWith('/api/discover-links')) {
-        await gate;
-        return { ok: true, status: 200, statusText: 'x', json: async () => ({ url: 'https://n.example/', title: 'N', links: [{ url: 'https://n.example/1', text: 'One', same_host: true }], max_per_request: 20, truncated: false }) };
-      }
-      return inner(url, init);
-    }));
+    const inner = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<unknown>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).startsWith('/api/discover-links')) {
+          await gate;
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'x',
+            json: async () => ({
+              url: 'https://n.example/',
+              title: 'N',
+              links: [{ url: 'https://n.example/1', text: 'One', same_host: true }],
+              max_per_request: 20,
+              truncated: false,
+            }),
+          };
+        }
+        return inner(url, init);
+      }),
+    );
     draft.catalogUrl = 'https://n.example/';
     const pending = findLinks();
     corpusStore.currentId = 2;
@@ -248,18 +297,32 @@ describe('a bulk import where nothing was accepted stays on the page', () => {
   const link = (n: number) => ({ url: `https://n.example/${n}`, text: `L${n}`, same_host: true });
   beforeEach(() => {
     const inner = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<unknown>;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      const u = new URL(url, 'http://x');
-      if (u.pathname.endsWith('/urls') || u.pathname.endsWith('/upload')) {
-        const raw = init?.body;
-        const r = reply({ method: 'POST', path: u.pathname, params: u.searchParams, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-        return { ok: r.status < 400, status: r.status, statusText: 'x', json: async () => r.body };
-      }
-      return inner(url, init);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const u = new URL(url, 'http://x');
+        if (u.pathname.endsWith('/urls') || u.pathname.endsWith('/upload')) {
+          const raw = init?.body;
+          const r = reply({
+            method: 'POST',
+            path: u.pathname,
+            params: u.searchParams,
+            body: typeof raw === 'string' ? JSON.parse(raw) : raw,
+          });
+          return { ok: r.status < 400, status: r.status, statusText: 'x', json: async () => r.body };
+        }
+        return inner(url, init);
+      }),
+    );
   });
   const fill = () => {
-    draft.catalog = { url: 'https://n.example/', title: 'N', links: [link(1), link(2)], truncated: false, max_per_request: 1 };
+    draft.catalog = {
+      url: 'https://n.example/',
+      title: 'N',
+      links: [link(1), link(2)],
+      truncated: false,
+      max_per_request: 1,
+    };
     draft.picked.add('https://n.example/1');
     draft.picked.add('https://n.example/2');
   };
@@ -274,7 +337,10 @@ describe('a bulk import where nothing was accepted stays on the page', () => {
   });
 
   it('importSelected: every link rejected returns false', async () => {
-    reply = (c) => ({ status: 200, body: (c.body as { urls: string[] }).urls.map((u) => ({ url: u, ok: false, error: 'no' })) });
+    reply = (c) => ({
+      status: 200,
+      body: (c.body as { urls: string[] }).urls.map((u) => ({ url: u, ok: false, error: 'no' })),
+    });
     fill();
     expect(await importSelected()).toBe(false);
     expect(draft.picked.size).toBe(2);
@@ -291,7 +357,10 @@ describe('a bulk import where nothing was accepted stays on the page', () => {
   });
 
   it('addUrlList: every address rejected returns false and keeps the addresses', async () => {
-    reply = (c) => ({ status: 200, body: (c.body as { urls: string[] }).urls.map((u) => ({ url: u, ok: false, error: 'bad' })) });
+    reply = (c) => ({
+      status: 200,
+      body: (c.body as { urls: string[] }).urls.map((u) => ({ url: u, ok: false, error: 'bad' })),
+    });
     draft.urlList = 'https://a.example/\nhttps://b.example/';
     expect(await addUrlList()).toBe(false);
     expect(draft.urlList).toBe('https://a.example/\nhttps://b.example/');
@@ -299,7 +368,10 @@ describe('a bulk import where nothing was accepted stays on the page', () => {
   });
 
   it('addUrlList: some accepted returns true and clears the addresses', async () => {
-    reply = (c) => ({ status: 200, body: (c.body as { urls: string[] }).urls.map((u, i) => ({ url: u, ok: i === 0, error: 'bad' })) });
+    reply = (c) => ({
+      status: 200,
+      body: (c.body as { urls: string[] }).urls.map((u, i) => ({ url: u, ok: i === 0, error: 'bad' })),
+    });
     draft.urlList = 'https://a.example/\nhttps://b.example/';
     expect(await addUrlList()).toBe(true);
     expect(draft.urlList).toBe('');
@@ -314,7 +386,13 @@ describe('a bulk import where nothing was accepted stays on the page', () => {
   });
 
   it('uploadFiles: some accepted returns true and clears the files', async () => {
-    reply = () => ({ status: 200, body: [{ file: 'a.txt', ok: true, job_id: 1 }, { file: 'b.txt', ok: false, error: 'no' }] });
+    reply = () => ({
+      status: 200,
+      body: [
+        { file: 'a.txt', ok: true, job_id: 1 },
+        { file: 'b.txt', ok: false, error: 'no' },
+      ],
+    });
     draft.files = [new File(['x'], 'a.txt'), new File(['y'], 'b.txt')];
     expect(await uploadFiles()).toBe(true);
     expect(draft.files).toHaveLength(0);

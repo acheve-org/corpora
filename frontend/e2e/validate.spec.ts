@@ -13,21 +13,40 @@ async function post(request: APIRequestContext, url: string, data: object): Prom
   expect(r.ok(), await r.text()).toBeTruthy();
 }
 
-test('validate a translation: a forbidden term is flagged and highlighted, the saved report keeps no text', async ({ page }) => {
+test('validate a translation: a forbidden term is flagged and highlighted, the saved report keeps no text', async ({
+  page,
+}) => {
   const name = await startProject(page, 'Escalada');
-  const projects: { id: number; name: string; source_corpus_id: number }[] = await (await page.request.get('/api/projects')).json();
+  const projects: { id: number; name: string; source_corpus_id: number }[] = await (
+    await page.request.get('/api/projects')
+  ).json();
   const project = projects.find((p) => p.name === name)!;
 
-  await post(page.request, `/api/corpora/${project.source_corpus_id}/documents`, { title: 'Manual de escalada', text: SOURCE });
-  await post(page.request, '/api/terms', { project_id: project.id, src_term: 'pies de gato', tgt_term: 'scarpette', status: 'approved' });
-  await post(page.request, '/api/terms', { project_id: project.id, src_term: 'pies de gato', tgt_term: 'ramponi', status: 'forbidden' });
+  await post(page.request, `/api/corpora/${project.source_corpus_id}/documents`, {
+    title: 'Manual de escalada',
+    text: SOURCE,
+  });
+  await post(page.request, '/api/terms', {
+    project_id: project.id,
+    src_term: 'pies de gato',
+    tgt_term: 'scarpette',
+    status: 'approved',
+  });
+  await post(page.request, '/api/terms', {
+    project_id: project.id,
+    src_term: 'pies de gato',
+    tgt_term: 'ramponi',
+    status: 'forbidden',
+  });
 
   await openScreen(page, 'Validate');
   await page.getByLabel('Source document').selectOption({ label: 'Manual de escalada' });
   await page.getByLabel('Or paste the translation').fill(TRANSLATION);
   await page.getByRole('button', { name: 'Validate', exact: true }).click();
 
-  await expect(page.getByRole('list', { name: 'Summary' }).getByText('1 forbidden used')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('list', { name: 'Summary' }).getByText('1 forbidden used')).toBeVisible({
+    timeout: 90_000,
+  });
   const row = page.getByRole('row').filter({ hasText: 'pies de gato' });
   await expect(row).toContainText('forbidden used');
   await expect(row).toContainText('ramponi ×2');

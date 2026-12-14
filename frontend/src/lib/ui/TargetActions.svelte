@@ -27,18 +27,30 @@
       title={t('cf.actionHint')}
       onclick={() => openCandidateFor(candidate.item)}
     />
-    <IconButton icon="keep" label={t('cand.sendShort')} title={t('cand.sendHint')} onclick={() => sendToCandidates([candidate])} />
+    <IconButton
+      icon="keep"
+      label={t('cand.sendShort')}
+      title={t('cand.sendHint')}
+      onclick={() => sendToCandidates([candidate])}
+    />
   {:else}
     <!-- An accessible name must contain the text shown (WCAG 2.5.3): both names do, in every language. -->
-    <button type="button" title={t('cf.actionHint')} aria-label={t('cf.action')} onclick={stop(() => openCandidateFor(candidate.item))}
-      ><Icon name="candidate" lead />{t('cf.actionShort')}</button
+    <button
+      type="button"
+      title={t('cf.actionHint')}
+      aria-label={t('cf.action')}
+      onclick={stop(() => openCandidateFor(candidate.item))}
     >
+      <Icon name="candidate" lead />{t('cf.actionShort')}
+    </button>
     <button
       type="button"
       title={t('cand.sendHint')}
       aria-label={t('cand.sendShort')}
-      onclick={stop(() => sendToCandidates([candidate]))}><Icon name="keep" lead />{bare(t('cand.sendShort'))}</button
+      onclick={stop(() => sendToCandidates([candidate]))}
     >
+      <Icon name="keep" lead />{bare(t('cand.sendShort'))}
+    </button>
   {/if}
 </span>
 

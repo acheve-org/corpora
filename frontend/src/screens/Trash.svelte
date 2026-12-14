@@ -72,9 +72,7 @@
   let days = $state(30);
   let confirm = $state.raw<{ kind: Kind | 'all'; id?: number; label: string } | null>(null);
   let confirmOpen = $state(false);
-  const total = $derived(
-    data.projects.length + data.corpora.length + data.documents.length + data.terms.length,
-  );
+  const total = $derived(data.projects.length + data.corpora.length + data.documents.length + data.terms.length);
 
   // import
   let file = $state.raw<File | null>(null);
@@ -127,15 +125,12 @@
     if (!c) return;
     await act(
       () =>
-        c.kind === 'all'
-          ? del('/api/trash?confirm=true')
-          : post('/api/trash/delete', { kind: c.kind, ids: [c.id] }),
+        c.kind === 'all' ? del('/api/trash?confirm=true') : post('/api/trash/delete', { kind: c.kind, ids: [c.id] }),
       t('trash.deleted'),
     );
   }
 
-  const saveDays = () =>
-    act(() => put('/api/trash/settings', { retention_days: Number(days) }), t('trash.saved'));
+  const saveDays = () => act(() => put('/api/trash/settings', { retention_days: Number(days) }), t('trash.saved'));
 
   async function put(path: string, body: unknown): Promise<unknown> {
     const res = await fetch(path, {
@@ -187,7 +182,8 @@
         body: JSON.stringify({ passphrase: exportPass, ...(projectId ? { project_id: Number(projectId) } : {}) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? res.statusText);
-      const name = /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'corpora-backup.zip.enc';
+      const name =
+        /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'corpora-backup.zip.enc';
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url;
@@ -202,7 +198,8 @@
     }
   }
   const backupAll = () => (exportPass ? downloadEncrypted() : download('/api/backup'));
-  const backupProject = () => (exportPass ? downloadEncrypted(exportProject) : download(`/api/projects/${exportProject}/export`));
+  const backupProject = () =>
+    exportPass ? downloadEncrypted(exportProject) : download(`/api/projects/${exportProject}/export`);
 
   onMount(() => {
     load();
@@ -265,7 +262,10 @@
         <p>
           <b>{report.dry_run ? t('bk.reportDry') : t('bk.reportDone')}</b>
           {#each KEYS as k (k)}
-            <span class="chip">{t(`bk.k.${k}`)}: +{report.created[k] ?? 0} / {report.existing[k] ?? 0} {t('bk.existing')}</span>
+            <span class="chip">
+              {t(`bk.k.${k}`)}: +{report.created[k] ?? 0} / {report.existing[k] ?? 0}
+              {t('bk.existing')}
+            </span>
           {/each}
           {#if report.rejected}<span class="chip err">{t('bk.rejected', { n: report.rejected })}</span>{/if}
         </p>
@@ -305,7 +305,13 @@
       <h4>{t('trash.projects')}</h4>
       <table>
         <thead>
-          <tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>{t('trash.docs')}</th><th title={t('colhelp.trashTerms')}>{t('trash.terms')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr>
+          <tr>
+            <th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>
+              {t('trash.docs')}
+            </th><th title={t('colhelp.trashTerms')}>{t('trash.terms')}</th><th title={t('colhelp.trashWhen')}>
+              {t('trash.when')}
+            </th><th title={t('colhelp.trashActions')}></th>
+          </tr>
         </thead>
         <tbody>
           {#each data.projects as p (p.id)}
@@ -315,8 +321,21 @@
               <td>{p.terms}</td>
               <td>{p.deleted_at}</td>
               <td class="act">
-                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('project', p.id)} />
-                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('project', p.name, p.id)} />
+                <IconButton
+                  icon="restore"
+                  disabled={busy}
+                  label={t('trash.restore')}
+                  title={t('trash.restore')}
+                  onclick={() => restore('project', p.id)}
+                />
+                <IconButton
+                  danger
+                  icon="remove"
+                  disabled={busy}
+                  label={t('trash.forever')}
+                  title={t('trash.forever')}
+                  onclick={() => askForever('project', p.name, p.id)}
+                />
               </td>
             </tr>
           {/each}
@@ -327,7 +346,13 @@
     {#if data.corpora.length}
       <h4>{t('trash.corpora')}</h4>
       <table>
-        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>{t('trash.docs')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
+        <thead>
+          <tr>
+            <th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashDocs')}>
+              {t('trash.docs')}
+            </th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th>
+          </tr>
+        </thead>
         <tbody>
           {#each data.corpora as c (c.id)}
             <tr>
@@ -335,8 +360,21 @@
               <td>{c.docs}</td>
               <td>{c.deleted_at}</td>
               <td class="act">
-                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('corpus', c.id)} />
-                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('corpus', c.name, c.id)} />
+                <IconButton
+                  icon="restore"
+                  disabled={busy}
+                  label={t('trash.restore')}
+                  title={t('trash.restore')}
+                  onclick={() => restore('corpus', c.id)}
+                />
+                <IconButton
+                  danger
+                  icon="remove"
+                  disabled={busy}
+                  label={t('trash.forever')}
+                  title={t('trash.forever')}
+                  onclick={() => askForever('corpus', c.name, c.id)}
+                />
               </td>
             </tr>
           {/each}
@@ -347,7 +385,13 @@
     {#if data.documents.length}
       <h4>{t('trash.documents')}</h4>
       <table>
-        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashCorpus')}>{t('trash.corpus')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
+        <thead>
+          <tr>
+            <th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashCorpus')}>
+              {t('trash.corpus')}
+            </th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th>
+          </tr>
+        </thead>
         <tbody>
           {#each data.documents as d (d.id)}
             <tr>
@@ -358,8 +402,21 @@
               <td>{d.corpus}</td>
               <td>{d.deleted_at}</td>
               <td class="act">
-                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('document', d.id)} />
-                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('document', d.title, d.id)} />
+                <IconButton
+                  icon="restore"
+                  disabled={busy}
+                  label={t('trash.restore')}
+                  title={t('trash.restore')}
+                  onclick={() => restore('document', d.id)}
+                />
+                <IconButton
+                  danger
+                  icon="remove"
+                  disabled={busy}
+                  label={t('trash.forever')}
+                  title={t('trash.forever')}
+                  onclick={() => askForever('document', d.title, d.id)}
+                />
               </td>
             </tr>
           {/each}
@@ -370,7 +427,13 @@
     {#if data.terms.length}
       <h4>{t('trash.terms')}</h4>
       <table>
-        <thead><tr><th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashProject')}>{t('trash.project')}</th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th></tr></thead>
+        <thead>
+          <tr>
+            <th title={t('colhelp.trashName')}>{t('trash.name')}</th><th title={t('colhelp.trashProject')}>
+              {t('trash.project')}
+            </th><th title={t('colhelp.trashWhen')}>{t('trash.when')}</th><th title={t('colhelp.trashActions')}></th>
+          </tr>
+        </thead>
         <tbody>
           {#each data.terms as x (x.id)}
             <tr>
@@ -378,8 +441,21 @@
               <td>{x.project}</td>
               <td>{x.deleted_at}</td>
               <td class="act">
-                <IconButton icon="restore" disabled={busy} label={t('trash.restore')} title={t('trash.restore')} onclick={() => restore('term', x.id)} />
-                <IconButton danger icon="remove" disabled={busy} label={t('trash.forever')} title={t('trash.forever')} onclick={() => askForever('term', x.src_term, x.id)} />
+                <IconButton
+                  icon="restore"
+                  disabled={busy}
+                  label={t('trash.restore')}
+                  title={t('trash.restore')}
+                  onclick={() => restore('term', x.id)}
+                />
+                <IconButton
+                  danger
+                  icon="remove"
+                  disabled={busy}
+                  label={t('trash.forever')}
+                  title={t('trash.forever')}
+                  onclick={() => askForever('term', x.src_term, x.id)}
+                />
               </td>
             </tr>
           {/each}

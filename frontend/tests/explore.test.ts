@@ -17,8 +17,14 @@ import { project } from './fixtures';
 
 // Corpora 1 and 2 are the source and target sides of project 7; corpus 3 is a base corpus.
 const corpus = (id: number, lang = 'es') => ({
-  id, name: `C${id}`, lang, project_id: id < 3 ? 7 : null, is_reference: 0,
-  role: id === 1 ? 'source' as const : id === 2 ? 'target' as const : null, docs: 2, tokens: 100,
+  id,
+  name: `C${id}`,
+  lang,
+  project_id: id < 3 ? 7 : null,
+  is_reference: 0,
+  role: id === 1 ? ('source' as const) : id === 2 ? ('target' as const) : null,
+  docs: 2,
+  tokens: 100,
 });
 
 const freqRows = [
@@ -35,21 +41,47 @@ const ngRows = [
   { item: 'en el', freq: 12, docs: 1 },
 ];
 const kyRows = [
-  { item: 'contrato', pos: 'NOUN', freq: 8, ref_freq: 1, per_million: 80, ref_per_million: 1, log_ratio: 6.3, ll: 40.5, docs: 2 },
-  { item: 'cláusula', pos: 'NOUN', freq: 30, ref_freq: 2, per_million: 300, ref_per_million: 2, log_ratio: 7.2, ll: 90.1, docs: 2 },
+  {
+    item: 'contrato',
+    pos: 'NOUN',
+    freq: 8,
+    ref_freq: 1,
+    per_million: 80,
+    ref_per_million: 1,
+    log_ratio: 6.3,
+    ll: 40.5,
+    docs: 2,
+  },
+  {
+    item: 'cláusula',
+    pos: 'NOUN',
+    freq: 30,
+    ref_freq: 2,
+    per_million: 300,
+    ref_per_million: 2,
+    log_ratio: 7.2,
+    ll: 90.1,
+    docs: 2,
+  },
 ];
 const eqRows = [
   { item: 'house', pos: 'NOUN', cooc: 4, node_segments: 5, target_segments: 9, dice: 0.57, logdice: 11.1 },
   { item: 'home', pos: 'NOUN', cooc: 12, node_segments: 5, target_segments: 40, dice: 0.2, logdice: 9.1 },
 ];
 
-interface Call { path: string; params: URLSearchParams }
+interface Call {
+  path: string;
+  params: URLSearchParams;
+}
 let calls: Call[];
 let body: Record<string, { status: number; body: unknown }>;
 let hold: Promise<void> | null;
 
 const res = (status: number, b: unknown) => ({
-  ok: status < 400, status, statusText: 'x', json: async () => b,
+  ok: status < 400,
+  status,
+  statusText: 'x',
+  json: async () => b,
 });
 const hits = (suffix: string) => calls.filter((c) => c.path.endsWith(`/${suffix}`));
 
@@ -72,23 +104,26 @@ beforeEach(() => {
   messages.clear();
   termStore.open = false;
   go('frequency');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = new URL(url, 'http://x');
-    calls.push({ path: u.pathname, params: u.searchParams });
-    const last = u.pathname.split('/').pop() ?? '';
-    if (last in body) {
-      if (hold) await hold;
-      return res(body[last].status, body[last].body);
-    }
-    if (u.pathname === '/api/references') {
-      return res(200, [{ id: 9, name: 'Base ES', lang: 'es', tokens: 5000, docs: 1, is_reference: 1 }]);
-    }
-    if (last === 'facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (last === 'scope') return res(200, { filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
-    if (last === 'examples') return res(200, []);
-    if (u.pathname === '/api/languages') return res(200, { es: 'Spanish', en: 'English' });
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const u = new URL(url, 'http://x');
+      calls.push({ path: u.pathname, params: u.searchParams });
+      const last = u.pathname.split('/').pop() ?? '';
+      if (last in body) {
+        if (hold) await hold;
+        return res(body[last].status, body[last].body);
+      }
+      if (u.pathname === '/api/references') {
+        return res(200, [{ id: 9, name: 'Base ES', lang: 'es', tokens: 5000, docs: 1, is_reference: 1 }]);
+      }
+      if (last === 'facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (last === 'scope') return res(200, { filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
+      if (last === 'examples') return res(200, []);
+      if (u.pathname === '/api/languages') return res(200, { es: 'Spanish', en: 'English' });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -110,7 +145,10 @@ const setText = (name: RegExp, v: string) =>
 
 describe('Frequency', () => {
   it('heads the row actions Term on the Source side and Use on the Target side', async () => {
-    for (const [role, header] of [['source', 'Term'], ['target', 'Use']] as const) {
+    for (const [role, header] of [
+      ['source', 'Term'],
+      ['target', 'Use'],
+    ] as const) {
       corpusStore.list = [{ ...corpus(1), role }];
       const view = render(Frequency);
       await click('Show');
@@ -399,7 +437,13 @@ describe('Collocations', () => {
     const p = hits('collocations')[0];
     expect(p.path).toBe('/api/corpora/1/collocations');
     expect(Object.fromEntries(p.params)).toMatchObject({
-      q: 'casa', left: '2', right: '6', min_freq: '3', pos: 'ADJ', exclude_stop: 'true', with_reference: 'true',
+      q: 'casa',
+      left: '2',
+      right: '6',
+      min_freq: '3',
+      pos: 'ADJ',
+      exclude_stop: 'true',
+      with_reference: 'true',
     });
     expect(screen.getByText(/42 occurrences/)).toBeInTheDocument();
     expect(screen.getByText('Base per M')).toBeInTheDocument();
@@ -425,7 +469,11 @@ describe('Ngrams', () => {
     const p = hits('ngrams')[0];
     expect(p.path).toBe('/api/corpora/1/ngrams');
     expect(Object.fromEntries(p.params)).toMatchObject({
-      n: '3', unit: 'form', min_freq: '2', min_docs: '1', edge_stop: 'false',
+      n: '3',
+      unit: 'form',
+      min_freq: '2',
+      min_docs: '1',
+      edge_stop: 'false',
     });
     expect(screen.getByRole('columnheader', { name: /^3-gram/ })).toBeInTheDocument();
     expect(screen.getByText('2 n-grams')).toBeInTheDocument();
@@ -503,12 +551,15 @@ describe('Keyness', () => {
 
   it('explains when there is no reference and sends nothing', async () => {
     corpusStore.list = [corpus(1)];
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const u = new URL(url, 'http://x');
-      calls.push({ path: u.pathname, params: u.searchParams });
-      if (u.pathname === '/api/references') return res(200, []);
-      return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const u = new URL(url, 'http://x');
+        calls.push({ path: u.pathname, params: u.searchParams });
+        if (u.pathname === '/api/references') return res(200, []);
+        return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      }),
+    );
     go('keyness');
     render(Keyness);
     await waitFor(() => expect(calls.some((c) => c.path === '/api/references')).toBe(true));
@@ -568,7 +619,9 @@ describe('WordCloud', () => {
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED)); // forget the last Keyness comparison
     drawn = [];
     const ctx = {
-      font: '', fillStyle: '', textBaseline: '',
+      font: '',
+      fillStyle: '',
+      textBaseline: '',
       fillRect: vi.fn(),
       measureText: (s: string) => ({ width: s.length * 8 }),
       fillText: (s: string) => drawn.push(s),
@@ -577,7 +630,11 @@ describe('WordCloud', () => {
     body.rejections = { status: 200, body: [] }; // an empty stop list, not one an earlier test left cached
     body.frequency = {
       status: 200,
-      body: [{ item: 'casa', freq: 9 }, { item: 'perro', freq: 4 }, { item: 'gato', freq: 1 }],
+      body: [
+        { item: 'casa', freq: 9 },
+        { item: 'perro', freq: 4 },
+        { item: 'gato', freq: 1 },
+      ],
     };
   });
   afterEach(() => vi.restoreAllMocks());
@@ -626,7 +683,13 @@ describe('WordCloud', () => {
     await click('Compare');
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
     k.unmount();
-    body.keyness = { status: 200, body: [{ ...kyRows[0], ll: 5 }, { ...kyRows[1], ll: -3 }] };
+    body.keyness = {
+      status: 200,
+      body: [
+        { ...kyRows[0], ll: 5 },
+        { ...kyRows[1], ll: -3 },
+      ],
+    };
     go('cloud', { src: 'keyness' });
     render(WordCloud);
     await click('Draw');

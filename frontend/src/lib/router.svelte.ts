@@ -1,6 +1,14 @@
 import {
-  ANALYSIS_TOOLS, SHARED_TOOLS, SIDED_SCREENS, SOURCE_TOOLS, STEPS, TARGET_TOOLS, allStepTabs, stepOf,
-  type AreaId, type StepId,
+  ANALYSIS_TOOLS,
+  SHARED_TOOLS,
+  SIDED_SCREENS,
+  SOURCE_TOOLS,
+  STEPS,
+  TARGET_TOOLS,
+  allStepTabs,
+  stepOf,
+  type AreaId,
+  type StepId,
 } from './nav';
 import { hrefFor, parse, type ScreenId } from './routes';
 import { CORPUS_CHANGED, corpusStore, followRoute } from './corpus.svelte';

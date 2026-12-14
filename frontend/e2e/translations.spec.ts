@@ -53,7 +53,10 @@ test('settle a term: compare translations in the target documents, approve one, 
 
   // The lines of the first translation found are open under its row, with a button to the full Concordance;
   // another translation's open beside them.
-  await expect(portaledge.getByRole('button', { name: 'Lines of “portaledge”' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(portaledge.getByRole('button', { name: 'Lines of “portaledge”' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await expect(table.getByRole('button', { name: 'All lines (3) in the Concordance' })).toBeVisible();
   await tenda.getByRole('button', { name: 'Lines of “tenda pensile”' }).click();
   await expect(table.getByRole('region', { name: 'Lines of “tenda pensile”' }).getByRole('listitem')).toHaveCount(1);
@@ -82,7 +85,7 @@ test('settle a term: compare translations in the target documents, approve one, 
 });
 
 // The list beside the panel at 1400px, and a phone: neither is wide enough for the table's columns.
-test('a translation\'s status, edit and remove are in view without scrolling sideways', async ({ page }) => {
+test("a translation's status, edit and remove are in view without scrolling sideways", async ({ page }) => {
   const name = unique('Narrow');
   const project = await createProject(page.request, { name });
   for (const src_term of ['hamaca de pared', 'plataforma colgante']) {
@@ -116,12 +119,18 @@ test('a translation\'s status, edit and remove are in view without scrolling sid
     for (const control of controls) {
       const box = await control.boundingBox();
       expect(box!.x, `left edge at ${width}px`).toBeGreaterThanOrEqual(edge!.x);
-      expect(box!.x + box!.width, `right edge at ${width}px`).toBeLessThanOrEqual(Math.min(edge!.x + edge!.width, width));
+      expect(box!.x + box!.width, `right edge at ${width}px`).toBeLessThanOrEqual(
+        Math.min(edge!.x + edge!.width, width),
+      );
     }
-    const hidden = await panel.getByRole('table').evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+    const hidden = await panel
+      .getByRole('table')
+      .evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
     expect(hidden, `sideways scroll at ${width}px`).toBe(0);
     // Nor does a cell spill onto the next line.
-    const spilled = await panel.getByRole('cell').evaluateAll((cells) => cells.filter((c) => c.scrollHeight > c.clientHeight + 1).length);
+    const spilled = await panel
+      .getByRole('cell')
+      .evaluateAll((cells) => cells.filter((c) => c.scrollHeight > c.clientHeight + 1).length);
     expect(spilled, `overflowing cells at ${width}px`).toBe(0);
   }
 });

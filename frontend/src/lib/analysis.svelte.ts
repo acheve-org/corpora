@@ -193,4 +193,3 @@ export function reportRun<R extends ReportMeta>(scope: 'corpus' | 'project' = 'c
   }
   return run;
 }
-

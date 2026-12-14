@@ -2,8 +2,16 @@
   import { onMount } from 'svelte';
   import { get, post, upload } from '../lib/api';
   import {
-    fromProposal, isLow, linkType, mergeNext, removeLink, report, splitLink, storable,
-    type AlignLink, type AlignProposal,
+    fromProposal,
+    isLow,
+    linkType,
+    mergeNext,
+    removeLink,
+    report,
+    splitLink,
+    storable,
+    type AlignLink,
+    type AlignProposal,
   } from '../lib/align';
   import { corpusStore } from '../lib/corpus.svelte';
   import { t } from '../lib/i18n';
@@ -60,7 +68,11 @@
   );
   const partnerOptions = $derived.by(() => {
     const cur = corpusStore.current;
-    const others = cur ? corpusStore.list.filter((c) => c.id !== cur.id && c.lang !== cur.lang && !c.is_reference && (!chooseLang || c.lang === targetLang)) : [];
+    const others = cur
+      ? corpusStore.list.filter(
+          (c) => c.id !== cur.id && c.lang !== cur.lang && !c.is_reference && (!chooseLang || c.lang === targetLang),
+        )
+      : [];
     return [
       ...others.map((c) => ({ value: String(c.id), label: `${c.name} [${c.lang}]` })),
       { value: 'new', label: t('src.pair.newCorpus') },
@@ -82,7 +94,11 @@
     fd.append('target', targetFile);
     busy = true;
     try {
-      const p = await upload<AlignProposal>(`/api/corpora/${id}/align/propose`, fd, chooseLang ? { target_lang: targetLang } : undefined);
+      const p = await upload<AlignProposal>(
+        `/api/corpora/${id}/align/propose`,
+        fd,
+        chooseLang ? { target_lang: targetLang } : undefined,
+      );
       if (corpusStore.currentId !== id) return;
       proposal = p;
       corpusId = id;
@@ -157,17 +173,31 @@
   <h3 id="{uid}-t">{t('align.title')}</h3>
   {#if !proposal}
     <Field label={t('align.source')}>
-      <input bind:this={sourceInput} type="file" accept=".docx,.pdf,.txt,.md,.html,.htm" aria-label={t('align.source')}
-        onchange={(e) => (sourceFile = e.currentTarget.files?.[0] ?? null)} />
+      <input
+        bind:this={sourceInput}
+        type="file"
+        accept=".docx,.pdf,.txt,.md,.html,.htm"
+        aria-label={t('align.source')}
+        onchange={(e) => (sourceFile = e.currentTarget.files?.[0] ?? null)}
+      />
     </Field>
     {#if chooseLang}
       <Field label={t('align.language')}>
-        <Select bind:value={targetLang} label={t('align.language')} options={otherLangs.map((l) => ({ value: l, label: langs[l] }))} />
+        <Select
+          bind:value={targetLang}
+          label={t('align.language')}
+          options={otherLangs.map((l) => ({ value: l, label: langs[l] }))}
+        />
       </Field>
     {/if}
     <Field label={t('align.target')}>
-      <input bind:this={targetInput} type="file" accept=".docx,.pdf,.txt,.md,.html,.htm" aria-label={t('align.target')}
-        onchange={(e) => (targetFile = e.currentTarget.files?.[0] ?? null)} />
+      <input
+        bind:this={targetInput}
+        type="file"
+        accept=".docx,.pdf,.txt,.md,.html,.htm"
+        aria-label={t('align.target')}
+        onchange={(e) => (targetFile = e.currentTarget.files?.[0] ?? null)}
+      />
     </Field>
     <div class="row">
       <span class="grow"></span>
@@ -197,7 +227,9 @@
               {linkType(l)}
               {#if isLow(l)}
                 <Badge kind="candidate" label={`⚠ ${t('align.low')}`} />
-                <span class="sr" title={t('align.lowTitle', { pct: Math.round(l.confidence * 100) })}>{Math.round(l.confidence * 100)}%</span>
+                <span class="sr" title={t('align.lowTitle', { pct: Math.round(l.confidence * 100) })}>
+                  {Math.round(l.confidence * 100)}%
+                </span>
               {:else if l.edited}
                 <Badge kind="neutral" label={t('align.reviewed')} />
               {/if}
@@ -209,7 +241,9 @@
               {#each l.tgt as s, k (k)}<span class="sent">{s}</span>{:else}<em>{t('align.empty')}</em>{/each}
             </span>
             <span role="cell" class="actions">
-              <Button disabled={i + 1 >= links.length} onclick={() => (links = mergeNext(links, i))}>{t('align.mergeNext')}</Button>
+              <Button disabled={i + 1 >= links.length} onclick={() => (links = mergeNext(links, i))}>
+                {t('align.mergeNext')}
+              </Button>
               <Button disabled={!canSplit(l)} onclick={() => openSplit(i)}>{t('align.split')}</Button>
               <Button variant="danger" onclick={() => (links = removeLink(links, i))}>{t('align.remove')}</Button>
               {#if splitting === i}
@@ -226,13 +260,22 @@
     {/if}
     <div class="row">
       <Field label={t('align.docTitle')}><input bind:value={docTitle} maxlength="200" /></Field>
-      <Field label={t('align.partner')}><Select label={t('align.partner')} bind:value={partner} options={partnerOptions} /></Field>
+      <Field label={t('align.partner')}>
+        <Select label={t('align.partner')} bind:value={partner} options={partnerOptions} />
+      </Field>
       {#if partner === 'new'}
-        <input bind:value={partnerName} maxlength="120" placeholder={t('src.pair.namePlaceholder')} aria-label={t('src.pair.name')} />
+        <input
+          bind:value={partnerName}
+          maxlength="120"
+          placeholder={t('src.pair.namePlaceholder')}
+          aria-label={t('src.pair.name')}
+        />
       {/if}
       <span class="grow"></span>
       <Button onclick={discard}>{t('align.discard')}</Button>
-      <Button variant="primary" disabled={busy || links.filter(storable).length === 0} onclick={confirm}>{t('align.confirm')}</Button>
+      <Button variant="primary" disabled={busy || links.filter(storable).length === 0} onclick={confirm}>
+        {t('align.confirm')}
+      </Button>
     </div>
   {/if}
 </section>

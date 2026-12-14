@@ -48,7 +48,10 @@ export async function newProject(page: Page, prefix = 'Project'): Promise<string
  * list shows first and the panel takes its place.
  */
 export async function pickProject(page: Page, name: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Projects' }).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) }).click();
+  await page
+    .getByRole('navigation', { name: 'Projects' })
+    .getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) })
+    .click();
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 }
 
@@ -57,7 +60,8 @@ export async function pickProject(page: Page, name: string): Promise<void> {
  * (`Source · es`), a link's name with its count (`Documents 3`, `Terms & translations 1/2`).
  */
 export const area = (page: Page, group: 'Source' | 'Target' | 'Termbase', name: string) =>
-  page.getByRole('navigation', { name: 'Main navigation' })
+  page
+    .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('group', { name: new RegExp(`^${group}( ·|$)`) })
     .getByRole('link', { name: new RegExp(`^${name}( \\d|$)`) });
 
@@ -84,7 +88,9 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
   const card = side === 'source' ? /^Source · .*to translate/ : /^Target · .*reference document/;
   await page.getByRole('button', { name: card }).click();
   // Step 1's documents are named Sources; step 2's Target documents, Documents.
-  await expect(page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' }),
+  ).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
   if (side === 'target') await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
   return name;
@@ -196,7 +202,11 @@ export async function addDocuments(page: Page, file: string): Promise<void> {
  * From Sources, adds a pasted text through Add documents > Paste text. Waits for the list to
  * show `row` (a pattern for the new document's row) when given.
  */
-export async function pasteText(page: Page, text: string, opts: { title?: string; row?: RegExp; timeout?: number } = {}): Promise<void> {
+export async function pasteText(
+  page: Page,
+  text: string,
+  opts: { title?: string; row?: RegExp; timeout?: number } = {},
+): Promise<void> {
   await openAddPage(page);
   await page.getByRole('tab', { name: 'Paste text' }).click();
   if (opts.title) await page.getByLabel('Title of the pasted text').fill(opts.title);

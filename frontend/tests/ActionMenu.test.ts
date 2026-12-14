@@ -23,14 +23,14 @@ describe('ActionMenu', () => {
     const disabled = screen.getByRole('menuitem', { name: 'Remove' });
     expect(first).toHaveFocus();
     expect(disabled).toHaveAttribute('aria-disabled', 'true');
-    expect(disabled).not.toBeDisabled();   // still focusable
+    expect(disabled).not.toBeDisabled(); // still focusable
 
     await fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
     expect(disabled).toHaveFocus();
 
     await fireEvent.click(disabled);
     expect(remove).not.toHaveBeenCalled();
-    expect(screen.getByRole('menu')).toBeInTheDocument();   // the menu stays open
+    expect(screen.getByRole('menu')).toBeInTheDocument(); // the menu stays open
 
     await fireEvent.click(first);
     expect(rename).toHaveBeenCalledOnce();

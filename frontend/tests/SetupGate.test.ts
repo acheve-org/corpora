@@ -10,14 +10,24 @@ import { setupStep, setupReady } from '../src/lib/setup.svelte';
 import { project } from './fixtures';
 
 const corpus = (id: number, is_reference = 0) => ({
-  id, name: 'C' + id, lang: 'es', project_id: is_reference ? null : 7, is_reference, role: null, docs: 1, tokens: 1,
+  id,
+  name: 'C' + id,
+  lang: 'es',
+  project_id: is_reference ? null : 7,
+  is_reference,
+  role: null,
+  docs: 1,
+  tokens: 1,
 });
 
 let languages: Record<string, string>;
 
 async function setLanguages(l: Record<string, string>) {
   languages = l;
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => languages })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => languages })),
+  );
   await loadLanguageNames();
 }
 
@@ -91,12 +101,28 @@ describe('SetupGate', () => {
   });
 
   it.each([
-    ['corpora', () => { corpusStore.failed = true; }],
-    ['projects', () => { projectStore.failed = true; }],
-    ['languages', async () => {
-      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, statusText: 'x', json: async () => ({}) })));
-      await loadLanguageNames().catch(() => {});
-    }],
+    [
+      'corpora',
+      () => {
+        corpusStore.failed = true;
+      },
+    ],
+    [
+      'projects',
+      () => {
+        projectStore.failed = true;
+      },
+    ],
+    [
+      'languages',
+      async () => {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => ({ ok: false, status: 500, statusText: 'x', json: async () => ({}) })),
+        );
+        await loadLanguageNames().catch(() => {});
+      },
+    ],
   ])('a failed %s load shows the screen, not a first-run claim', async (_n, fail) => {
     await fail();
     expect(setupStep()).toBeNull();

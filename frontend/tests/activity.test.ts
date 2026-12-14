@@ -12,9 +12,15 @@ beforeEach(() => {
   release = [];
   messages.clear();
   resetActivity();
-  vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
-    release.push(() => resolve({ ok: true, status: 200, statusText: '', json: async () => ({}) }));
-  })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release.push(() => resolve({ ok: true, status: 200, statusText: '', json: async () => ({}) }));
+        }),
+    ),
+  );
 });
 
 afterEach(() => {

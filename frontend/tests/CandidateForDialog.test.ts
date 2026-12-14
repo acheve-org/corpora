@@ -8,43 +8,81 @@ import { projectStore } from '../src/lib/projects.svelte';
 import type { Worklist, WorklistItem } from '../src/lib/types';
 import { project } from './fixtures';
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: Record<string, unknown>;
+}
 let calls: Call[];
 let worklist: Worklist;
 let addReply: { status: number; body: unknown };
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
 const item = (concept_id: number, src_term: string, over: Partial<WorklistItem> = {}): WorklistItem => ({
-  concept_id, src_term, synonyms: [], pos: 'noun', src_gender: '', source_hits: 3, source_docs: 1, candidates: 0,
-  settled: false, ...over,
+  concept_id,
+  src_term,
+  synonyms: [],
+  pos: 'noun',
+  src_gender: '',
+  source_hits: 3,
+  source_docs: 1,
+  candidates: 0,
+  settled: false,
+  ...over,
 });
 const corpus = (id: number, role: 'source' | 'target') => ({
-  id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id: 7, is_reference: 0, role, docs: 1, tokens: 10,
+  id,
+  name: `C${id}`,
+  lang: role === 'source' ? 'es' : 'it',
+  project_id: 7,
+  is_reference: 0,
+  role,
+  docs: 1,
+  tokens: 10,
 });
 
 beforeEach(() => {
   calls = [];
   worklist = {
-    settled: 1, total: 3,
-    items: [item(1, 'hamaca', { synonyms: ['coy'] }), item(2, 'cuerda', { settled: true, candidates: 2 }), item(3, 'clavo')],
+    settled: 1,
+    total: 3,
+    items: [
+      item(1, 'hamaca', { synonyms: ['coy'] }),
+      item(2, 'cuerda', { settled: true, candidates: 2 }),
+      item(3, 'clavo'),
+    ],
   };
-  addReply = { status: 201, body: { id: 50, tgt_term: 'portaledge', status: 'candidate', tgt_context: '', evidence: null } };
+  addReply = {
+    status: 201,
+    body: { id: 50, tgt_term: 'portaledge', status: 'candidate', tgt_context: '', evidence: null },
+  };
   corpusStore.list = [corpus(1, 'source'), corpus(2, 'target')];
   projectStore.list = [project()];
   corpusStore.currentId = 2;
   corpusStore.loaded = true;
   messages.clear();
   candidateFor.open = false;
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (u.pathname === '/api/projects/7/translations/entries') return res(200, { items: worklist.items });
-    if (u.pathname === '/api/projects/7/translations/progress') return res(200, { settled: worklist.settled, total: worklist.total });
-    if (/^\/api\/projects\/7\/translations\/\d+\/candidates$/.test(u.pathname) && method === 'POST') return res(addReply.status, addReply.body);
-    if (u.pathname === '/api/corpora/1/reports') return res(200, []);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      if (u.pathname === '/api/projects/7/translations/entries') return res(200, { items: worklist.items });
+      if (u.pathname === '/api/projects/7/translations/progress')
+        return res(200, { settled: worklist.settled, total: worklist.total });
+      if (/^\/api\/projects\/7\/translations\/\d+\/candidates$/.test(u.pathname) && method === 'POST')
+        return res(addReply.status, addReply.body);
+      if (u.pathname === '/api/corpora/1/reports') return res(200, []);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -57,7 +95,10 @@ afterEach(() => {
 });
 
 const dialog = () => screen.getByRole('dialog', { name: 'Add “portaledge” as a candidate for…' });
-const entries = () => within(dialog()).queryAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed'));
+const entries = () =>
+  within(dialog())
+    .queryAllByRole('button', { pressed: undefined })
+    .filter((b) => b.hasAttribute('aria-pressed'));
 const entry = (name: string) => within(dialog()).getByRole('button', { name: new RegExp(`^${name}`) });
 const addCalls = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/candidates'));
 
@@ -72,7 +113,9 @@ describe('CandidateForDialog', () => {
     await openFor();
     expect(calls.map((c) => c.path)).toEqual(['/api/projects/7/translations/entries']);
     expect(entries().map((b) => b.textContent)).toEqual([
-      expect.stringContaining('clavo'), expect.stringContaining('cuerda'), expect.stringContaining('hamaca'),
+      expect.stringContaining('clavo'),
+      expect.stringContaining('cuerda'),
+      expect.stringContaining('hamaca'),
     ]);
     const search = within(dialog()).getByPlaceholderText('Find an entry');
     await fireEvent.input(search, { target: { value: 'CUER' } });

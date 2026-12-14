@@ -7,9 +7,18 @@ import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { go, route } from '../src/lib/router.svelte';
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
-let discovered: { links: { url: string; text: string; same_host: boolean }[]; max_per_request: number; truncated: boolean };
+let discovered: {
+  links: { url: string; text: string; same_host: boolean }[];
+  max_per_request: number;
+  truncated: boolean;
+};
 let urlsReply: ((body: { urls: string[] }, n: number) => { status: number; body: unknown }) | null;
 let documentsStatus: number;
 let previewGate: Promise<void> | null;
@@ -26,40 +35,45 @@ beforeEach(() => {
   previewReply = { url: 'https://example.org/final', title: 'Fetched title', text: 'one two three' };
   cleanReply = { text: 'Inicio\none two three\nCompartir', removed: [], repaired: {}, warnings: [] };
   discovered = { links: [], max_per_request: 20, truncated: false };
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
+  corpusStore.list = [
+    { id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
+  ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    const body = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    calls.push({ method, path: u.pathname, params: u.searchParams, body });
-    const p = u.pathname;
-    if (p === '/api/corpora/1/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (p === '/api/preview-url' && previewGate) await previewGate;
-    if (p === '/api/preview-url') return res(200, previewReply);
-    if (p === '/api/clean') return res(200, cleanReply);
-    if (p === '/api/corpora/1/documents' && method === 'POST') {
-      return documentsStatus < 400 ? res(202, { job_id: 9 }) : res(documentsStatus, { detail: 'boom' });
-    }
-    if (p === '/api/discover-links') return res(200, { url: 'https://news.example/', title: 'News', ...discovered });
-    if (p === '/api/corpora/1/urls' && urlsReply) {
-      const r = urlsReply(body as { urls: string[] }, calls.filter((c) => c.path === '/api/corpora/1/urls').length);
-      return res(r.status, r.body);
-    }
-    if (p === '/api/corpora/1/urls') {
-      return res(202, [
-        { url: 'ftp://x.example/', ok: false, error: 'Not an http(s) address' },
-        { url: 'https://a.example/1', ok: true, job_id: 31 },
-      ]);
-    }
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      const body = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      calls.push({ method, path: u.pathname, params: u.searchParams, body });
+      const p = u.pathname;
+      if (p === '/api/corpora/1/facets') return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (p === '/api/preview-url' && previewGate) await previewGate;
+      if (p === '/api/preview-url') return res(200, previewReply);
+      if (p === '/api/clean') return res(200, cleanReply);
+      if (p === '/api/corpora/1/documents' && method === 'POST') {
+        return documentsStatus < 400 ? res(202, { job_id: 9 }) : res(documentsStatus, { detail: 'boom' });
+      }
+      if (p === '/api/discover-links') return res(200, { url: 'https://news.example/', title: 'News', ...discovered });
+      if (p === '/api/corpora/1/urls' && urlsReply) {
+        const r = urlsReply(body as { urls: string[] }, calls.filter((c) => c.path === '/api/corpora/1/urls').length);
+        return res(r.status, r.body);
+      }
+      if (p === '/api/corpora/1/urls') {
+        return res(202, [
+          { url: 'ftp://x.example/', ok: false, error: 'Not an http(s) address' },
+          { url: 'https://a.example/1', ok: true, job_id: 31 },
+        ]);
+      }
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -102,7 +116,10 @@ describe('From the web: one page', () => {
 
   it('the preview shows an editable title and text and the bar adds them, then goes to the list', async () => {
     const title = await fetchPage();
-    expect(calls.find((c) => c.path === '/api/preview-url')!.body).toEqual({ url: 'https://example.org/a', corpus_id: 1 });
+    expect(calls.find((c) => c.path === '/api/preview-url')!.body).toEqual({
+      url: 'https://example.org/a',
+      corpus_id: 1,
+    });
     expect(title.value).toBe('Fetched title');
     const text = screen.getByLabelText('Text of the page') as HTMLTextAreaElement;
     expect(text.value).toBe('one two three');
@@ -115,8 +132,15 @@ describe('From the web: one page', () => {
     const c = docPosts()[0];
     expect(c.params.get('background')).toBe('true');
     expect(c.body).toEqual({
-      title: 'Edited', text: 'one two', source: 'https://example.org/final', kind: 'url',
-      tags: 'law', text_type: '', doc_date: '', author: '', line_hashes: '',
+      title: 'Edited',
+      text: 'one two',
+      source: 'https://example.org/final',
+      kind: 'url',
+      tags: 'law',
+      text_type: '',
+      doc_date: '',
+      author: '',
+      line_hashes: '',
     });
     await waitFor(() => expect(route.screen).toBe('sources'));
     expect(window.location.hash).toBe('#/sources?side=source');
@@ -145,8 +169,13 @@ describe('From the web: one page', () => {
 
   it('shows the quality of a PDF-like preview with an alert when it is poor', async () => {
     previewReply = {
-      ...previewReply, warnings: [],
-      quality: { score: 30, level: 'poor', issues: [{ code: 'garbled', message: 'Many words have no vowels: the text looks garbled.' }] },
+      ...previewReply,
+      warnings: [],
+      quality: {
+        score: 30,
+        level: 'poor',
+        issues: [{ code: 'garbled', message: 'Many words have no vowels: the text looks garbled.' }],
+      },
     };
     await fetchPage();
     expect(screen.getByText('Text quality: poor')).toBeInTheDocument();
@@ -157,9 +186,15 @@ describe('From the web: one page', () => {
 
 describe('From the web: what cleaning removed', () => {
   const cleaned = () => ({
-    url: 'https://example.org/final', title: 'Fetched title', text: 'one two three', warnings: [],
-    removed: [{ step: 'edges', lines: ['Inicio', 'Compartir'] }], repaired: {},
-    raw: ['Inicio\none two three\nCompartir'], fmt: 'html', line_hashes: 'ab12cd34',
+    url: 'https://example.org/final',
+    title: 'Fetched title',
+    text: 'one two three',
+    warnings: [],
+    removed: [{ step: 'edges', lines: ['Inicio', 'Compartir'] }],
+    repaired: {},
+    raw: ['Inicio\none two three\nCompartir'],
+    fmt: 'html',
+    line_hashes: 'ab12cd34',
   });
   async function fetchPage() {
     open();
@@ -186,7 +221,10 @@ describe('From the web: what cleaning removed', () => {
   });
 
   it('shows at most 50 lines of a group and how many more there are', async () => {
-    previewReply = { ...cleaned(), removed: [{ step: 'noise', lines: Array.from({ length: 53 }, (_, i) => `--- ${i}`) }] };
+    previewReply = {
+      ...cleaned(),
+      removed: [{ step: 'noise', lines: Array.from({ length: 53 }, (_, i) => `--- ${i}`) }],
+    };
     await fetchPage();
     expect(screen.getByText('Removed while cleaning: 53 lines')).toBeInTheDocument();
     expect(screen.getByText('Lines without words')).toBeInTheDocument();
@@ -197,12 +235,21 @@ describe('From the web: what cleaning removed', () => {
 
   it('put back re-cleans with the step skipped', async () => {
     previewReply = cleaned();
-    cleanReply = { text: 'Inicio\none two three\nCompartir', removed: [], repaired: {}, warnings: ['Kept as extracted.'] };
+    cleanReply = {
+      text: 'Inicio\none two three\nCompartir',
+      removed: [],
+      repaired: {},
+      warnings: ['Kept as extracted.'],
+    };
     await fetchPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Put back' }));
     await waitFor(() => expect(cleanCalls()).toHaveLength(1));
     expect(cleanCalls()[0].body).toEqual({
-      raw: ['Inicio\none two three\nCompartir'], fmt: 'html', corpus_id: 1, source: 'https://example.org/final', skip: ['edges'],
+      raw: ['Inicio\none two three\nCompartir'],
+      fmt: 'html',
+      corpus_id: 1,
+      source: 'https://example.org/final',
+      skip: ['edges'],
     });
     await waitFor(() => expect(textArea().value).toBe('Inicio\none two three\nCompartir'));
     expect(screen.queryByText('Menus and links at the start or end')).toBeNull();
@@ -213,8 +260,19 @@ describe('From the web: what cleaning removed', () => {
   });
 
   it('a second put back keeps the steps already skipped', async () => {
-    previewReply = { ...cleaned(), removed: [{ step: 'edges', lines: ['Inicio'] }, { step: 'noise', lines: ['***'] }] };
-    cleanReply = { text: 'Inicio\none two three', removed: [{ step: 'noise', lines: ['***'] }], repaired: {}, warnings: [] };
+    previewReply = {
+      ...cleaned(),
+      removed: [
+        { step: 'edges', lines: ['Inicio'] },
+        { step: 'noise', lines: ['***'] },
+      ],
+    };
+    cleanReply = {
+      text: 'Inicio\none two three',
+      removed: [{ step: 'noise', lines: ['***'] }],
+      repaired: {},
+      warnings: [],
+    };
     await fetchPage();
     const groups = screen.getAllByRole('button', { name: 'Put back' });
     await fireEvent.click(groups[0]);
@@ -310,8 +368,14 @@ describe('From the web: several addresses', () => {
     await waitFor(() => expect(urlCalls()).toHaveLength(1));
     const c = urlCalls()[0];
     expect(c.method).toBe('POST');
-    expect(c.body).toMatchObject({ urls: ['ftp://x.example/', 'https://a.example/1'], tags: 'law', force_language: false });
-    await waitFor(() => expect(messages.current?.text).toBe('1 queued; rejected: ftp://x.example/ (Not an http(s) address)'));
+    expect(c.body).toMatchObject({
+      urls: ['ftp://x.example/', 'https://a.example/1'],
+      tags: 'law',
+      force_language: false,
+    });
+    await waitFor(() =>
+      expect(messages.current?.text).toBe('1 queued; rejected: ftp://x.example/ (Not an http(s) address)'),
+    );
     expect(draft.urlList).toBe('');
     await waitFor(() => expect(route.screen).toBe('sources'));
   });
@@ -327,7 +391,11 @@ describe('From the web: several addresses', () => {
 
 describe('From the web: an index page', () => {
   const links = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ url: `https://news.example/2026/${i + 1}`, text: `Story ${i + 1}`, same_host: true }));
+    Array.from({ length: n }, (_, i) => ({
+      url: `https://news.example/2026/${i + 1}`,
+      text: `Story ${i + 1}`,
+      same_host: true,
+    }));
   async function find(list: ReturnType<typeof links>, extra: Partial<typeof discovered> = {}) {
     discovered = { links: list, max_per_request: 20, truncated: false, ...extra };
     open({ sub: 'index' });
@@ -346,7 +414,9 @@ describe('From the web: an index page', () => {
 
   it('lists the links found, all selected, and counts them in the bar', async () => {
     await find(links(3));
-    expect(screen.getAllByRole('checkbox', { name: /^Story/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    expect(screen.getAllByRole('checkbox', { name: /^Story/ }).every((c) => (c as HTMLInputElement).checked)).toBe(
+      true,
+    );
     expect(screen.getAllByText('3 of 3 selected').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Import 3 pages' })).toBeEnabled();
     await fireEvent.click(screen.getByRole('checkbox', { name: /^Story 1/ }));
@@ -376,7 +446,9 @@ describe('From the web: an index page', () => {
 
   it('a failing request is reported and the next ones are still sent', async () => {
     urlsReply = (body, n) =>
-      n === 2 ? { status: 500, body: { detail: 'server down' } } : { status: 202, body: body.urls.map((u) => ({ url: u, ok: true, job_id: 1 })) };
+      n === 2
+        ? { status: 500, body: { detail: 'server down' } }
+        : { status: 202, body: body.urls.map((u) => ({ url: u, ok: true, job_id: 1 })) };
     await find(links(45));
     await fireEvent.click(screen.getByRole('button', { name: 'Import 45 pages' }));
     await waitFor(() => expect(urlCalls()).toHaveLength(3));

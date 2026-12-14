@@ -8,12 +8,28 @@ import { messages } from '../src/lib/messages.svelte';
 import type { DocBlocks } from '../src/lib/types';
 
 const meta = (id: number, over: Partial<DocBlocks['document']> = {}): DocBlocks['document'] => ({
-  id, corpus_id: 1, title: `Doc ${id}`, source: 'brochure.pdf', kind: 'file', author: '', date: '2023-11',
-  text_type: 'Brochure', tags: [], tokens: 83991, aligned: false, ...over,
+  id,
+  corpus_id: 1,
+  title: `Doc ${id}`,
+  source: 'brochure.pdf',
+  kind: 'file',
+  author: '',
+  date: '2023-11',
+  text_type: 'Brochure',
+  tags: [],
+  tokens: 83991,
+  aligned: false,
+  ...over,
 });
 
 /** A page of the document: blocks `start`.. up to `total`, text "D<id> p<n>". */
-const page = (id: number, start: number, limit: number, total: number, over: Partial<DocBlocks['document']> = {}): DocBlocks => ({
+const page = (
+  id: number,
+  start: number,
+  limit: number,
+  total: number,
+  over: Partial<DocBlocks['document']> = {},
+): DocBlocks => ({
   document: meta(id, over),
   blocks: Array.from({ length: Math.max(0, Math.min(limit, total - start)) }, (_, i) => ({
     n: start + i,
@@ -38,26 +54,32 @@ beforeEach(() => {
     const limit = Number(u.searchParams.get('limit') ?? 100);
     return { status: 200, body: page(id, start, limit, 250) };
   };
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const u = new URL(url, 'http://x');
-    urls.push(u);
-    const r = await reply(u, init?.method ?? 'GET');
-    return { ok: r.status < 400, status: r.status, statusText: 'x', json: async () => r.body };
-  }));
-  vi.stubGlobal('IntersectionObserver', class {
-    rec: { cb: IntersectionObserverCallback; targets: Element[]; live: boolean };
-    constructor(cb: IntersectionObserverCallback) {
-      this.rec = { cb, targets: [], live: true };
-      observers.push(this.rec);
-    }
-    observe(el: Element) {
-      this.rec.targets.push(el);
-    }
-    unobserve() {}
-    disconnect() {
-      this.rec.live = false;
-    }
-  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(url, 'http://x');
+      urls.push(u);
+      const r = await reply(u, init?.method ?? 'GET');
+      return { ok: r.status < 400, status: r.status, statusText: 'x', json: async () => r.body };
+    }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      rec: { cb: IntersectionObserverCallback; targets: Element[]; live: boolean };
+      constructor(cb: IntersectionObserverCallback) {
+        this.rec = { cb, targets: [], live: true };
+        observers.push(this.rec);
+      }
+      observe(el: Element) {
+        this.rec.targets.push(el);
+      }
+      unobserve() {}
+      disconnect() {
+        this.rec.live = false;
+      }
+    },
+  );
 });
 
 afterEach(() => {
@@ -71,7 +93,10 @@ const blockCalls = () => urls.filter((u) => u.pathname.endsWith('/blocks'));
 const reachEnd = async () => {
   const o = observers.filter((x) => x.live && x.targets.length).at(-1);
   expect(o).toBeDefined();
-  o!.cb([{ isIntersecting: true, target: o!.targets[0] } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+  o!.cb(
+    [{ isIntersecting: true, target: o!.targets[0] } as unknown as IntersectionObserverEntry],
+    {} as IntersectionObserver,
+  );
   await tick();
 };
 
@@ -117,9 +142,10 @@ describe('DocumentReader', () => {
     open('7');
     await screen.findByText('D7 p99');
     let release!: () => void;
-    reply = (u) => new Promise((res) => {
-      release = () => res({ status: 200, body: page(7, Number(u.searchParams.get('start')), 100, 250) });
-    });
+    reply = (u) =>
+      new Promise((res) => {
+        release = () => res({ status: 200, body: page(7, Number(u.searchParams.get('start')), 100, 250) });
+      });
     await reachEnd();
     expect(screen.getByRole('status')).toHaveTextContent('Loading more…');
     release();
@@ -214,14 +240,29 @@ describe('DocumentReader', () => {
         title = 'Renamed';
         return { status: 200, body: {} };
       }
-      if (u.pathname.endsWith('/facets')) return { status: 200, body: { tags: [], text_types: [], date_min: '', date_max: '' } };
+      if (u.pathname.endsWith('/facets'))
+        return { status: 200, body: { tags: [], text_types: [], date_min: '', date_max: '' } };
       if (u.pathname === '/api/documents/7') {
         return {
           status: 200,
           body: {
-            id: 7, corpus_id: 1, title, source: 'brochure.pdf', kind: 'file', text_type: 'Brochure', doc_date: '2023-11',
-            author: '', n_tokens: 83991, pipeline: '', lang_check: '', added: '', segmented: 0, pair_doc_id: null, chars: 0,
-            tags: [], stale: false,
+            id: 7,
+            corpus_id: 1,
+            title,
+            source: 'brochure.pdf',
+            kind: 'file',
+            text_type: 'Brochure',
+            doc_date: '2023-11',
+            author: '',
+            n_tokens: 83991,
+            pipeline: '',
+            lang_check: '',
+            added: '',
+            segmented: 0,
+            pair_doc_id: null,
+            chars: 0,
+            tags: [],
+            stale: false,
           },
         };
       }
@@ -407,10 +448,13 @@ describe('DocumentReader', () => {
     it('highlights matches in both sides of aligned rows', async () => {
       reply = () => ({
         status: 200,
-        body: { ...page(9, 0, 100, 2, { aligned: true }), blocks: [
-          { n: 0, text: 'The dose', pair: 'La dosis' },
-          { n: 1, text: 'No match', pair: 'Dosis alta' },
-        ] },
+        body: {
+          ...page(9, 0, 100, 2, { aligned: true }),
+          blocks: [
+            { n: 0, text: 'The dose', pair: 'La dosis' },
+            { n: 1, text: 'No match', pair: 'Dosis alta' },
+          ],
+        },
       });
       open('9');
       await screen.findByText('The dose');

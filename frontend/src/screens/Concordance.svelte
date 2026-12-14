@@ -10,7 +10,10 @@
 
   /** Case- and accent-insensitive text used by the filters inside the results. */
   function fold(s: string | undefined): string {
-    return (s ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+    return (s ?? '')
+      .normalize('NFD')
+      .replace(/\p{M}+/gu, '')
+      .toLowerCase();
   }
 
   function newSeed(): number {
@@ -79,7 +82,13 @@
 
   $effect(() => {
     const text = q.trim();
-    const params = { q: text, unit, advanced: 'true', ...(caseSensitive ? { case_sensitive: 'true' } : {}), ...(accent ? { accent_insensitive: 'true' } : {}) };
+    const params = {
+      q: text,
+      unit,
+      advanced: 'true',
+      ...(caseSensitive ? { case_sensitive: 'true' } : {}),
+      ...(accent ? { accent_insensitive: 'true' } : {}),
+    };
     if (!advanced || !text) {
       explanation = null;
       return;
@@ -132,9 +141,7 @@
     const b = fold(filterB.trim());
     if (!a && !b) return lines;
     const bi = result?.mode === 'bilingual';
-    return lines.filter(
-      (l) => fold(bi ? l.source : l.left).includes(a) && fold(bi ? l.target : l.right).includes(b),
-    );
+    return lines.filter((l) => fold(bi ? l.source : l.left).includes(a) && fold(bi ? l.target : l.right).includes(b));
   });
   const hitSpan = (l: ConcLine) => (l.matches?.length ? l.matches[l.matches.length - 1] - l.matches[0] + 1 : 1);
   const selIndex = $derived(selected ? shown.findIndex((x) => lineKey(x) === lineKey(selected!)) : -1);
@@ -166,14 +173,16 @@
   const unitOptions = UNITS.map((u) => ({ value: u, label: t(`cc.unit.${u}`) }));
   const sortOptions = SORTS.map((s) => ({ value: s, label: t(`cc.sort.${s}`) }));
   /** Labels of the toggles that are on: the folded Options row keeps them visible. */
-  const activeToggles = $derived([
-    caseSensitive && t('cc.case'),
-    accent && t('cc.accent'),
-    advanced && t('cc.advanced'),
-    anyOrder && !advanced && t('cc.anyOrder'),
-    sampling && t('cc.sample'),
-    bilingual && corpusStore.aligned && t('cc.bilingual'),
-  ].filter((x): x is string => !!x));
+  const activeToggles = $derived(
+    [
+      caseSensitive && t('cc.case'),
+      accent && t('cc.accent'),
+      advanced && t('cc.advanced'),
+      anyOrder && !advanced && t('cc.anyOrder'),
+      sampling && t('cc.sample'),
+      bilingual && corpusStore.aligned && t('cc.bilingual'),
+    ].filter((x): x is string => !!x),
+  );
 
   const limitOptions = LIMITS.map((n) => ({ value: n, label: n }));
 
@@ -253,7 +262,9 @@
       reasons.push(
         info?.filtered
           ? t('empty.reason.filter', {
-              chips: scopeChips().map((c) => c.text).join(', '),
+              chips: scopeChips()
+                .map((c) => c.text)
+                .join(', '),
               docs: info.docs,
               total: info.total_docs,
             })
@@ -407,7 +418,9 @@
 </script>
 
 {#snippet context(l: ConcLine)}
-  <Highlight text={l.left} ranges={termRanges(l.left_terms)} />{l.left ? ' ' : ''}<span class="hit-query"><Highlight text={l.node} ranges={termRanges(l.node_terms)} /></span>{l.right ? ' ' : ''}<Highlight text={l.right} ranges={termRanges(l.right_terms)} />
+  <Highlight text={l.left} ranges={termRanges(l.left_terms)} />{l.left ? ' ' : ''}<span class="hit-query">
+    <Highlight text={l.node} ranges={termRanges(l.node_terms)} />
+  </span>{l.right ? ' ' : ''}<Highlight text={l.right} ranges={termRanges(l.right_terms)} />
 {/snippet}
 
 {#snippet queryField()}
@@ -489,12 +502,28 @@
               onclick={() => (optionsOpen = !optionsOpen)}
             >
               <span class="opt-label">{t('cc.options')}</span>
-              <span class="opt-summary">{t('cc.optionsSummary', { unit: t(`cc.unit.${unit}`), width: width ?? 8, sort: t(`cc.sort.${sort}`) })}</span>
+              <span class="opt-summary">
+                {t('cc.optionsSummary', { unit: t(`cc.unit.${unit}`), width: width ?? 8, sort: t(`cc.sort.${sort}`) })}
+              </span>
               {#each activeToggles as label (label)}<span class="chip">{label}</span>{/each}
               <span class="chev" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
             </Button>
-            {#if termAction()}<Button icon={actionIcon} title={queryActionHint} ariaLabel={queryActionLabel} onclick={addTermFromQuery}>{queryActionText}</Button>{/if}
-            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromQuery}>{bare(t('cand.sendShort'))}</Button>{/if}
+            {#if termAction()}<Button
+                icon={actionIcon}
+                title={queryActionHint}
+                ariaLabel={queryActionLabel}
+                onclick={addTermFromQuery}
+              >
+                {queryActionText}
+              </Button>{/if}
+            {#if onTarget}<Button
+                icon="keep"
+                title={t('cand.sendHint')}
+                ariaLabel={t('cand.sendShort')}
+                onclick={keepFromQuery}
+              >
+                {bare(t('cand.sendShort'))}
+              </Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
           {#if optionsOpen}
@@ -515,8 +544,22 @@
           {@render toggles()}
           <div class="actions">
             <Button type="submit" variant="primary" pending={!result && !loading && !failed}>{t('cc.search')}</Button>
-            {#if termAction()}<Button icon={actionIcon} title={queryActionHint} ariaLabel={queryActionLabel} onclick={addTermFromQuery}>{queryActionText}</Button>{/if}
-            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromQuery}>{bare(t('cand.sendShort'))}</Button>{/if}
+            {#if termAction()}<Button
+                icon={actionIcon}
+                title={queryActionHint}
+                ariaLabel={queryActionLabel}
+                onclick={addTermFromQuery}
+              >
+                {queryActionText}
+              </Button>{/if}
+            {#if onTarget}<Button
+                icon="keep"
+                title={t('cand.sendHint')}
+                ariaLabel={t('cand.sendShort')}
+                onclick={keepFromQuery}
+              >
+                {bare(t('cand.sendShort'))}
+              </Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           </div>
         {/if}
@@ -575,11 +618,20 @@
           <Button variant="primary" onclick={clearFilterAndSearch}>{t('empty.search.clear')}</Button>
         {/if}
         {#if lemmaMiss}
-          <Button variant={scopeActive() ? 'default' : 'primary'} onclick={searchExactForm}>{t('empty.search.exact')}</Button>
+          <Button variant={scopeActive() ? 'default' : 'primary'} onclick={searchExactForm}>
+            {t('empty.search.exact')}
+          </Button>
         {/if}
       {/snippet}
       {#if result && !lines.length && !loading}
-        <EmptyCard icon="none" live title={t('cc.noHits', { q: result.query })} hint={t('cc.noHitsHint')} reasons={noHitReasons} actions={scopeActive() || lemmaMiss ? noHitActions : undefined} />
+        <EmptyCard
+          icon="none"
+          live
+          title={t('cc.noHits', { q: result.query })}
+          hint={t('cc.noHitsHint')}
+          reasons={noHitReasons}
+          actions={scopeActive() || lemmaMiss ? noHitActions : undefined}
+        />
       {:else if result || loading}
         <Kwic
           lines={shown}
@@ -604,9 +656,24 @@
           {#snippet actions()}
             <Button onclick={() => (viewerOpen = true)}>{t('doc.open')}</Button>
             {#if termAction()}
-              <Button icon={actionIcon} title={withKeys(hitActionHint, 'cc-add-term')} ariaLabel={hitActionLabel} onclick={addTermFromHit}>{hitActionText} <Kbd keys="Mod+E" /></Button>
+              <Button
+                icon={actionIcon}
+                title={withKeys(hitActionHint, 'cc-add-term')}
+                ariaLabel={hitActionLabel}
+                onclick={addTermFromHit}
+              >
+                {hitActionText}
+                <Kbd keys="Mod+E" />
+              </Button>
             {/if}
-            {#if onTarget}<Button icon="keep" title={t('cand.sendHint')} ariaLabel={t('cand.sendShort')} onclick={keepFromHit}>{bare(t('cand.sendShort'))}</Button>{/if}
+            {#if onTarget}<Button
+                icon="keep"
+                title={t('cand.sendHint')}
+                ariaLabel={t('cand.sendShort')}
+                onclick={keepFromHit}
+              >
+                {bare(t('cand.sendShort'))}
+              </Button>{/if}
             {#if csvHref}<a class="csv" href={csvHref} download>{t('cc.csv')}</a>{/if}
           {/snippet}
           <dl>
@@ -614,11 +681,16 @@
             <dd class="docname">{l.doc}</dd>
             {#if hitDoc && hitDoc.document.id === l.doc_id}
               {@const d = hitDoc.document}
-              {#if d.source}<dt>{t('doc.source')}</dt><dd>{d.source}</dd>{/if}
-              {#if d.author}<dt>{t('doc.author')}</dt><dd>{d.author}</dd>{/if}
-              {#if d.date}<dt>{t('doc.date')}</dt><dd>{d.date}</dd>{/if}
-              {#if d.text_type}<dt>{t('doc.type')}</dt><dd>{d.text_type}</dd>{/if}
-              {#if d.tags.length}<dt>{t('doc.tags')}</dt><dd>{d.tags.join(', ')}</dd>{/if}
+              {#if d.source}<dt>{t('doc.source')}</dt>
+                <dd>{d.source}</dd>{/if}
+              {#if d.author}<dt>{t('doc.author')}</dt>
+                <dd>{d.author}</dd>{/if}
+              {#if d.date}<dt>{t('doc.date')}</dt>
+                <dd>{d.date}</dd>{/if}
+              {#if d.text_type}<dt>{t('doc.type')}</dt>
+                <dd>{d.text_type}</dd>{/if}
+              {#if d.tags.length}<dt>{t('doc.tags')}</dt>
+                <dd>{d.tags.join(', ')}</dd>{/if}
             {/if}
             {#if result?.mode === 'bilingual'}
               <dt>{t('cc.segment')}</dt>

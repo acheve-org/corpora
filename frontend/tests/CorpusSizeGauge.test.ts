@@ -31,7 +31,10 @@ describe('CorpusSizeGauge', () => {
   });
 
   it('on the source side reads just the words, with no band or popover', () => {
-    const { container } = render(CorpusSizeGauge, { docs: [doc(1, 'Manual', 8_000), doc(2, 'Notes', 412)], side: 'source' });
+    const { container } = render(CorpusSizeGauge, {
+      docs: [doc(1, 'Manual', 8_000), doc(2, 'Notes', 412)],
+      side: 'source',
+    });
     expect(screen.getByText('8,412 words')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(container.querySelector('.meter')).toBeNull();
@@ -83,7 +86,8 @@ describe('CorpusSizeGauge', () => {
     render(CorpusSizeGauge, { docs: lopsided });
     expect(pill().className).toMatch(/\bwarn\b/);
     await fireEvent.click(pill());
-    expect(popover()).toHaveTextContent('“Investigator brochure v4” holds 46% of the words, so its wording will dominate lists.');
+    expect(popover()).toHaveTextContent(
+      '“Investigator brochure v4” holds 46% of the words, so its wording will dominate lists.',
+    );
   });
-
 });

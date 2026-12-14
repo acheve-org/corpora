@@ -16,7 +16,9 @@ async function concordance(page: Page): Promise<void> {
   await openScreen(page, 'Concordance');
 }
 
-test('at 390px the Concordance folds the options, searches with Enter and leaves room for results', async ({ page }) => {
+test('at 390px the Concordance folds the options, searches with Enter and leaves room for results', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await concordance(page);
 
@@ -68,7 +70,9 @@ test('the Concordance options and the query survive crossing 640px', async ({ pa
   await expect(page.getByLabel('Context width')).toHaveValue('12');
 });
 
-test('at 390px Projects shows the list first, then the project panel with Back and its three cards', async ({ page }) => {
+test('at 390px Projects shows the list first, then the project panel with Back and its three cards', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   const proj = await newProject(page, 'Cards');
   await page.reload();

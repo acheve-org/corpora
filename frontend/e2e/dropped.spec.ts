@@ -3,12 +3,10 @@ import { area, openScreen, startProject } from './helpers';
 
 const SOURCE = 'Colgamos la hamaca en la pared. La hamaca aguanta dos noches. La pared es alta.';
 
-test('a dropped word is listed in its side\'s view and can be restored there', async ({ page }) => {
+test("a dropped word is listed in its side's view and can be restored there", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const name = await startProject(page, 'Descartes');
-  const projects: { name: string; source_corpus_id: number }[] = await (
-    await page.request.get('/api/projects')
-  ).json();
+  const projects: { name: string; source_corpus_id: number }[] = await (await page.request.get('/api/projects')).json();
   const project = projects.find((p) => p.name === name)!;
   const added = await page.request.post(`/api/corpora/${project.source_corpus_id}/documents`, {
     data: { title: 'pared', text: SOURCE },

@@ -44,7 +44,10 @@
       for (const x of other.translations) {
         const key = normTerm(x.term);
         const name = other.terms.join(' · ');
-        found.set(key, [...(found.get(key) ?? []), x.status === 'approved' ? t('tt.approvedIn', { term: name }) : name]);
+        found.set(key, [
+          ...(found.get(key) ?? []),
+          x.status === 'approved' ? t('tt.approvedIn', { term: name }) : name,
+        ]);
       }
     }
     return found;
@@ -105,9 +108,9 @@
               {/if}
             </span>
             {#if !here.has(key)}
-              <Button disabled={adding} ariaLabel={t('tt.addWord', { word })} onclick={() => void add(word)}
-                >{t('cf.add')}</Button
-              >
+              <Button disabled={adding} ariaLabel={t('tt.addWord', { word })} onclick={() => void add(word)}>
+                {t('cf.add')}
+              </Button>
             {/if}
           </li>
         {/each}

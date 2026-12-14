@@ -21,7 +21,8 @@ function read(): Lang {
   } catch {
     // storage unavailable: fall through to the browser language
   }
-  const prefs = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language]);
+  const prefs =
+    typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const p of prefs) {
     const short = String(p).slice(0, 2).toLowerCase();
     if (isLang(short)) return short;

@@ -17,16 +17,25 @@ beforeEach(() => {
     configurable: true,
     value: { pathname: '/', search: '', hash: '#/job?x=1', assign },
   });
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/logout') return { ok: true, status: 0, type: 'opaqueredirect' } as Response;
-    if (url === '/api/auth/status') {
-      if (status === 'down') throw new Error('offline');
-      return { ok: true, status: 200, json: async () => status } as Response;
-    }
-    if (url === '/api/needs-login') return { ok: false, status: 401, statusText: 'Unauthorized', json: async () => ({ detail: 'Authentication required' }) } as Response;
-    void init;
-    return { ok: true, status: 200, json: async () => (url.startsWith('/api/languages') ? {} : []) } as Response;
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/logout') return { ok: true, status: 0, type: 'opaqueredirect' } as Response;
+      if (url === '/api/auth/status') {
+        if (status === 'down') throw new Error('offline');
+        return { ok: true, status: 200, json: async () => status } as Response;
+      }
+      if (url === '/api/needs-login')
+        return {
+          ok: false,
+          status: 401,
+          statusText: 'Unauthorized',
+          json: async () => ({ detail: 'Authentication required' }),
+        } as Response;
+      void init;
+      return { ok: true, status: 200, json: async () => (url.startsWith('/api/languages') ? {} : []) } as Response;
+    }),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -60,7 +69,11 @@ describe('session', () => {
 
   it('logout posts to /logout and returns to the login page', async () => {
     await logout();
-    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.some((c) => c[0] === '/logout' && c[1]?.method === 'POST')).toBe(true);
+    expect(
+      (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.some(
+        (c) => c[0] === '/logout' && c[1]?.method === 'POST',
+      ),
+    ).toBe(true);
     expect(assign).toHaveBeenCalledWith('/login');
   });
 });

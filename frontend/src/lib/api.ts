@@ -72,8 +72,7 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export const get = <T>(path: string, params?: Record<string, unknown>) =>
-  request<T>(withQuery(path, params));
+export const get = <T>(path: string, params?: Record<string, unknown>) => request<T>(withQuery(path, params));
 export const post = <T>(path: string, body?: unknown, params?: Record<string, unknown>) =>
   request<T>(withQuery(path, params), json('POST', body ?? {}));
 export const patch = <T>(path: string, body: unknown) => request<T>(path, json('PATCH', body));

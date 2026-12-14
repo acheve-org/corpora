@@ -39,8 +39,10 @@
               title={LANG_NAMES[l]}
               aria-label={LANG_NAMES[l]}
               aria-pressed={locale.code === l}
-              onclick={() => setLang(l)}>{l.toUpperCase()}</button
+              onclick={() => setLang(l)}
             >
+              {l.toUpperCase()}
+            </button>
           {/each}
         </div>
       {/if}

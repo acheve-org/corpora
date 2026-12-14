@@ -2,7 +2,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { addDocuments, escapeRegExp, startProject, pasteText, unique } from './helpers';
 
-const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const noHorizontalScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** A target-language reference text (Italian), for the Target side. */
 const TARGET_TEXT =

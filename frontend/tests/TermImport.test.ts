@@ -9,8 +9,17 @@ let swapped: boolean;
 let mapping: Record<string, number>;
 let rows: string[][];
 const report = (applied: boolean) => ({
-  format: 'sheet', src_lang: 'es', tgt_lang: 'it', swapped, applied, to_add: 2, duplicates: 1, rejected: 1, total: 4,
-  sample: [], duplicate_rows: [{ row: 3, src_term: 'a', tgt_term: 'b' }],
+  format: 'sheet',
+  src_lang: 'es',
+  tgt_lang: 'it',
+  swapped,
+  applied,
+  to_add: 2,
+  duplicates: 1,
+  rejected: 1,
+  total: 4,
+  sample: [],
+  duplicate_rows: [{ row: 3, src_term: 'a', tgt_term: 'b' }],
   rejected_rows: [{ row: 4, src_term: 'c', tgt_term: '', reason: 'A approved entry needs a translation' }],
 });
 
@@ -18,15 +27,21 @@ beforeEach(() => {
   sent = [];
   swapped = false;
   mapping = { src_term: 0, tgt_term: 1 };
-  rows = [['Source', 'Translation'], ['a', 'b']];
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const path = new URL(url, 'http://x').pathname;
-    sent.push({ path, form: init?.body as FormData });
-    if (path.endsWith('/preview')) {
-      return res(200, { kind: 'sheet', rows, columns: rows[0].length, total_rows: 1, header: true, mapping });
-    }
-    return res(200, report((init?.body as FormData).get('dry_run') === 'false'));
-  }));
+  rows = [
+    ['Source', 'Translation'],
+    ['a', 'b'],
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname;
+      sent.push({ path, form: init?.body as FormData });
+      if (path.endsWith('/preview')) {
+        return res(200, { kind: 'sheet', rows, columns: rows[0].length, total_rows: 1, header: true, mapping });
+      }
+      return res(200, report((init?.body as FormData).get('dry_run') === 'false'));
+    }),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,13 +54,13 @@ describe('TermImport', () => {
     await fireEvent.change(input, { target: { files: [new File(['Source,Translation\na,b\n'], 'g.csv')] } });
     await waitFor(() => expect(screen.getByLabelText('Meaning of column 1')).toBeTruthy());
     expect((screen.getByLabelText('Meaning of column 2') as HTMLSelectElement).value).toBe('tgt_term');
-    expect(sent[0].form.get('project_id')).toBe('7');            // the preview needs the project too
+    expect(sent[0].form.get('project_id')).toBe('7'); // the preview needs the project too
     // No project, general termbase or language pair to pick: the project decides.
     expect(screen.queryByLabelText('Import into')).toBeNull();
     expect(screen.queryByLabelText('Source language')).toBeNull();
     expect(screen.queryByLabelText('Target language')).toBeNull();
     const apply = screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement;
-    expect(apply.disabled).toBe(true);                       // nothing is stored before the check
+    expect(apply.disabled).toBe(true); // nothing is stored before the check
     await fireEvent.click(screen.getByRole('button', { name: 'Check file' }));
     await waitFor(() => expect(screen.getByText(/2 to add/)).toBeTruthy());
     expect(screen.getByText(/needs a translation/)).toBeTruthy();
@@ -69,11 +84,17 @@ describe('TermImport', () => {
     await waitFor(() => expect(screen.getByLabelText('Meaning of column 1')).toBeTruthy());
     await fireEvent.click(screen.getByRole('button', { name: 'Check file' }));
     await waitFor(() =>
-      expect(screen.getByText('The file was written the other way round: its entries were swapped to es → it.')).toBeInTheDocument());
+      expect(
+        screen.getByText('The file was written the other way round: its entries were swapped to es → it.'),
+      ).toBeInTheDocument(),
+    );
   });
 
   it('shows a guessed target example column and lets it be picked', async () => {
-    rows = [['Source', 'Translation', 'Target context'], ['a', 'b', 'una b']];
+    rows = [
+      ['Source', 'Translation', 'Target context'],
+      ['a', 'b', 'una b'],
+    ];
     mapping = { src_term: 0, tgt_term: 1, tgt_context: 2 };
     render(TermImport, { open: true, project: project(), onimported: vi.fn() });
     const input = screen.getByLabelText(/File \(/) as HTMLInputElement;

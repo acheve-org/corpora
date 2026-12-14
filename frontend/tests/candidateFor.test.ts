@@ -6,9 +6,17 @@ import { projectStore } from '../src/lib/projects.svelte';
 import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
-const corpus = (id: number, role: 'source' | 'target' | null, project_id: number | null = 7): Corpus => ({
-  id, name: `C${id}`, lang: role === 'target' ? 'it' : 'es', project_id, is_reference: 0, role, docs: 1, tokens: 10,
-}) as Corpus;
+const corpus = (id: number, role: 'source' | 'target' | null, project_id: number | null = 7): Corpus =>
+  ({
+    id,
+    name: `C${id}`,
+    lang: role === 'target' ? 'it' : 'es',
+    project_id,
+    is_reference: 0,
+    role,
+    docs: 1,
+    tokens: 10,
+  }) as Corpus;
 
 beforeEach(() => {
   corpusStore.list = [corpus(1, 'source'), corpus(2, 'target'), corpus(3, null, null)];
@@ -64,7 +72,10 @@ describe('a message action on another project', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('is cleared when the working project changes, kept when only the side changes', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: '', json: async () => ({ documents: 0 }) })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, statusText: '', json: async () => ({ documents: 0 }) })),
+    );
     corpusStore.list = [corpus(1, 'source'), corpus(2, 'target'), corpus(4, 'source', 8)];
     const action = { label: 'Open the term', href: '#/termbase?concept=3' };
     messages.say('“x” added as a candidate for “y”', 'ok', action);

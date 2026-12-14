@@ -74,10 +74,22 @@
   }
 </script>
 
-<ExploreScreen label={t('ex.eq.toolbar')} runLabel={t('ex.run.find')} onrun={run} pending={!result && runner.idle} {csvHref}>
+<ExploreScreen
+  label={t('ex.eq.toolbar')}
+  runLabel={t('ex.run.find')}
+  onrun={run}
+  pending={!result && runner.idle}
+  {csvHref}
+>
   {#snippet fields()}
     <Field label={t('ex.eq.source')}>
-      <input bind:value={q} placeholder={t('ex.eq.sourcePlaceholder')} size="24" autocomplete="off" spellcheck="false" />
+      <input
+        bind:value={q}
+        placeholder={t('ex.eq.sourcePlaceholder')}
+        size="24"
+        autocomplete="off"
+        spellcheck="false"
+      />
     </Field>
     <Field label={t('ex.eq.match')}><Select label={t('ex.eq.match')} bind:value={unit} options={unitOptions} /></Field>
     <Field label={t('ex.eq.minSegs')}><input type="number" min="1" bind:value={minFreq} /></Field>

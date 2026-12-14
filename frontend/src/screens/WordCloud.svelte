@@ -66,16 +66,26 @@
         const scope = scopeParams();
         const limit = await withDropped(id, n);
         const rows = await get<KeynessRow[]>(`/api/corpora/${id}/keyness`, { ...memo, pos: p, limit, ...scope });
-        return rows.filter((r) => r.ll > 0 && !isDropped(r)).slice(0, n).map((r) => ({ word: r.item, weight: r.ll }));
+        return rows
+          .filter((r) => r.ll > 0 && !isDropped(r))
+          .slice(0, n)
+          .map((r) => ({ word: r.item, weight: r.ll }));
       };
     } else {
       load = async (id) => {
         const scope = scopeParams();
         const limit = await withDropped(id, n);
         const rows = await get<FrequencyRow[]>(`/api/corpora/${id}/frequency`, {
-          pos: p, exclude_stop: true, limit, min_freq: 1, ...scope,
+          pos: p,
+          exclude_stop: true,
+          limit,
+          min_freq: 1,
+          ...scope,
         });
-        return rows.filter((r) => !isDropped(r)).slice(0, n).map((r) => ({ word: r.item, weight: r.freq }));
+        return rows
+          .filter((r) => !isDropped(r))
+          .slice(0, n)
+          .map((r) => ({ word: r.item, weight: r.freq }));
       };
     }
     runner.exec(load, (r) => {

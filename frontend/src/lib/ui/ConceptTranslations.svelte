@@ -190,9 +190,7 @@
 
   /** The other concepts a translation serves. */
   const others = (key: string) =>
-    (shared.get(key) ?? [])
-      .filter((id) => id !== concept.id)
-      .flatMap((id) => all.find((c) => c.id === id) ?? []);
+    (shared.get(key) ?? []).filter((id) => id !== concept.id).flatMap((id) => all.find((c) => c.id === id) ?? []);
   const approvedIn = (c: Concept, key: string) => c.translations.some((x) => x.key === key && x.status === 'approved');
   const percent = (share: number) => fmt(share, { style: 'percent', maximumFractionDigits: 0 });
 
@@ -203,7 +201,8 @@
   });
 
   // The counted form joins the words with spaces (*big - wall*): that alone does not make it another form.
-  const otherForm = (base: string, typed: string) => base.toLowerCase().replace(/\s+/g, '') !== typed.replace(/\s+/g, '');
+  const otherForm = (base: string, typed: string) =>
+    base.toLowerCase().replace(/\s+/g, '') !== typed.replace(/\s+/g, '');
 </script>
 
 <!-- First, so that a long list of translations never pushes the box out of sight. -->
@@ -235,152 +234,167 @@
 
 {#if concept.translations.length}
   <div class="around">
-  <div class="scroll" onscroll={() => (why = null)}>
-    <!-- The roles say what the elements do already: restated because the narrow layout changes their `display`,
+    <div class="scroll" onscroll={() => (why = null)}>
+      <!-- The roles say what the elements do already: restated because the narrow layout changes their `display`,
          which makes some browsers forget that this is a table. -->
-    <!-- svelte-ignore a11y_no_redundant_roles -->
-    <table class:busy={comparing} role="table">
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader" title={t('colhelp.trTranslation')}>{t('tr.col.translation')}</th>
-          <th role="columnheader" class="num" title={t('colhelp.ctHits')}>{t('tr.col.hits')}</th>
-          <th role="columnheader" class="num" title={t('colhelp.ctDocs')}>{t('tr.col.docs')}</th>
-          <th role="columnheader" title={t('colhelp.ctShare')}>{t('tr.col.share')}</th>
-          <th role="columnheader" title={t('colhelp.ctDomain')}>{t('tr.col.domain')}</th>
-          <th role="columnheader" title={t('colhelp.ctAlso')}>{t('tr.col.also')}</th>
-          <th role="columnheader" title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
-          <th role="columnheader" title={t('colhelp.trActions')}><span class="sr-only">{t('tr.col.actions')}</span></th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {#each concept.translations as x, i (x.key)}
-          {@const r = measured.get(x.key)}
-          {@const also = others(x.key)}
-          {@const found = i < MAX_CANDIDATES && !!r && r.hits > 0}
-          {@const open = found && openKeys.has(x.key)}
-          <tr role="row" class:open>
-            <td role="cell" class="name">
-              <span class="cname">{x.term}</span>
-              {#if r && r.base_form && otherForm(r.base_form, x.key)}
-                <span class="base" title={t('tr.baseForm')}><span aria-hidden="true">→</span> <span>{r.base_form}</span></span>
-              {/if}
-              {#if found}
-                <button
-                  type="button"
-                  class="toggle"
-                  aria-expanded={open}
-                  aria-label={t('tr.lines', { term: x.term })}
-                  onclick={() => toggleLines(x.key)}>{t('tr.linesButton')} <Icon name={open ? 'chevron-up' : 'chevron-down'} /></button
-                >
-              {/if}
-            </td>
-            {#if i >= MAX_CANDIDATES}
-              <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>—</td>
-            {:else if !r}
-              <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>…</td>
-            {:else if r.hits === 0}
-              <td role="cell" class="none" colspan="3">
-                <span class="nf">{t('tr.notFound')}</span>
-                <span class="hint">{t('tr.notFoundHint')}</span>
-              </td>
-            {:else}
-              <td role="cell" class="num" data-label={t('tr.col.hits')}
-                ><span>{fmt(r.hits)}</span> · <span class="muted">{fmt(r.per_million)}</span></td
-              >
-              <td role="cell" class="num" data-label={t('tr.col.docs')}>{fmt(r.docs)}/{fmt(r.total_docs)}</td>
-              <td role="cell" data-label={t('tr.col.share')}>
-                <span class="share">
-                  <span class="sbar" aria-hidden="true"><span style:width="{r.share * 100}%"></span></span>
-                  <span>{percent(r.share)}</span>
-                </span>
-              </td>
-            {/if}
-            <td role="cell" data-label={r ? t('tr.col.domain') : undefined}>
-              {#if r}
-                {@const shown = !!whyRow && why?.key === x.key}
-                <button
-                  type="button"
-                  class="verdict {r.domain.replace(/ /g, '-')}"
-                  aria-label={t('tr.why.label', { verdict: t(verdictKey(r.domain)), term: x.term })}
-                  aria-expanded={shown}
-                  aria-describedby={shown ? `${uid}-why` : undefined}
-                  onclick={(e) => explain(x.key, e.currentTarget)}
-                  onfocusout={leftChip}>{t(verdictKey(r.domain))}</button
-                >
-              {/if}
-            </td>
-            <td role="cell" class="uses" data-label={t('tr.col.also')}>
-              {#each also as c (c.id)}
-                <span class="other">
-                  <button type="button" class="cname also" id="{uid}-also-{i}-{c.id}" onclick={() => onopen(c.id)}>
-                    {c.terms.join(' · ')}
-                    {#if approvedIn(c, x.key)}<span aria-hidden="true">✓</span><span class="sr-only">{t('badge.approved')}</span>{/if}
-                  </button>
-                  {#if editable && c.id > 0}
-                    <button
-                      type="button"
-                      class="same"
-                      aria-describedby="{uid}-also-{i}-{c.id}"
-                      onclick={() => void sameMeaning(c.id)}>{t('tb.sameMeaning')}</button
-                    >
-                  {/if}
-                </span>
-              {:else}
-                <span class="muted">—</span>
-              {/each}
-            </td>
-            <td role="cell" class="status" data-label={t('tr.col.status')}>
-              {#if editable}
-                <select
-                  value={x.status}
-                  onchange={(e) => void saveStatus(x, e.currentTarget)}
-                  aria-label={t('tr.statusOf', { term: x.term })}
-                >
-                  {#each TRANSLATION_STATUSES as s (s)}<option value={s}>{t(`badge.${s}`)}</option>{/each}
-                </select>
-              {:else}
-                {t(`badge.${x.status}`)}
-              {/if}
-            </td>
-            <td role="cell" class="tools">
-              <IconButton
-                icon="edit"
-                label={t('tr.edit', { term: x.term })}
-                title={t('tr.edit', { term: x.term })}
-                onclick={() => openTerm(termDraft(x.first))}
-              />
-              {#if editable}
-                <IconButton
-                  icon="remove"
-                  label={t('tr.remove', { term: x.term })}
-                  title={t('tr.remove', { term: x.term })}
-                  onclick={() => void drop(x)}
-                />
-              {/if}
-            </td>
+      <!-- svelte-ignore a11y_no_redundant_roles -->
+      <table class:busy={comparing} role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" title={t('colhelp.trTranslation')}>{t('tr.col.translation')}</th>
+            <th role="columnheader" class="num" title={t('colhelp.ctHits')}>{t('tr.col.hits')}</th>
+            <th role="columnheader" class="num" title={t('colhelp.ctDocs')}>{t('tr.col.docs')}</th>
+            <th role="columnheader" title={t('colhelp.ctShare')}>{t('tr.col.share')}</th>
+            <th role="columnheader" title={t('colhelp.ctDomain')}>{t('tr.col.domain')}</th>
+            <th role="columnheader" title={t('colhelp.ctAlso')}>{t('tr.col.also')}</th>
+            <th role="columnheader" title={t('colhelp.trStatus')}>{t('tr.col.status')}</th>
+            <th role="columnheader" title={t('colhelp.trActions')}>
+              <span class="sr-only">{t('tr.col.actions')}</span>
+            </th>
           </tr>
-          {#if open}
-            <tr role="row" class="detail">
-              <td role="cell" colspan="8">
-                <TranslationLines {project} term={x.term} row={r} inline />
+        </thead>
+        <tbody role="rowgroup">
+          {#each concept.translations as x, i (x.key)}
+            {@const r = measured.get(x.key)}
+            {@const also = others(x.key)}
+            {@const found = i < MAX_CANDIDATES && !!r && r.hits > 0}
+            {@const open = found && openKeys.has(x.key)}
+            <tr role="row" class:open>
+              <td role="cell" class="name">
+                <span class="cname">{x.term}</span>
+                {#if r && r.base_form && otherForm(r.base_form, x.key)}
+                  <span class="base" title={t('tr.baseForm')}>
+                    <span aria-hidden="true">→</span> <span>{r.base_form}</span>
+                  </span>
+                {/if}
+                {#if found}
+                  <button
+                    type="button"
+                    class="toggle"
+                    aria-expanded={open}
+                    aria-label={t('tr.lines', { term: x.term })}
+                    onclick={() => toggleLines(x.key)}
+                  >
+                    {t('tr.linesButton')}
+                    <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+                  </button>
+                {/if}
+              </td>
+              {#if i >= MAX_CANDIDATES}
+                <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>—</td>
+              {:else if !r}
+                <td role="cell" class="num muted" colspan="3" data-label={t('tr.col.hits')}>…</td>
+              {:else if r.hits === 0}
+                <td role="cell" class="none" colspan="3">
+                  <span class="nf">{t('tr.notFound')}</span>
+                  <span class="hint">{t('tr.notFoundHint')}</span>
+                </td>
+              {:else}
+                <td role="cell" class="num" data-label={t('tr.col.hits')}>
+                  <span>{fmt(r.hits)}</span> · <span class="muted">{fmt(r.per_million)}</span>
+                </td>
+                <td role="cell" class="num" data-label={t('tr.col.docs')}>{fmt(r.docs)}/{fmt(r.total_docs)}</td>
+                <td role="cell" data-label={t('tr.col.share')}>
+                  <span class="share">
+                    <span class="sbar" aria-hidden="true"><span style:width="{r.share * 100}%"></span></span>
+                    <span>{percent(r.share)}</span>
+                  </span>
+                </td>
+              {/if}
+              <td role="cell" data-label={r ? t('tr.col.domain') : undefined}>
+                {#if r}
+                  {@const shown = !!whyRow && why?.key === x.key}
+                  <button
+                    type="button"
+                    class="verdict {r.domain.replace(/ /g, '-')}"
+                    aria-label={t('tr.why.label', { verdict: t(verdictKey(r.domain)), term: x.term })}
+                    aria-expanded={shown}
+                    aria-describedby={shown ? `${uid}-why` : undefined}
+                    onclick={(e) => explain(x.key, e.currentTarget)}
+                    onfocusout={leftChip}
+                  >
+                    {t(verdictKey(r.domain))}
+                  </button>
+                {/if}
+              </td>
+              <td role="cell" class="uses" data-label={t('tr.col.also')}>
+                {#each also as c (c.id)}
+                  <span class="other">
+                    <button type="button" class="cname also" id="{uid}-also-{i}-{c.id}" onclick={() => onopen(c.id)}>
+                      {c.terms.join(' · ')}
+                      {#if approvedIn(c, x.key)}<span aria-hidden="true">✓</span><span class="sr-only">
+                          {t('badge.approved')}
+                        </span>{/if}
+                    </button>
+                    {#if editable && c.id > 0}
+                      <button
+                        type="button"
+                        class="same"
+                        aria-describedby="{uid}-also-{i}-{c.id}"
+                        onclick={() => void sameMeaning(c.id)}
+                      >
+                        {t('tb.sameMeaning')}
+                      </button>
+                    {/if}
+                  </span>
+                {:else}
+                  <span class="muted">—</span>
+                {/each}
+              </td>
+              <td role="cell" class="status" data-label={t('tr.col.status')}>
+                {#if editable}
+                  <select
+                    value={x.status}
+                    onchange={(e) => void saveStatus(x, e.currentTarget)}
+                    aria-label={t('tr.statusOf', { term: x.term })}
+                  >
+                    {#each TRANSLATION_STATUSES as s (s)}<option value={s}>{t(`badge.${s}`)}</option>{/each}
+                  </select>
+                {:else}
+                  {t(`badge.${x.status}`)}
+                {/if}
+              </td>
+              <td role="cell" class="tools">
+                <IconButton
+                  icon="edit"
+                  label={t('tr.edit', { term: x.term })}
+                  title={t('tr.edit', { term: x.term })}
+                  onclick={() => openTerm(termDraft(x.first))}
+                />
+                {#if editable}
+                  <IconButton
+                    icon="remove"
+                    label={t('tr.remove', { term: x.term })}
+                    title={t('tr.remove', { term: x.term })}
+                    onclick={() => void drop(x)}
+                  />
+                {/if}
               </td>
             </tr>
-          {/if}
-        {/each}
-      </tbody>
-    </table>
+            {#if open}
+              <tr role="row" class="detail">
+                <td role="cell" colspan="8">
+                  <TranslationLines {project} term={x.term} row={r} inline />
+                </td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    {#if why && whyRow}
+      <VerdictPopover
+        id="{uid}-why"
+        row={whyRow}
+        language={languageName(project.tgt_lang)}
+        trigger={why.chip}
+        onclose={() => (why = null)}
+      />
+    {/if}
   </div>
-  {#if why && whyRow}
-    <VerdictPopover
-      id="{uid}-why"
-      row={whyRow}
-      language={languageName(project.tgt_lang)}
-      trigger={why.chip}
-      onclose={() => (why = null)}
-    />
-  {/if}
-  </div>
-  {#if concept.translations.length > MAX_CANDIDATES}<p class="note">{t('tr.firstCompared', { n: MAX_CANDIDATES })}</p>{/if}
+  {#if concept.translations.length > MAX_CANDIDATES}<p class="note">
+      {t('tr.firstCompared', { n: MAX_CANDIDATES })}
+    </p>{/if}
 {:else if editable}
   <p class="note">{t('tr.noCandidates')}</p>
 {/if}

@@ -81,7 +81,9 @@
     !finding
       ? ''
       : more
-        ? pageError === null ? t('reader.findLoading') : ''
+        ? pageError === null
+          ? t('reader.findLoading')
+          : ''
         : hits.count
           ? t('reader.findCount', { n: current + 1, total: hits.count })
           : t('reader.findNone'),
@@ -210,18 +212,34 @@
     const el = sentinel;
     void blocks.length;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) loadMore();
-    }, { rootMargin: '400px 0px' });
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMore();
+      },
+      { rootMargin: '400px 0px' },
+    );
     io.observe(el);
     return () => io.disconnect();
   });
 
   /** A Doc for the dialog: only the fields it edits are real. */
   const forEdit = (r: DocRow): Doc => ({
-    id: r.id, title: r.title, tags: r.tags, text_type: r.text_type, doc_date: r.doc_date, author: r.author,
-    source: '', kind: '', n_tokens: 0, pipeline: '', lang_check: '', added: '', segmented: 0, pair_doc_id: null,
-    chars: 0, stale: false,
+    id: r.id,
+    title: r.title,
+    tags: r.tags,
+    text_type: r.text_type,
+    doc_date: r.doc_date,
+    author: r.author,
+    source: '',
+    kind: '',
+    n_tokens: 0,
+    pipeline: '',
+    lang_check: '',
+    added: '',
+    segmented: 0,
+    pair_doc_id: null,
+    chars: 0,
+    stale: false,
   });
 
   async function openEdit(): Promise<void> {
@@ -311,7 +329,12 @@
 </script>
 
 {#snippet marked(text: string, hs: Hit[] | undefined)}
-  {#if hs?.length}{#each pieces(text, hs) as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === current} data-hit={p.i}>{p.text}</mark>{/if}{/each}{:else}{text}{/if}
+  {#if hs?.length}{#each pieces(text, hs) as p, k (k)}{#if p.i === null}{p.text}{:else}<mark
+          class:current={p.i === current}
+          data-hit={p.i}
+        >
+          {p.text}
+        </mark>{/if}{/each}{:else}{text}{/if}
 {/snippet}
 
 <div class="page">
@@ -321,24 +344,28 @@
     <div class="rhead">
       <h2>{doc.title}</h2>
       {#if !textEditing}<div class="tools">
-        <span class="find">
-          <input
-            type="search"
-            bind:value={query}
-            oninput={() => (current = 0)}
-            onkeydown={onFindKey}
-            placeholder={t('reader.find')}
-            aria-label={t('reader.find')}
-          />
-          <span class="find-count" aria-live="polite">{findStatus}</span>
-        </span>
-        <Button onclick={() => (textEditing = true)} disabled={reverting}>{t('edit.text')}</Button>
-        {#if doc.can_revert}
-          <Button onclick={() => (revertOpen = true)} pending={reverting} disabled={reverting}>{t('edit.revert')}</Button>
-        {/if}
-        <Button icon="edit" onclick={openEdit}>{t('src.edit')}</Button>
-        <Button icon="remove" variant="danger" disabled={removing} onclick={() => (delOpen = true)}>{t('src.remove')}</Button>
-      </div>{/if}
+          <span class="find">
+            <input
+              type="search"
+              bind:value={query}
+              oninput={() => (current = 0)}
+              onkeydown={onFindKey}
+              placeholder={t('reader.find')}
+              aria-label={t('reader.find')}
+            />
+            <span class="find-count" aria-live="polite">{findStatus}</span>
+          </span>
+          <Button onclick={() => (textEditing = true)} disabled={reverting}>{t('edit.text')}</Button>
+          {#if doc.can_revert}
+            <Button onclick={() => (revertOpen = true)} pending={reverting} disabled={reverting}>
+              {t('edit.revert')}
+            </Button>
+          {/if}
+          <Button icon="edit" onclick={openEdit}>{t('src.edit')}</Button>
+          <Button icon="remove" variant="danger" disabled={removing} onclick={() => (delOpen = true)}>
+            {t('src.remove')}
+          </Button>
+        </div>{/if}
     </div>
     <p class="meta">
       {#each metaParts as m, i (i)}<span>{m}</span>{/each}
@@ -347,32 +374,32 @@
     {#if textEditing}
       <EditDocumentText docId={doc.id} corpusId={doc.corpus_id} onclose={closeEditor} />
     {:else}
-    <div class="text" bind:this={textEl}>
-      {#if doc.aligned}
-        <ol class="pairs">
-          {#each blocks as b (b.n)}
-            {@const h = hits.byBlock[b.n]}
-            <li class="row">
-              <span class="n">{b.n + 1}</span>
-              <span class="seg">{@render marked(b.text, h?.text)}</span>
-              <span class="seg">{@render marked(b.pair, h?.pair)}</span>
-            </li>
-          {/each}
-        </ol>
-      {:else}
-        <div class="prose">
-          {#each blocks as b (b.n)}<p>{@render marked(b.text, hits.byBlock[b.n]?.text)}</p>{/each}
-        </div>
-      {/if}
-      {#if more && pageError === null}<div class="sentinel" bind:this={sentinel} aria-hidden="true"></div>{/if}
-      {#if pageError !== null}
-        <p class="page-error" role="alert">
-          <span>{pageError}</span>
-          <Button onclick={retryPage}>{t('reader.retry')}</Button>
-        </p>
-      {/if}
-      <p class="loading" role="status">{loading && blocks.length ? t('reader.loadingMore') : ''}</p>
-    </div>
+      <div class="text" bind:this={textEl}>
+        {#if doc.aligned}
+          <ol class="pairs">
+            {#each blocks as b (b.n)}
+              {@const h = hits.byBlock[b.n]}
+              <li class="row">
+                <span class="n">{b.n + 1}</span>
+                <span class="seg">{@render marked(b.text, h?.text)}</span>
+                <span class="seg">{@render marked(b.pair, h?.pair)}</span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <div class="prose">
+            {#each blocks as b (b.n)}<p>{@render marked(b.text, hits.byBlock[b.n]?.text)}</p>{/each}
+          </div>
+        {/if}
+        {#if more && pageError === null}<div class="sentinel" bind:this={sentinel} aria-hidden="true"></div>{/if}
+        {#if pageError !== null}
+          <p class="page-error" role="alert">
+            <span>{pageError}</span>
+            <Button onclick={retryPage}>{t('reader.retry')}</Button>
+          </p>
+        {/if}
+        <p class="loading" role="status">{loading && blocks.length ? t('reader.loadingMore') : ''}</p>
+      </div>
     {/if}
   {/if}
 </div>

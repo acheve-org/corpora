@@ -4,8 +4,18 @@ import Candidates from '../src/screens/Candidates.svelte';
 import DroppedLink from '../src/lib/ui/DroppedLink.svelte';
 import ReviewActions from '../src/lib/ui/ReviewActions.svelte';
 import {
-  accept, basket, dropTerms, inTermbase, isDropped, restoreTerms, review, sendToCandidates, STOPLIST_CHANGED,
-  syncBasket, visible, waitingCount,
+  accept,
+  basket,
+  dropTerms,
+  inTermbase,
+  isDropped,
+  restoreTerms,
+  review,
+  sendToCandidates,
+  STOPLIST_CHANGED,
+  syncBasket,
+  visible,
+  waitingCount,
 } from '../src/lib/candidates.svelte';
 import { CANDIDATE_ADDED, candidateFor } from '../src/lib/candidateFor.svelte';
 import { CORPUS_CHANGED, corpusStore } from '../src/lib/corpus.svelte';
@@ -74,7 +84,13 @@ describe('candidate flags', () => {
 
 describe('the Candidates table', () => {
   const entry = (item: string) => ({
-    item, pos: 'NOUN', origin: 'keyness', measure: 'log-likelihood', score: 12, freq: 3, example: '',
+    item,
+    pos: 'NOUN',
+    origin: 'keyness',
+    measure: 'log-likelihood',
+    score: 12,
+    freq: 3,
+    example: '',
   });
 
   it('keeps terms once per project and language, in the browser', () => {
@@ -107,7 +123,9 @@ describe('the row actions of an analysis table', () => {
   const terms = () => calls.filter((c) => c.path === '/api/terms');
   // What each button shows: its text, or its icon's name.
   const names = () =>
-    screen.getAllByRole('button').map((b) => b.querySelector('svg')?.getAttribute('data-icon') ?? b.textContent?.trim());
+    screen
+      .getAllByRole('button')
+      .map((b) => b.querySelector('svg')?.getAttribute('data-icon') ?? b.textContent?.trim());
   afterEach(() => vi.restoreAllMocks());
 
   it('+ Term on the Source side saves a candidate entry with no translation, without a dialog', async () => {
@@ -116,7 +134,12 @@ describe('the row actions of an analysis table', () => {
     await fireEvent.click(addButton());
     await waitFor(() => expect(terms()).toHaveLength(1));
     expect(terms()[0].body).toMatchObject({
-      project_id: 5, src_term: 'anclaje', tgt_term: '', status: 'candidate', pos: 'noun', origin: 'frequency',
+      project_id: 5,
+      src_term: 'anclaje',
+      tgt_term: '',
+      status: 'candidate',
+      pos: 'noun',
+      origin: 'frequency',
     });
     expect(termStore.open).toBe(false);
     await waitFor(() => expect(inTermbase({ item: 'anclaje' })).toBe('candidate'));
@@ -125,14 +148,18 @@ describe('the row actions of an analysis table', () => {
 
   it('says the term was saved and offers to translate it', async () => {
     vi.stubGlobal('fetch', async () => ({
-      ok: true, status: 200, statusText: 'ok', json: async () => ({ id: 9, concept_id: 4 }),
+      ok: true,
+      status: 200,
+      statusText: 'ok',
+      json: async () => ({ id: 9, concept_id: 4 }),
     }));
     const say = vi.spyOn(messages, 'say');
     render(ReviewActions, props);
     await fireEvent.click(addButton());
     await waitFor(() =>
       expect(say).toHaveBeenCalledWith('Term added to the termbase.', 'ok', {
-        label: 'Translate now', href: '#/termbase?concept=4',
+        label: 'Translate now',
+        href: '#/termbase?concept=4',
       }),
     );
   });
@@ -209,7 +236,10 @@ describe('the link to the dropped words', () => {
     const link = await screen.findByRole('link', { name: 'Dropped words (1)' });
     expect(link).toHaveAttribute('href', '#/dropped?side=source');
     expect(calls.at(-1)!.path).toBe('/api/corpora/1/rejections');
-    words = [{ term: 'fianza', created: '' }, { term: 'obra', created: '' }];
+    words = [
+      { term: 'fianza', created: '' },
+      { term: 'obra', created: '' },
+    ];
     window.dispatchEvent(new CustomEvent(STOPLIST_CHANGED));
     expect(await screen.findByRole('link', { name: 'Dropped words (2)' })).toBeInTheDocument();
     words = [];
@@ -226,7 +256,15 @@ describe('the Candidates screen', () => {
       return { ok: true, status: 200, statusText: 'ok', json: async () => body };
     });
   });
-  const entry = { item: 'plazo', pos: 'NOUN', origin: 'keyness', measure: 'log-likelihood', score: 12, freq: 3, example: '' };
+  const entry = {
+    item: 'plazo',
+    pos: 'NOUN',
+    origin: 'keyness',
+    measure: 'log-likelihood',
+    score: 12,
+    freq: 3,
+    example: '',
+  };
 
   it('leaves the dropped words to their own view', async () => {
     corpusStore.currentId = 2;
@@ -252,7 +290,11 @@ describe('the Candidates screen', () => {
 
   it('keeps a word added through the picker, and links what it is used for', async () => {
     const term = (id: number, concept_id: number, src_term: string, tgt_term: string) => ({
-      id, concept_id, src_term, tgt_term, status: 'candidate',
+      id,
+      concept_id,
+      src_term,
+      tgt_term,
+      status: 'candidate',
     });
     let terms: unknown[] = [];
     const asked: string[] = [];

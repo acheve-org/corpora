@@ -25,15 +25,37 @@ const report = (over: Partial<ValidationReport> = {}): ValidationReport => ({
   summary: { 'forbidden used': 1, missing: 1, mixed: 1, 'as expected': 1, 'not settled': 1 },
   rows: [
     {
-      concept_id: 10, src_term: 'pies de gato', source_count: 3, approved: [{ term: 'scarpette', count: 1 }],
-      variants: [{ term: 'ramponi', status: 'forbidden', count: 2, other_concept: false }], flag: 'forbidden used',
+      concept_id: 10,
+      src_term: 'pies de gato',
+      source_count: 3,
+      approved: [{ term: 'scarpette', count: 1 }],
+      variants: [{ term: 'ramponi', status: 'forbidden', count: 2, other_concept: false }],
+      flag: 'forbidden used',
     },
-    { concept_id: 11, src_term: 'cuerda', source_count: 4, approved: [{ term: 'corda', count: 0 }], variants: [], flag: 'missing' },
     {
-      concept_id: 12, src_term: 'reunión', source_count: 2, approved: [{ term: 'sosta', count: 1 }],
-      variants: [{ term: 'fermata', status: 'admitted', count: 1, other_concept: false }], flag: 'mixed',
+      concept_id: 11,
+      src_term: 'cuerda',
+      source_count: 4,
+      approved: [{ term: 'corda', count: 0 }],
+      variants: [],
+      flag: 'missing',
     },
-    { concept_id: 13, src_term: 'vía', source_count: 5, approved: [{ term: 'via', count: 5 }], variants: [], flag: 'as expected' },
+    {
+      concept_id: 12,
+      src_term: 'reunión',
+      source_count: 2,
+      approved: [{ term: 'sosta', count: 1 }],
+      variants: [{ term: 'fermata', status: 'admitted', count: 1, other_concept: false }],
+      flag: 'mixed',
+    },
+    {
+      concept_id: 13,
+      src_term: 'vía',
+      source_count: 5,
+      approved: [{ term: 'via', count: 5 }],
+      variants: [],
+      flag: 'as expected',
+    },
     { concept_id: 14, src_term: 'empotrador', source_count: 1, approved: [], variants: [], flag: 'not settled' },
   ],
   evidence: {
@@ -67,10 +89,24 @@ const report = (over: Partial<ValidationReport> = {}): ValidationReport => ({
 });
 
 const jobOf = (status: string, over: Partial<JobT> = {}): JobT => ({
-  id: 9, corpus_id: 1, kind: 'validation', label: 'cassin.docx', status, progress: 0.4, error: '', code: '', result: {}, ...over,
+  id: 9,
+  corpus_id: 1,
+  kind: 'validation',
+  label: 'cassin.docx',
+  status,
+  progress: 0.4,
+  error: '',
+  code: '',
+  result: {},
+  ...over,
 });
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let statuses: JobT[];
 let result: ValidationReport;
@@ -79,13 +115,23 @@ let savedList: unknown[];
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => body });
 // The source (1) and target (2) sides of project 7.
 const corpus = (id: number) => ({
-  id, name: `C${id}`, lang: id === 2 ? 'it' : 'es', project_id: 7, is_reference: 0,
-  role: id === 2 ? ('target' as const) : ('source' as const), docs: 2, tokens: 10,
+  id,
+  name: `C${id}`,
+  lang: id === 2 ? 'it' : 'es',
+  project_id: 7,
+  is_reference: 0,
+  role: id === 2 ? ('target' as const) : ('source' as const),
+  docs: 2,
+  tokens: 10,
 });
 const SAVED = {
-  id: 5, title: 'cassin.docx · 2026-11-29 10:00', source: 'cassin.docx', created: '2026-11-29 10:00:00',
+  id: 5,
+  title: 'cassin.docx · 2026-11-29 10:00',
+  source: 'cassin.docx',
+  created: '2026-11-29 10:00:00',
   summary: { 'forbidden used': 1, missing: 1, mixed: 1, 'as expected': 1, 'not settled': 1 },
-  source_label: 'Guía Cassin — vía normal', translation_label: 'cassin.docx',
+  source_label: 'Guía Cassin — vía normal',
+  translation_label: 'cassin.docx',
 };
 
 beforeEach(() => {
@@ -100,42 +146,58 @@ beforeEach(() => {
   corpusStore.loaded = true;
   corpusStore.clearScope();
   messages.clear();
-  vi.stubGlobal('ResizeObserver', class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  });
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body });
-    const p = u.pathname;
-    if (p === '/api/projects/7/validate') return res(202, { job_id: 9 });
-    if (p === '/api/corpora/1/documents') {
-      return res(200, [
-        { id: 21, title: 'Guía Cassin — vía normal' },
-        { id: 22, title: 'Badile — spigolo nord' },
-      ]);
-    }
-    if (p === '/api/jobs/9/save') {
-      savedList = [SAVED];
-      return res(200, { id: 5, saved_before: false });
-    }
-    if (/\/corpora\/\d+\/reports$/.test(p)) {
-      return res(200, savedList);
-    }
-    if (p === '/api/reports/5/result') {
-      return res(200, { ...result, highlights: [], text_kept: false, report_id: 5, title: SAVED.title, source: 'cassin.docx' });
-    }
-    if (p === '/api/reports/5' && method === 'DELETE') { savedList = []; return res(204, null); }
-    if (/^\/api\/jobs\/\d+$/.test(p)) return res(200, statuses.length > 1 ? statuses.shift()! : statuses[0]);
-    if (/^\/api\/jobs\/\d+\/result$/.test(p)) return res(200, result);
-    if (/\/jobs$/.test(p)) return res(200, []);
-    if (/\/facets$/.test(p)) return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (/\/scope$/.test(p)) return res(200, { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 });
-    if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body });
+      const p = u.pathname;
+      if (p === '/api/projects/7/validate') return res(202, { job_id: 9 });
+      if (p === '/api/corpora/1/documents') {
+        return res(200, [
+          { id: 21, title: 'Guía Cassin — vía normal' },
+          { id: 22, title: 'Badile — spigolo nord' },
+        ]);
+      }
+      if (p === '/api/jobs/9/save') {
+        savedList = [SAVED];
+        return res(200, { id: 5, saved_before: false });
+      }
+      if (/\/corpora\/\d+\/reports$/.test(p)) {
+        return res(200, savedList);
+      }
+      if (p === '/api/reports/5/result') {
+        return res(200, {
+          ...result,
+          highlights: [],
+          text_kept: false,
+          report_id: 5,
+          title: SAVED.title,
+          source: 'cassin.docx',
+        });
+      }
+      if (p === '/api/reports/5' && method === 'DELETE') {
+        savedList = [];
+        return res(204, null);
+      }
+      if (/^\/api\/jobs\/\d+$/.test(p)) return res(200, statuses.length > 1 ? statuses.shift()! : statuses[0]);
+      if (/^\/api\/jobs\/\d+\/result$/.test(p)) return res(200, result);
+      if (/\/jobs$/.test(p)) return res(200, []);
+      if (/\/facets$/.test(p)) return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (/\/scope$/.test(p)) return res(200, { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 });
+      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -177,9 +239,11 @@ describe('Validate: the form', () => {
     expect(screen.getByRole('radio', { name: 'Pasted passage' })).not.toBeChecked();
     await screen.findByRole('option', { name: 'Guía Cassin — vía normal' });
     const select = screen.getByLabelText('Source document');
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Guía Cassin — vía normal', 'Badile — spigolo nord',
-    ]);
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Guía Cassin — vía normal', 'Badile — spigolo nord']);
     expect(screen.getByText('Translation (it)')).toBeInTheDocument();
     expect(screen.getByLabelText('Translation file')).toBeInTheDocument();
     expect(
@@ -240,9 +304,12 @@ describe('Validate: the form', () => {
   });
 
   it('offers the language override after a language mismatch, and sends it', async () => {
-    statuses = [jobOf('error', {
-      error: 'This translation looks Spanish, but the project translates into Italian.', code: 'language_mismatch',
-    })];
+    statuses = [
+      jobOf('error', {
+        error: 'This translation looks Spanish, but the project translates into Italian.',
+        code: 'language_mismatch',
+      }),
+    ];
     render(Validate);
     await screen.findByRole('option', { name: 'Guía Cassin — vía normal' });
     await pasteTranslation();
@@ -263,9 +330,11 @@ describe('Validate: the report', () => {
     await runToReport();
     expect(screen.getByText('Guía Cassin — vía normal → cassin.docx')).toBeInTheDocument();
     const chips = screen.getByRole('list', { name: 'Summary' });
-    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent?.trim())).toEqual([
-      '1 missing', '1 forbidden used', '1 mixed', '1 as expected', '1 not settled',
-    ]);
+    expect(
+      within(chips)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent?.trim()),
+    ).toEqual(['1 missing', '1 forbidden used', '1 mixed', '1 as expected', '1 not settled']);
   });
 
   it('shows the flagged rows by default and every row under All', async () => {
@@ -293,7 +362,9 @@ describe('Validate: the report', () => {
     const missing = within(termTable()).getByText('cuerda').closest('[role="row"]') as HTMLElement;
     expect(within(missing).getByText('×0')).toHaveClass('zero');
     expect(
-      screen.getByText("Counts are for the whole document and won't match exactly (rephrasing, pronouns). A flag is something to look at, not a verdict."),
+      screen.getByText(
+        "Counts are for the whole document and won't match exactly (rephrasing, pronouns). A flag is something to look at, not a verdict.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -354,7 +425,11 @@ describe('Validate: saved report times', () => {
     savedList = [SAVED];
     render(Validate);
     const when = new Date(Date.UTC(2026, 10, 29, 10, 0)).toLocaleString('en', {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
     });
     expect(await screen.findByText(new RegExp(`^${when.replace(/[/.]/g, '\\$&')} · `))).toBeInTheDocument();
   });
@@ -386,7 +461,12 @@ describe('Validate: without a project', () => {
 
 describe('Validate: review fixes', () => {
   it('words the labels of a pasted source and translation in the interface’s own words', async () => {
-    const pasted = { source_label: 'pasted passage, 5 words', translation_label: 'pasted text', source_words: 5, translation_pasted: true };
+    const pasted = {
+      source_label: 'pasted passage, 5 words',
+      translation_label: 'pasted text',
+      source_words: 5,
+      translation_pasted: true,
+    };
     savedList = [{ ...SAVED, ...pasted }];
     validation.report = report(pasted);
     render(Validate);
@@ -404,7 +484,12 @@ describe('Validate: review fixes', () => {
 
   it('marks a word with the kind it has for the entry shown', () => {
     const r = report({
-      highlights: [{ text: 'La corda.', marks: [{ start: 3, end: 8, concepts: [10, 12], kinds: { 10: 'variant', 12: 'forbidden' } }] }],
+      highlights: [
+        {
+          text: 'La corda.',
+          marks: [{ start: 3, end: 8, concepts: [10, 12], kinds: { 10: 'variant', 12: 'forbidden' } }],
+        },
+      ],
     });
     expect(highlightsOf(r, 10).paragraphs[0].ranges).toEqual([{ start: 3, end: 8, kind: 'equiv' }]);
     expect(highlightsOf(r, 12).paragraphs[0].ranges).toEqual([{ start: 3, end: 8, kind: 'forbidden' }]);

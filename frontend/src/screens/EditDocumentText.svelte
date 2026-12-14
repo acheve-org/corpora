@@ -187,15 +187,18 @@
     </span>
   </div>
   <div class="field">
-  <div class="backdrop" bind:this={backdrop} aria-hidden="true">{#each pieces as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === shown}>{p.text}</mark>{/if}{/each}</div>
-  <textarea
-    bind:this={area}
-    bind:value={text}
-    onscroll={syncScroll}
-    readonly={original === null || saving}
-    spellcheck="false"
-    aria-label={t('edit.textLabel')}
-  ></textarea>
+    <div class="backdrop" bind:this={backdrop} aria-hidden="true">
+      {#each pieces as p, k (k)}{#if p.i === null}{p.text}{:else}<mark class:current={p.i === shown}>
+            {p.text}
+          </mark>{/if}{/each}
+    </div>
+    <textarea
+      bind:this={area}
+      bind:value={text}
+      onscroll={syncScroll}
+      readonly={original === null || saving}
+      spellcheck="false"
+      aria-label={t('edit.textLabel')}></textarea>
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="foot">

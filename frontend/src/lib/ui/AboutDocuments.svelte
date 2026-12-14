@@ -25,7 +25,12 @@
   });
 </script>
 
-<section class="about" class:framed aria-label={framed ? undefined : t('add.about')} aria-labelledby={framed ? 'add-about' : undefined}>
+<section
+  class="about"
+  class:framed
+  aria-label={framed ? undefined : t('add.about')}
+  aria-labelledby={framed ? 'add-about' : undefined}
+>
   {#if framed}<h2 id="add-about">{t('add.about')}</h2>{/if}
   <p class="lead">{t('add.aboutLead')}</p>
   <Field label={t('src.meta.tags')}>

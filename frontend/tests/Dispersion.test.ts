@@ -14,10 +14,28 @@ const RESULT: DispersionResult = {
   total: 3,
   range: 2,
   docs: [
-    { doc_id: 1, title: 'uno', words: 100, length: 120, hits: 2, per_million: 20000, marks: [
-      { pos: 6, span: 1, at: 0.05 }, { pos: 110, span: 1, at: 0.92 }] },
+    {
+      doc_id: 1,
+      title: 'uno',
+      words: 100,
+      length: 120,
+      hits: 2,
+      per_million: 20000,
+      marks: [
+        { pos: 6, span: 1, at: 0.05 },
+        { pos: 110, span: 1, at: 0.92 },
+      ],
+    },
     { doc_id: 2, title: 'dos', words: 50, length: 60, hits: 0, per_million: 0, marks: [] },
-    { doc_id: 3, title: 'tres', words: 40, length: 50, hits: 1, per_million: 25000, marks: [{ pos: 25, span: 1, at: 0.5 }] },
+    {
+      doc_id: 3,
+      title: 'tres',
+      words: 40,
+      length: 50,
+      hits: 1,
+      per_million: 25000,
+      marks: [{ pos: 25, span: 1, at: 0.5 }],
+    },
   ],
 };
 
@@ -28,15 +46,23 @@ beforeEach(() => {
   corpusStore.list = [{ id: 7, name: 'c', lang: 'es', project_id: null, documents: 3, tokens: 190 } as never];
   corpusStore.currentId = 7;
   corpusStore.loaded = true;
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    calls.push(String(url));
-    const body = String(url).endsWith('/facets')
-      ? { tags: [], text_types: [], date_min: '', date_max: '' }
-      : String(url).includes('/context')
-      ? { document: { title: 'uno', aligned: false }, blocks: [{ n: 1, text: 'El contrato.', hit: true, marks: [], pair: '' }], more_before: false, more_after: false }
-      : RESULT;
-    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      calls.push(String(url));
+      const body = String(url).endsWith('/facets')
+        ? { tags: [], text_types: [], date_min: '', date_max: '' }
+        : String(url).includes('/context')
+          ? {
+              document: { title: 'uno', aligned: false },
+              blocks: [{ n: 1, text: 'El contrato.', hit: true, marks: [], pair: '' }],
+              more_before: false,
+              more_after: false,
+            }
+          : RESULT;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -69,26 +95,52 @@ describe('Dispersion', () => {
   it('a click on the bar opens the document at the nearest mark', async () => {
     await plot();
     const bar = document.querySelectorAll<HTMLElement>('.plot')[0];
-    bar.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 10, right: 100, bottom: 10, x: 0, y: 0, toJSON() {} });
+    bar.getBoundingClientRect = () => ({
+      left: 0,
+      width: 100,
+      top: 0,
+      height: 10,
+      right: 100,
+      bottom: 10,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    });
     await fireEvent.click(bar, { clientX: 90 });
-    await waitFor(() => expect(calls.some((c) => c.includes('/api/documents/1/context') && c.includes('pos=110'))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.includes('/api/documents/1/context') && c.includes('pos=110'))).toBe(true),
+    );
     expect(await screen.findByText('Hit 2 of 3')).toBeInTheDocument();
   });
 
   it('the viewer steps through the marks of the plot, across documents', async () => {
     await plot();
     const bar = document.querySelectorAll<HTMLElement>('.plot')[0];
-    bar.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 10, right: 100, bottom: 10, x: 0, y: 0, toJSON() {} });
+    bar.getBoundingClientRect = () => ({
+      left: 0,
+      width: 100,
+      top: 0,
+      height: 10,
+      right: 100,
+      bottom: 10,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    });
     await fireEvent.click(bar, { clientX: 90 });
     await fireEvent.click(await screen.findByRole('button', { name: 'Next hit' }));
-    await waitFor(() => expect(calls.some((c) => c.includes('/api/documents/3/context') && c.includes('pos=25'))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.includes('/api/documents/3/context') && c.includes('pos=25'))).toBe(true),
+    );
     expect(screen.getByText('Hit 3 of 3')).toBeInTheDocument();
   });
 
   it('on the Target side the plotted word can go to Target terms or become a candidate translation', async () => {
     localStorage.clear();
     candidateFor.open = false;
-    corpusStore.list = [{ id: 7, name: 'c', lang: 'it', project_id: 9, role: 'target', documents: 3, tokens: 190 } as never];
+    corpusStore.list = [
+      { id: 7, name: 'c', lang: 'it', project_id: 9, role: 'target', documents: 3, tokens: 190 } as never,
+    ];
     projectStore.list = [project({ id: 9, target_corpus_id: 7 })];
     await plot();
     await fireEvent.click(screen.getByRole('button', { name: 'Add as candidate for…' }));

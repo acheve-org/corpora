@@ -13,7 +13,10 @@ describe('findText', () => {
   it('maps offsets back across decomposed accents and characters before them', () => {
     // "é" as e + combining acute: the mark belongs to the match it follows.
     const text = 'café café';
-    expect(findText(text, 'cafe')).toEqual([{ start: 0, end: 5 }, { start: 6, end: 10 }]);
+    expect(findText(text, 'cafe')).toEqual([
+      { start: 0, end: 5 },
+      { start: 6, end: 10 },
+    ]);
     expect(findText('😀 Ñandú', 'nandu')).toEqual([{ start: 3, end: 8 }]);
   });
 
@@ -33,7 +36,10 @@ describe('findText', () => {
       { start: 6, end: 10 },
       { start: 12, end: 16 },
     ]);
-    expect(findText('aaaa', 'aa')).toEqual([{ start: 0, end: 2 }, { start: 2, end: 4 }]);
+    expect(findText('aaaa', 'aa')).toEqual([
+      { start: 0, end: 2 },
+      { start: 2, end: 4 },
+    ]);
     expect(findText('abc', 'abcd')).toEqual([]);
   });
 });

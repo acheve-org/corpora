@@ -6,9 +6,27 @@ import { stopAllJobs } from '../src/lib/jobs.svelte';
 import { messages } from '../src/lib/messages.svelte';
 import { __setViewportForTests } from '../src/lib/viewport.svelte';
 
-const row = (code: string, name: string, over: Record<string, unknown> = {}, model: Record<string, unknown> = {}, ocr: Record<string, unknown> = {}) => ({
-  code, name, model_size: null, tesseract: code === 'es' ? 'spa' : code === 'it' ? 'ita' : 'fra', corpus_count: 0,
-  model: { name: `${code}_core_news_lg`, version: '3.8.0', size: 'lg', small: false, state: 'idle', message: '', ...model },
+const row = (
+  code: string,
+  name: string,
+  over: Record<string, unknown> = {},
+  model: Record<string, unknown> = {},
+  ocr: Record<string, unknown> = {},
+) => ({
+  code,
+  name,
+  model_size: null,
+  tesseract: code === 'es' ? 'spa' : code === 'it' ? 'ita' : 'fra',
+  corpus_count: 0,
+  model: {
+    name: `${code}_core_news_lg`,
+    version: '3.8.0',
+    size: 'lg',
+    small: false,
+    state: 'idle',
+    message: '',
+    ...model,
+  },
   ocr: { engine: true, tesseract: 'spa', available: true, state: 'idle', message: '', ...ocr },
   ...over,
 });
@@ -18,7 +36,12 @@ const catalog = [
   { code: 'de', name: 'German', sizes: ['sm', 'md', 'lg'], tesseract: 'deu', added: false },
 ];
 
-interface Call { method: string; path: string; search: string; body?: unknown }
+interface Call {
+  method: string;
+  path: string;
+  search: string;
+  body?: unknown;
+}
 let calls: Call[];
 let settings: ReturnType<typeof row>[][];
 let references: Record<string, unknown>[];
@@ -35,28 +58,37 @@ beforeEach(() => {
   calls = [];
   references = [];
   gates = [];
-  settings = [[row('es', 'Spanish', { corpus_count: 2 }), row('it', 'Italian', {}, { name: null, version: null, size: null }), row('fr', 'French', {}, { name: null, state: 'failed', message: 'no network' })]];
+  settings = [
+    [
+      row('es', 'Spanish', { corpus_count: 2 }),
+      row('it', 'Italian', {}, { name: null, version: null, size: null }),
+      row('fr', 'French', {}, { name: null, state: 'failed', message: 'no network' }),
+    ],
+  ];
   messages.clear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    const raw = init?.body;
-    calls.push({ method, path: u.pathname, search: u.search, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
-    const p = u.pathname;
-    if (p === '/api/language-settings') {
-      const body = settings.length > 1 ? settings.shift()! : settings[0];
-      const gate = gates.shift();
-      if (gate) await gate;
-      return res(200, body);
-    }
-    if (p === '/api/language-catalog') return res(200, catalog);
-    if (p === '/api/languages' && method === 'GET') return res(200, { es: 'Spanish', it: 'Italian', fr: 'French' });
-    if (p === '/api/references') return res(200, references);
-    if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
-    if (/^\/api\/corpora\/\d+\/upload$/.test(p)) return res(202, []);
-    if (method === 'DELETE') return res(204, null);
-    return res(p === '/api/languages' ? 201 : 202, {});
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      const raw = init?.body;
+      calls.push({ method, path: u.pathname, search: u.search, body: typeof raw === 'string' ? JSON.parse(raw) : raw });
+      const p = u.pathname;
+      if (p === '/api/language-settings') {
+        const body = settings.length > 1 ? settings.shift()! : settings[0];
+        const gate = gates.shift();
+        if (gate) await gate;
+        return res(200, body);
+      }
+      if (p === '/api/language-catalog') return res(200, catalog);
+      if (p === '/api/languages' && method === 'GET') return res(200, { es: 'Spanish', it: 'Italian', fr: 'French' });
+      if (p === '/api/references') return res(200, references);
+      if (/^\/api\/corpora\/\d+\/jobs$/.test(p)) return res(200, []);
+      if (/^\/api\/corpora\/\d+\/upload$/.test(p)) return res(202, []);
+      if (method === 'DELETE') return res(204, null);
+      return res(p === '/api/languages' ? 201 : 202, {});
+    }),
+  );
 });
 
 afterEach(() => {
@@ -90,7 +122,9 @@ describe('Languages', () => {
     references = [{ id: 7, name: 'Italian base', lang: 'it', project_id: null, is_reference: 1, docs: 1, tokens: 10 }];
     render(Languages);
     await loaded();
-    const buttons = within(nav()).getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+    const buttons = within(nav())
+      .getAllByRole('button')
+      .filter((b) => b.hasAttribute('aria-pressed'));
     expect(buttons).toHaveLength(3);
     const es = item('Spanish');
     expect(within(es).getByText('es')).toBeInTheDocument();
@@ -110,10 +144,12 @@ describe('Languages', () => {
 
   it('gives each dot state its own shape and a title, so colour is not the only signal', async () => {
     references = [{ id: 7, name: 'Italian base', lang: 'it', project_id: null, is_reference: 1, docs: 1, tokens: 10 }];
-    settings = [[
-      row('es', 'Spanish', {}, { state: 'installing' }, { available: false, state: 'failed', message: 'x' }),
-      row('it', 'Italian', {}, { name: null }),
-    ]];
+    settings = [
+      [
+        row('es', 'Spanish', {}, { state: 'installing' }, { available: false, state: 'failed', message: 'x' }),
+        row('it', 'Italian', {}, { name: null }),
+      ],
+    ];
     render(Languages);
     await loaded();
     const dot = (lang: string, label: string) => {
@@ -144,7 +180,9 @@ describe('Languages', () => {
     render(Languages);
     await loaded();
     expect(within(nav()).getByRole('button', { name: 'Add language' })).toBeInTheDocument();
-    expect(within(nav()).getByText('Models, OCR data and base corpora for the languages you work with.')).toBeInTheDocument();
+    expect(
+      within(nav()).getByText('Models, OCR data and base corpora for the languages you work with.'),
+    ).toBeInTheDocument();
   });
 
   it('selects the first language by default and shows only its panel', async () => {
@@ -183,12 +221,17 @@ describe('Languages', () => {
   });
 
   it('removing the selected language selects the first remaining one', async () => {
-    settings = [settings[0], [row('es', 'Spanish', { corpus_count: 2 }), row('it', 'Italian', {}, { name: null, version: null, size: null })]];
+    settings = [
+      settings[0],
+      [row('es', 'Spanish', { corpus_count: 2 }), row('it', 'Italian', {}, { name: null, version: null, size: null })],
+    ];
     render(Languages);
     await loaded();
     await pick('French');
     await fireEvent.click(await removeItem('French'));
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }),
+    );
     await waitFor(() => expect(within(nav()).queryByRole('button', { name: /^French / })).toBeNull());
     expect(item('Spanish')).toHaveAttribute('aria-pressed', 'true');
     expect(card('Spanish')).toBeInTheDocument();
@@ -201,11 +244,15 @@ describe('Languages', () => {
     await loaded();
     await pick('French');
     await fireEvent.click(await removeItem('French'));
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }),
+    );
     await waitFor(() => expect(within(nav()).queryByRole('button', { name: /^French / })).toBeNull());
     // Any reload (here: saving an edit of Spanish) that brings French back must not reselect it.
     await fireEvent.click(within(card('Spanish')).getByRole('button', { name: 'Edit Spanish' }));
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit Spanish' })).getByRole('button', { name: 'Save' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Edit Spanish' })).getByRole('button', { name: 'Save' }),
+    );
     await waitFor(() => expect(item('French')).toBeInTheDocument());
     expect(item('Spanish')).toHaveAttribute('aria-pressed', 'true');
     expect(item('French')).toHaveAttribute('aria-pressed', 'false');
@@ -253,7 +300,10 @@ describe('Languages', () => {
   it('force re-import is switched off when another language is chosen', async () => {
     render(Languages);
     await loaded();
-    const sw = () => within(section(selectedName(), 'Base corpus')).getByRole('switch', { name: 'Import even if the language looks wrong' });
+    const sw = () =>
+      within(section(selectedName(), 'Base corpus')).getByRole('switch', {
+        name: 'Import even if the language looks wrong',
+      });
     await fireEvent.click(sw());
     expect(sw()).toBeChecked();
     await pick('Italian');
@@ -268,7 +318,9 @@ describe('Languages', () => {
     await pick('French');
     await fireEvent.click(await removeItem('French'));
     const release = hold();
-    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }));
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Remove French?' })).getByRole('button', { name: 'Remove' }),
+    );
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/languages/fr')).toBe(true));
     await waitFor(() => expect(within(nav()).queryByRole('button', { name: /^French / })).toBeNull());
     expect(screen.queryByRole('region', { name: 'French' })).toBeNull();
@@ -291,7 +343,9 @@ describe('Languages', () => {
   });
 
   it('the panel header names the language, its code and how many corpora use it', async () => {
-    settings = [[row('es', 'Spanish', { corpus_count: 2 }), row('it', 'Italian', { corpus_count: 1 }), row('fr', 'French')]];
+    settings = [
+      [row('es', 'Spanish', { corpus_count: 2 }), row('it', 'Italian', { corpus_count: 1 }), row('fr', 'French')],
+    ];
     render(Languages);
     await loaded();
     expect(within(card('Spanish')).getByRole('heading', { level: 2, name: 'Spanish' })).toBeInTheDocument();
@@ -310,8 +364,12 @@ describe('Languages', () => {
       expect(within(card('Spanish')).getByRole('heading', { level: 3, name })).toBeInTheDocument();
     }
     expect(within(section('Spanish', 'Language model')).getByText('es_core_news_lg 3.8.0 (lg)')).toBeInTheDocument();
-    expect(within(section('Spanish', 'Language model')).getByRole('button', { name: 'Uninstall model of Spanish' })).toBeInTheDocument();
-    expect(within(section('Spanish', 'OCR data')).getByRole('button', { name: 'Remove OCR data for Spanish' })).toBeInTheDocument();
+    expect(
+      within(section('Spanish', 'Language model')).getByRole('button', { name: 'Uninstall model of Spanish' }),
+    ).toBeInTheDocument();
+    expect(
+      within(section('Spanish', 'OCR data')).getByRole('button', { name: 'Remove OCR data for Spanish' }),
+    ).toBeInTheDocument();
     expect(within(section('Spanish', 'Base corpus')).getByText('No base corpus yet.')).toBeInTheDocument();
   });
 
@@ -321,10 +379,14 @@ describe('Languages', () => {
     await loaded();
     const base = section('Spanish', 'Base corpus');
     await fireEvent.click(within(base).getByRole('switch', { name: 'Import even if the language looks wrong' }));
-    await fireEvent.change(within(base).getByLabelText('Sentence files'), { target: { files: [new File(['Una frase.\n'], 'a.txt')] } });
+    await fireEvent.change(within(base).getByLabelText('Sentence files'), {
+      target: { files: [new File(['Una frase.\n'], 'a.txt')] },
+    });
     await fireEvent.click(within(base).getByRole('button', { name: 'Upload sentence files' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/api/corpora/7/upload')).toBe(true));
-    expect(new URLSearchParams(calls.find((c) => c.path === '/api/corpora/7/upload')!.search).get('force_language')).toBe('true');
+    expect(
+      new URLSearchParams(calls.find((c) => c.path === '/api/corpora/7/upload')!.search).get('force_language'),
+    ).toBe('true');
   });
 
   it('install posts the model request and polls until it is done', async () => {
@@ -337,14 +399,16 @@ describe('Languages', () => {
     render(Languages);
     await screen.findByRole('region', { name: 'Italian' });
     await fireEvent.click(within(card('Italian')).getByRole('button', { name: 'Install model for Italian' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/languages/it/model')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/api/languages/it/model')).toBe(true),
+    );
     expect(calls.find((c) => c.path === '/api/languages/it/model')!.body).toEqual({});
     await waitFor(() => expect(within(card('Italian')).getByRole('progressbar')).toBeInTheDocument());
     await vi.advanceTimersByTimeAsync(2100);
     await waitFor(() => expect(within(card('Italian')).getByText('it_core_news_md 3.8.0 (md)')).toBeInTheDocument());
     const n = calls.filter((c) => c.path === '/api/language-settings').length;
     await vi.advanceTimersByTimeAsync(6000);
-    expect(calls.filter((c) => c.path === '/api/language-settings').length).toBe(n);   // polling stopped
+    expect(calls.filter((c) => c.path === '/api/language-settings').length).toBe(n); // polling stopped
   });
 
   it('a failed install is announced', async () => {
@@ -368,7 +432,9 @@ describe('Languages', () => {
     const dlg = screen.getByRole('dialog', { name: 'Uninstall the model of Spanish?' });
     expect(within(dlg).getByText(/2 corpora use this language: importing/)).toBeInTheDocument();
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Uninstall' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/languages/es/model')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/languages/es/model')).toBe(true),
+    );
   });
 
   it('remove is disabled while corpora use the language and says why', async () => {
@@ -376,10 +442,12 @@ describe('Languages', () => {
     await loaded();
     const remove = await removeItem('Spanish');
     expect(remove).toHaveAttribute('aria-disabled', 'true');
-    expect(within(card('Spanish')).getByText('Remove is unavailable while corpora use this language.')).toBeInTheDocument();
+    expect(
+      within(card('Spanish')).getByText('Remove is unavailable while corpora use this language.'),
+    ).toBeInTheDocument();
     await fireEvent.click(remove);
     expect(screen.queryByRole('dialog', { name: 'Remove Spanish?' })).toBeNull();
-    await fireEvent.click(within(card('Spanish')).getByRole('button', { name: 'Language actions' }));   // close the menu
+    await fireEvent.click(within(card('Spanish')).getByRole('button', { name: 'Language actions' })); // close the menu
     await pick('French');
     expect(within(card('French')).queryByText(/Remove is unavailable/)).toBeNull();
     const fr = await removeItem('French');
@@ -402,7 +470,9 @@ describe('Languages', () => {
   });
 
   it('the remove dialog says the base corpus is deleted too, only when the language has one', async () => {
-    references = [{ id: 9, name: 'General French', lang: 'fr', project_id: null, is_reference: 1, docs: 3, tokens: 10 }];
+    references = [
+      { id: 9, name: 'General French', lang: 'fr', project_id: null, is_reference: 1, docs: 3, tokens: 10 },
+    ];
     render(Languages);
     await loaded();
     await pick('French');
@@ -423,14 +493,19 @@ describe('Languages', () => {
     await waitFor(() => expect(within(dlg).getByRole('radio', { name: 'French' })).toBeInTheDocument());
     expect(within(dlg).queryByRole('radio', { name: 'Spanish' })).toBeNull();
     expect(within(dlg).getByRole('button', { name: 'Add' })).toBeDisabled();
-    await fireEvent.input(within(dlg).getByRole('searchbox', { name: 'Search languages' }), { target: { value: 'ger' } });
+    await fireEvent.input(within(dlg).getByRole('searchbox', { name: 'Search languages' }), {
+      target: { value: 'ger' },
+    });
     expect(within(dlg).queryByRole('radio', { name: 'French' })).toBeNull();
     await fireEvent.input(within(dlg).getByRole('searchbox', { name: 'Search languages' }), { target: { value: '' } });
     await fireEvent.click(within(dlg).getByRole('radio', { name: 'French' }));
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/languages')).toBe(true));
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/languages')!.body).toEqual({
-      code: 'fr', size: 'lg', install_model: true, install_ocr: true,
+      code: 'fr',
+      size: 'lg',
+      install_model: true,
+      install_ocr: true,
     });
   });
 
@@ -460,7 +535,9 @@ describe('Languages', () => {
     await loaded();
     expect(within(card('Spanish')).getByText('OCR data not installed')).toBeInTheDocument();
     await fireEvent.click(within(card('Spanish')).getByRole('button', { name: 'Install OCR data for Spanish' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/languages/es/ocr')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/api/languages/es/ocr')).toBe(true),
+    );
   });
 });
 
@@ -479,7 +556,9 @@ describe('Languages stacked below 900px', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Languages' })).toBeNull();
     // The list is gone, so focus moves to the panel's heading rather than falling to the page.
-    await waitFor(() => expect(within(card('German')).getByRole('heading', { level: 2, name: 'German' })).toHaveFocus());
+    await waitFor(() =>
+      expect(within(card('German')).getByRole('heading', { level: 2, name: 'German' })).toHaveFocus(),
+    );
   });
 
   it('arriving shows the list only', async () => {
@@ -496,7 +575,9 @@ describe('Languages stacked below 900px', () => {
     await pick('Italian');
     expect(within(card('Italian')).getByText('Model not installed')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Languages' })).toBeNull();
-    await waitFor(() => expect(within(card('Italian')).getByRole('heading', { level: 2, name: 'Italian' })).toHaveFocus());
+    await waitFor(() =>
+      expect(within(card('Italian')).getByRole('heading', { level: 2, name: 'Italian' })).toHaveFocus(),
+    );
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await tick();
     expect(screen.queryByRole('region', { name: 'Italian' })).toBeNull();

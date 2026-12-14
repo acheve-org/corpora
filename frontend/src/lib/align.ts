@@ -44,8 +44,11 @@ export function mergeNext(links: AlignLink[], i: number): AlignLink[] {
   if (i < 0 || i + 1 >= links.length) return links;
   const [a, b] = [links[i], links[i + 1]];
   const merged: AlignLink = {
-    src: [...a.src, ...b.src], tgt: [...a.tgt, ...b.tgt], confidence: Math.min(a.confidence, b.confidence),
-    low: a.low || b.low, edited: true,
+    src: [...a.src, ...b.src],
+    tgt: [...a.tgt, ...b.tgt],
+    confidence: Math.min(a.confidence, b.confidence),
+    low: a.low || b.low,
+    edited: true,
   };
   return [...links.slice(0, i), merged, ...links.slice(i + 2)];
 }
@@ -55,8 +58,19 @@ export function splitLink(links: AlignLink[], i: number, s: number, t: number): 
   const l = links[i];
   if (!l || s < 0 || t < 0 || s > l.src.length || t > l.tgt.length) return links;
   if (s + t === 0 || s + t === l.src.length + l.tgt.length) return links;
-  const part = (src: string[], tgt: string[]): AlignLink => ({ src, tgt, confidence: l.confidence, low: l.low, edited: true });
-  return [...links.slice(0, i), part(l.src.slice(0, s), l.tgt.slice(0, t)), part(l.src.slice(s), l.tgt.slice(t)), ...links.slice(i + 1)];
+  const part = (src: string[], tgt: string[]): AlignLink => ({
+    src,
+    tgt,
+    confidence: l.confidence,
+    low: l.low,
+    edited: true,
+  });
+  return [
+    ...links.slice(0, i),
+    part(l.src.slice(0, s), l.tgt.slice(0, t)),
+    part(l.src.slice(s), l.tgt.slice(t)),
+    ...links.slice(i + 1),
+  ];
 }
 
 export function report(links: AlignLink[]): AlignReport {

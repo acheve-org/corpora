@@ -25,9 +25,7 @@ describe('Rail', () => {
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
     expect(links.map((a) => a.getAttribute('title'))).toEqual(['Source texts', 'Terminology', 'Validate']);
-    expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual([
-      '1', '2', '3',
-    ]);
+    expect(links.map((a) => a.querySelector('[data-step-n]')?.textContent?.trim() ?? null)).toEqual(['1', '2', '3']);
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
@@ -53,16 +51,22 @@ describe('Rail', () => {
     expect(nav).toContainElement(tree);
     const step3 = screen.getByRole('link', { name: 'Terminology' });
     expect(step3.compareDocumentPosition(tree) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(tree.compareDocumentPosition(screen.getByRole('link', { name: 'Validate' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      tree.compareDocumentPosition(screen.getByRole('link', { name: 'Validate' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('does not keep reloading language names for a code the API lacks', async () => {
     const f = vi.fn(async (u: string) => ({
-      ok: true, status: 200, statusText: 'OK',
+      ok: true,
+      status: 200,
+      statusText: 'OK',
       json: async () => (String(u) === '/api/languages' ? { es: 'Spanish' } : []),
     }));
     vi.stubGlobal('fetch', f);
-    corpusStore.list = [{ id: 1, name: 'a', lang: 'zz', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 }];
+    corpusStore.list = [
+      { id: 1, name: 'a', lang: 'zz', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
+    ];
     corpusStore.currentId = 1;
     render(Rail);
     await new Promise((r) => setTimeout(r, 50));
@@ -208,7 +212,9 @@ describe('Rail', () => {
       go('keyness');
       render(Rail);
       await open();
-      await fireEvent.click(within(screen.getByRole('group', { name: /^Source/ })).getByRole('link', { name: 'Analysis' }));
+      await fireEvent.click(
+        within(screen.getByRole('group', { name: /^Source/ })).getByRole('link', { name: 'Analysis' }),
+      );
       await waitFor(() => expect(tree()).toBeNull());
     });
 
@@ -298,7 +304,9 @@ describe('Rail', () => {
     /** A project with `docs` source documents as the working one, and `total` termbase entries. */
     function working(docs: number, total: number): void {
       projectStore.list = [project({ id: 7, source_docs: docs })];
-      corpusStore.list = [{ id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 }];
+      corpusStore.list = [
+        { id: 1, name: 'a', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 0, tokens: 0 },
+      ];
       corpusStore.currentId = 1;
       progressStore.total = total;
       progressStore.loaded = true;
@@ -346,10 +354,18 @@ describe('Rail', () => {
     });
 
     it('redirects after switching to a non-aligned corpus', async () => {
-      vi.stubGlobal('fetch', vi.fn(async (u: string) => ({
-        ok: true, status: 200, statusText: 'OK',
-        json: async () => (String(u) === '/api/projects' ? [] : { documents: String(u).includes('/1/') ? 2 : 0, segments: 0, partners: [] }),
-      })));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (u: string) => ({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () =>
+            String(u) === '/api/projects'
+              ? []
+              : { documents: String(u).includes('/1/') ? 2 : 0, segments: 0, partners: [] },
+        })),
+      );
       corpusStore.list = [
         { id: 1, name: 'a', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },
         { id: 2, name: 'b', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 1, tokens: 1 },

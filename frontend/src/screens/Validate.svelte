@@ -113,14 +113,20 @@
       return;
     }
     form.append('force_language', String(force));
-    void validation.start({ corpusId: p.source_corpus_id, url: `/api/projects/${p.id}/validate`, form, source: file?.name ?? '' });
+    void validation.start({
+      corpusId: p.source_corpus_id,
+      url: `/api/projects/${p.id}/validate`,
+      form,
+      source: file?.name ?? '',
+    });
   }
   function runAnyway(): void {
     force = true;
     run();
   }
 
-  const fail = (err: unknown) => messages.say(err instanceof ApiError || err instanceof Error ? err.message : String(err), 'err');
+  const fail = (err: unknown) =>
+    messages.say(err instanceof ApiError || err instanceof Error ? err.message : String(err), 'err');
 
   async function saveReport(): Promise<void> {
     try {
@@ -167,22 +173,36 @@
     { key: SRC_COUNT, label: '×', hint: t('colhelp.valCount'), num: true, width: '4rem', value: (r) => r.source_count },
     {
       key: 'approved',
-      label: t('val.col.approved'), hint: t('colhelp.valApproved'),
+      label: t('val.col.approved'),
+      hint: t('colhelp.valApproved'),
       width: 'minmax(10rem, 2fr)',
       value: (r) => r.approved.map((a) => a.term).join(' '),
     },
     {
       key: 'variants',
-      label: t('val.col.variants'), hint: t('colhelp.valVariants'),
+      label: t('val.col.variants'),
+      hint: t('colhelp.valVariants'),
       width: 'minmax(12rem, 3fr)',
       value: (r) => r.variants.map((v) => v.term).join(' '),
     },
-    { key: 'flag', label: t('val.col.flag'), hint: t('colhelp.valFlag'), width: '9rem', value: (r) => flagLabel(r.flag) },
+    {
+      key: 'flag',
+      label: t('val.col.flag'),
+      hint: t('colhelp.valFlag'),
+      width: '9rem',
+      value: (r) => flagLabel(r.flag),
+    },
   ]);
   const evidenceCols = $derived<Column<ValidationEvidence>[]>([
     { key: 'item', label: t('val.ev.item'), hint: t('colhelp.evItem'), width: 'minmax(12rem, 2fr)' },
     { key: 'target_docs', label: t('val.ev.target'), hint: t('colhelp.evTarget'), num: true, width: '8rem' },
-    { key: 'note', label: t('val.ev.note'), hint: t('colhelp.evNote'), width: 'minmax(10rem, 1fr)', value: (r) => noteLabel(r.note) },
+    {
+      key: 'note',
+      label: t('val.ev.note'),
+      hint: t('colhelp.evNote'),
+      width: 'minmax(10rem, 1fr)',
+      value: (r) => noteLabel(r.note),
+    },
   ]);
   const noteLabel = (note: string) =>
     note === 'rare' ? t('val.note.rare') : note === 'not found' ? t('val.note.notFound') : t('val.note.phrase');
@@ -195,28 +215,30 @@
     ×{row.source_count}
   {:else if col.key === 'approved'}
     <span class="cell-wrap">
-    {#each row.approved as a (a.term)}
-      <span class="appr">{a.term} <span class="count" class:zero={a.count === 0}>×{a.count}</span></span>
-    {/each}
+      {#each row.approved as a (a.term)}
+        <span class="appr">{a.term} <span class="count" class:zero={a.count === 0}>×{a.count}</span></span>
+      {/each}
     </span>
   {:else if col.key === 'variants'}
     <span class="cell-wrap">
-    {#each row.variants as v (v.term)}
-      <span class="tr" title={v.other_concept ? t('val.otherConcept') : t(`badge.${v.status}`)}>
-        <Badge
-          kind={v.status as 'candidate' | 'admitted' | 'superseded' | 'forbidden'}
-          label={`${v.term} ×${v.count}`}
-        />
-      </span>
-    {/each}
+      {#each row.variants as v (v.term)}
+        <span class="tr" title={v.other_concept ? t('val.otherConcept') : t(`badge.${v.status}`)}>
+          <Badge
+            kind={v.status as 'candidate' | 'admitted' | 'superseded' | 'forbidden'}
+            label={`${v.term} ×${v.count}`}
+          />
+        </span>
+      {/each}
     </span>
   {:else if col.key === 'flag'}
     {#if row.flag === 'not settled'}
       <a
         class="flag unsettled"
         href={hrefFor('termbase', { concept: String(row.concept_id) })}
-        title={t('val.unsettledHint')}>{flagLabel(row.flag)}</a
+        title={t('val.unsettledHint')}
       >
+        {flagLabel(row.flag)}
+      </a>
     {:else}
       <span class="flag" data-flag={row.flag}>{flagLabel(row.flag)}</span>
     {/if}
@@ -242,7 +264,14 @@
     {#if corpusStore.loaded}<NoCorpus />{/if}
   {:else}
     <div class="body">
-      <form class="card" onsubmit={(e) => { e.preventDefault(); run(); }} aria-label={t('val.toolbar')}>
+      <form
+        class="card"
+        onsubmit={(e) => {
+          e.preventDefault();
+          run();
+        }}
+        aria-label={t('val.toolbar')}
+      >
         <fieldset>
           <legend>{t('val.source')}</legend>
           <div class="modes">
@@ -260,7 +289,11 @@
               <p class="muted">{t('val.noDocs')}</p>
             {/if}
           {:else}
-            <textarea rows="4" bind:value={passage} aria-label={t('val.passage')} placeholder={t('val.passagePlaceholder')}></textarea>
+            <textarea
+              rows="4"
+              bind:value={passage}
+              aria-label={t('val.passage')}
+              placeholder={t('val.passagePlaceholder')}></textarea>
           {/if}
         </fieldset>
         <fieldset>
@@ -269,7 +302,8 @@
             <span class="lbl">{t('val.file')}</span>
             <input type="file" accept={ACCEPT} onchange={(e) => (file = e.currentTarget.files?.[0] ?? null)} />
           </label>
-          <textarea rows="4" bind:value={text} aria-label={t('val.paste')} placeholder={t('val.pastePlaceholder')}></textarea>
+          <textarea rows="4" bind:value={text} aria-label={t('val.paste')} placeholder={t('val.pastePlaceholder')}
+          ></textarea>
         </fieldset>
         <p class="privacy">
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -279,7 +313,9 @@
           {t('val.privacy')}
         </p>
         <div class="actions">
-          <Button type="submit" variant="primary" disabled={busy} pending={!report && !busy && !error}>{t('val.go')}</Button>
+          <Button type="submit" variant="primary" disabled={busy} pending={!report && !busy && !error}>
+            {t('val.go')}
+          </Button>
           <Toggle bind:checked={force} label={t('report.force')} />
           <span class="progress" aria-live="polite">
             {#if busy}
@@ -355,7 +391,9 @@
           {#if report.text_kept === false}
             <p class="muted">{t('val.notKept')}</p>
           {:else if selected && marked}
-            <h3>{t(marked.places === 1 ? 'val.inText1' : 'val.inText', { term: selected.src_term, n: marked.places })}</h3>
+            <h3>
+              {t(marked.places === 1 ? 'val.inText1' : 'val.inText', { term: selected.src_term, n: marked.places })}
+            </h3>
             {#each marked.paragraphs as p, i (i)}
               <p class="para"><Highlight text={p.text} ranges={p.ranges} /></p>
             {/each}

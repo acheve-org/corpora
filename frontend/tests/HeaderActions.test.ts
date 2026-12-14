@@ -34,5 +34,4 @@ describe('HeaderActions', () => {
     await tick();
     expect(settings()).toHaveAttribute('aria-current', 'page');
   });
-
 });

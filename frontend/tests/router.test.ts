@@ -172,7 +172,14 @@ describe('a project change', () => {
     const { go, stepHref, screenHref } = await load();
     const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
     const side = (id: number, project: number, role: 'source' | 'target') => ({
-      id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role, docs: 1, tokens: 1,
+      id,
+      name: `c${id}`,
+      lang: 'es',
+      project_id: project,
+      is_reference: 0,
+      role,
+      docs: 1,
+      tokens: 1,
     });
     corpusStore.list = [side(1, 7, 'source'), side(2, 7, 'target'), side(3, 8, 'source'), side(4, 8, 'target')];
     go('sources-read', { side: 'source', doc: '12' });
@@ -200,7 +207,9 @@ describe('a first load', () => {
     location.hash = '#/translations?concept=5';
     const { stepHref, screenHref } = await load();
     const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
-    corpusStore.list = [{ id: 1, name: 'c1', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 }];
+    corpusStore.list = [
+      { id: 1, name: 'c1', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 1, tokens: 1 },
+    ];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
     expect(stepHref('termbase')).toBe('#/termbase?concept=5');
     expect(screenHref('termbase')).toBe('#/termbase?concept=5');
@@ -214,7 +223,14 @@ describe('after the working project is deleted', () => {
   });
 
   const side = (id: number, project: number, role: 'source' | 'target') => ({
-    id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role: role as 'source' | 'target', docs: 1, tokens: 1,
+    id,
+    name: `c${id}`,
+    lang: 'es',
+    project_id: project,
+    is_reference: 0,
+    role: role as 'source' | 'target',
+    docs: 1,
+    tokens: 1,
   });
 
   it('falling back to another project (the deleted corpus no longer listed) drops the ids', async () => {
@@ -303,7 +319,14 @@ describe('areaHref', () => {
     const { go, areaHref } = await load();
     const { CORPUS_CHANGED, corpusStore } = await import('../src/lib/corpus.svelte');
     const corpus = (id: number, project: number) => ({
-      id, name: `c${id}`, lang: 'es', project_id: project, is_reference: 0, role: 'source' as const, docs: 1, tokens: 1,
+      id,
+      name: `c${id}`,
+      lang: 'es',
+      project_id: project,
+      is_reference: 0,
+      role: 'source' as const,
+      docs: 1,
+      tokens: 1,
     });
     corpusStore.list = [corpus(1, 7), corpus(3, 8)];
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: null } }));
@@ -336,7 +359,7 @@ describe('the side in the URL', () => {
     expect(location.hash).toBe('#/frequency?unit=lemma');
   });
 
-  it('tabHref links a side tool on the strip\'s side, with its options only when they are from that side', async () => {
+  it("tabHref links a side tool on the strip's side, with its options only when they are from that side", async () => {
     const { go, tabHref } = await load();
     go('concordance', { side: 'target', q: 'casa' });
     expect(tabHref('concordance', 'target')).toBe('#/concordance?side=target&q=casa');
@@ -416,7 +439,14 @@ describe('the default address', () => {
     vi.resetModules();
     const { corpusStore, followRoute } = await import('../src/lib/corpus.svelte');
     const corpus = (id: number, role: 'source' | 'target') => ({
-      id, name: `c${id}`, lang: 'es', project_id: 7, is_reference: 0, role, docs: 0, tokens: 0,
+      id,
+      name: `c${id}`,
+      lang: 'es',
+      project_id: 7,
+      is_reference: 0,
+      role,
+      docs: 0,
+      tokens: 0,
     });
     corpusStore.list = [corpus(1, 'source'), corpus(2, 'target')];
     corpusStore.currentId = 2;

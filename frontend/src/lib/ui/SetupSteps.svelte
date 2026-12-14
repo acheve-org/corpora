@@ -46,7 +46,16 @@
     <li class="step" data-state={item.state} aria-current={item.state === 'current' ? 'step' : undefined}>
       <span class="mark" aria-hidden="true">
         {#if item.state === 'done'}
-          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M3 8.5 6.5 12 13 4.5" />
           </svg>
         {:else}

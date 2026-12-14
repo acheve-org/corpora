@@ -66,7 +66,9 @@
     {#if items.length === 0}
       <p class="empty">
         {t('cf.empty')}
-        <a href={hrefFor('frequency', { side: 'source' })} onclick={() => (candidateFor.open = false)}>{t('cf.emptyLink')}</a>
+        <a href={hrefFor('frequency', { side: 'source' })} onclick={() => (candidateFor.open = false)}>
+          {t('cf.emptyLink')}
+        </a>
       </p>
     {:else}
       <form

@@ -51,7 +51,15 @@
   let current = $state.raw<LookupMatch | null>(null);
   const hit = $derived<ConcLine | null>(
     current
-      ? { doc_id: current.doc_id, doc: current.doc, pos: current.pos, matches: [current.pos, current.pos + current.span - 1], left: '', node: '', right: '' }
+      ? {
+          doc_id: current.doc_id,
+          doc: current.doc,
+          pos: current.pos,
+          matches: [current.pos, current.pos + current.span - 1],
+          left: '',
+          node: '',
+          right: '',
+        }
       : null,
   );
   const index = $derived(current && result ? result.matches.indexOf(current) : -1);
@@ -83,7 +91,8 @@
     </Toolbar>
     <div class="body">
       <p class="intro">{t('lk.intro')}</p>
-      <textarea rows="3" bind:value={text} {onkeydown} aria-label={t('lk.text')} placeholder={t('lk.placeholder')}></textarea>
+      <textarea rows="3" bind:value={text} {onkeydown} aria-label={t('lk.text')} placeholder={t('lk.placeholder')}
+      ></textarea>
       {#if result}
         <p class="summary" aria-live="polite">
           {result.matches.length
@@ -105,7 +114,14 @@
                 {#each m.diff as d, i (i)}<span
                     class="w {d.kind}"
                     class:sp={d.sp}
-                    title={d.kind === 'extra' ? t('lk.extraHint') : d.kind === 'missing' ? t('lk.missingHint') : undefined}>{d.text}</span>{/each}
+                    title={d.kind === 'extra'
+                      ? t('lk.extraHint')
+                      : d.kind === 'missing'
+                        ? t('lk.missingHint')
+                        : undefined}
+                  >
+                    {d.text}
+                  </span>{/each}
               </p>
               <p class="tgt">{m.target || t('lk.noTarget')}</p>
             </li>

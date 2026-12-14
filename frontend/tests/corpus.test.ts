@@ -152,14 +152,14 @@ describe('the working corpus follows the route', () => {
     location.hash = '';
   });
 
-  it('sideCorpusId gives the working project\'s corpus for each side', async () => {
+  it("sideCorpusId gives the working project's corpus for each side", async () => {
     const { corpusStore, sideCorpusId } = await load([src7, tgt7, src8, tgt8]);
     await corpusStore.reload();
     expect(sideCorpusId('source')).toBe(3);
     expect(sideCorpusId('target')).toBe(4);
   });
 
-  it('with side=target, selects the project\'s target corpus', async () => {
+  it("with side=target, selects the project's target corpus", async () => {
     const { corpusStore, followRoute } = await load([src7, tgt7]);
     await corpusStore.reload();
     location.hash = '#/concordance?side=target';
@@ -179,7 +179,7 @@ describe('the working corpus follows the route', () => {
     expect(messages.current).toBeNull();
   });
 
-  it('after a project change, side=target resolves to the new project\'s target', async () => {
+  it("after a project change, side=target resolves to the new project's target", async () => {
     const { corpusStore, followRoute } = await load([src7, tgt7, src8, tgt8]);
     await corpusStore.reload();
     location.hash = '#/concordance?side=target';
@@ -194,7 +194,12 @@ describe('the working corpus follows the route', () => {
     const { corpusStore, followRoute } = await load([src7, tgt7]);
     await corpusStore.reload();
     const select = vi.spyOn(corpusStore, 'select');
-    for (const hash of ['#/concordance?side=sideways', '#/concordance', '#/termbase?side=target', '#/validate?side=target']) {
+    for (const hash of [
+      '#/concordance?side=sideways',
+      '#/concordance',
+      '#/termbase?side=target',
+      '#/validate?side=target',
+    ]) {
       location.hash = hash;
       followRoute();
     }

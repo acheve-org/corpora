@@ -47,14 +47,26 @@
   const unitOptions = $derived(['lemma', 'form'].map((u) => ({ value: u, label: t(`ex.unit.${u}`) })));
   const csvHref = $derived(result ? csvUrl(result.path, result.params) : '');
   const columns = $derived.by<Column<FrequencyRow>[]>(() => [
-    { key: 'item', label: t(`ex.col.${result?.unit ?? 'lemma'}`), hint: t(result?.unit === 'form' ? 'colhelp.form' : 'colhelp.lemma'), width: 'minmax(12rem, 2fr)' },
+    {
+      key: 'item',
+      label: t(`ex.col.${result?.unit ?? 'lemma'}`),
+      hint: t(result?.unit === 'form' ? 'colhelp.form' : 'colhelp.lemma'),
+      width: 'minmax(12rem, 2fr)',
+    },
     { key: 'pos', label: t('ex.col.pos'), hint: t('colhelp.pos'), width: '6rem' },
     { key: 'freq', label: t('ex.col.freq'), hint: t('colhelp.freq'), num: true },
     { key: 'per_million', label: t('ex.col.perMillion'), hint: t('colhelp.perMillion'), num: true },
     { key: 'docs', label: t('ex.col.docs'), hint: t('colhelp.docs'), num: true },
     { key: 'docs_pct', label: t('ex.col.docsPct'), hint: t('colhelp.docsPct'), num: true },
     ...(result?.withRef
-      ? [{ key: 'ref_per_million', label: t('ex.col.basePerMillion'), hint: t('colhelp.basePerM'), num: true } as Column<FrequencyRow>]
+      ? [
+          {
+            key: 'ref_per_million',
+            label: t('ex.col.basePerMillion'),
+            hint: t('colhelp.basePerM'),
+            num: true,
+          } as Column<FrequencyRow>,
+        ]
       : []),
   ]);
 
@@ -68,7 +80,12 @@
     const min = toInt(minFreq, 2);
     minFreq = min;
     const params = {
-      unit, pos: pos.trim(), min_freq: min, exclude_stop: stop, with_reference: withRef, limit: 1000,
+      unit,
+      pos: pos.trim(),
+      min_freq: min,
+      exclude_stop: stop,
+      with_reference: withRef,
+      limit: 1000,
       ...scopeParams(),
     };
     runner.exec(
@@ -82,7 +99,13 @@
   }
 </script>
 
-<ExploreScreen label={t('ex.freq.toolbar')} runLabel={t('ex.run.show')} onrun={run} pending={!result && runner.idle} {csvHref}>
+<ExploreScreen
+  label={t('ex.freq.toolbar')}
+  runLabel={t('ex.run.show')}
+  onrun={run}
+  pending={!result && runner.idle}
+  {csvHref}
+>
   {#snippet fields()}
     <Field label={t('ex.unit')}><Select label={t('ex.unit')} bind:value={unit} options={unitOptions} /></Field>
     <Field label={t('ex.pos')}><input bind:value={pos} placeholder="NOUN,VERB" size="12" /></Field>

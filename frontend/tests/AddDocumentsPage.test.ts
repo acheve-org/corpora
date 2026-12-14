@@ -10,21 +10,39 @@ import { go, route } from '../src/lib/router.svelte';
 import { t } from '../src/lib/i18n';
 
 /** The cleaning fields of a preview that removed nothing. */
-const noCleaning = { removed: [], raw: ['x'], fmt: 'text' as const, lineHashes: '', skipped: [], cleanText: 'x', cleanWarnings: [] };
+const noCleaning = {
+  removed: [],
+  raw: ['x'],
+  fmt: 'text' as const,
+  lineHashes: '',
+  skipped: [],
+  cleanText: 'x',
+  cleanWarnings: [],
+};
 
 const NO_META = 'no tags, type, date or author';
 const NAMES = ['From the web', 'Upload files', 'Paste text'];
 
 beforeEach(() => {
-  corpusStore.list = [{ id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 }];
+  corpusStore.list = [
+    { id: 1, name: 'Wind', lang: 'es', project_id: null, is_reference: 0, role: null, docs: 0, tokens: 0 },
+  ];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   work.busy = null;
   resetDraft();
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const facets = String(url).endsWith('/facets');
-    return { ok: true, status: 200, statusText: 'x', json: async () => (facets ? { tags: [], text_types: [], date_min: '', date_max: '' } : []) };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const facets = String(url).endsWith('/facets');
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'x',
+        json: async () => (facets ? { tags: [], text_types: [], date_min: '', date_max: '' } : []),
+      };
+    }),
+  );
 });
 
 afterEach(() => {
@@ -216,7 +234,10 @@ describe('actionFor', () => {
   });
 
   it('web: index page counts the selected visible links', () => {
-    expect(actionFor('web', 'index')).toMatchObject({ enabled: false, summary: `Find the links first · into Wind · ${NO_META}` });
+    expect(actionFor('web', 'index')).toMatchObject({
+      enabled: false,
+      summary: `Find the links first · into Wind · ${NO_META}`,
+    });
     draft.catalog = {
       links: [
         { url: 'https://a.example/1', text: 'a', same_host: true },
@@ -226,7 +247,11 @@ describe('actionFor', () => {
       truncated: false,
     } as never;
     draft.picked.add('https://a.example/1');
-    expect(actionFor('web', 'index')).toMatchObject({ label: 'Import 1 page', enabled: true, summary: `1 of 2 selected · into Wind · ${NO_META}` });
+    expect(actionFor('web', 'index')).toMatchObject({
+      label: 'Import 1 page',
+      enabled: true,
+      summary: `1 of 2 selected · into Wind · ${NO_META}`,
+    });
     draft.picked.clear();
     expect(actionFor('web', 'index').enabled).toBe(false);
   });
@@ -258,13 +283,16 @@ describe('final review fixes', () => {
   it('a submit that finishes after the user left the page does not navigate back', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST') {
-        await gate;
-        return reply({});
-      }
-      return reply(String(url).endsWith('/facets') ? { tags: [], text_types: [], date_min: '', date_max: '' } : []);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          await gate;
+          return reply({});
+        }
+        return reply(String(url).endsWith('/facets') ? { tags: [], text_types: [], date_min: '', date_max: '' } : []);
+      }),
+    );
     open({ m: 'paste' });
     draft.pasteText = 'hola';
     await tick();
@@ -296,7 +324,13 @@ describe('final review fixes', () => {
     expect(actionFor('web', 'list').summary).toContain('1 address ·');
     draft.files = [new File(['x'], 'a.txt')];
     expect(actionFor('up', 'one').summary).toContain('1 file ·');
-    draft.catalog = { url: 'https://n.example/', title: 'N', links: [{ url: 'https://n.example/1', text: 'One', same_host: true }], truncated: false, max_per_request: 20 };
+    draft.catalog = {
+      url: 'https://n.example/',
+      title: 'N',
+      links: [{ url: 'https://n.example/1', text: 'One', same_host: true }],
+      truncated: false,
+      max_per_request: 20,
+    };
     draft.picked.add('https://n.example/1');
     expect(actionFor('web', 'index').label).toBe('Import 1 page');
   });
@@ -307,25 +341,52 @@ describe('final review fixes', () => {
   });
 
   it('suggests the tags and types already in the corpus', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      reply(String(url).endsWith('/facets') ? { tags: [{ tag: 'wind', docs: 3 }], text_types: [{ text_type: 'news', docs: 2 }], date_min: '', date_max: '' } : [])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        reply(
+          String(url).endsWith('/facets')
+            ? {
+                tags: [{ tag: 'wind', docs: 3 }],
+                text_types: [{ text_type: 'news', docs: 2 }],
+                date_min: '',
+                date_max: '',
+              }
+            : [],
+        ),
+      ),
+    );
     open();
     const tags = screen.getByLabelText('Tags');
     const types = screen.getByLabelText('Type');
-    await vi.waitFor(() => expect(document.getElementById(tags.getAttribute('list')!)?.querySelectorAll('option')).toHaveLength(1));
-    expect(document.getElementById(tags.getAttribute('list')!)?.querySelector('option')?.getAttribute('value')).toBe('wind');
-    expect(document.getElementById(types.getAttribute('list')!)?.querySelector('option')?.getAttribute('value')).toBe('news');
+    await vi.waitFor(() =>
+      expect(document.getElementById(tags.getAttribute('list')!)?.querySelectorAll('option')).toHaveLength(1),
+    );
+    expect(document.getElementById(tags.getAttribute('list')!)?.querySelector('option')?.getAttribute('value')).toBe(
+      'wind',
+    );
+    expect(document.getElementById(types.getAttribute('list')!)?.querySelector('option')?.getAttribute('value')).toBe(
+      'news',
+    );
   });
 
   it('a failing facets request does not break the page', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply({}, false)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({}, false)),
+    );
     open();
     await tick();
     expect(screen.getByLabelText('Tags')).toBeInTheDocument();
   });
 
   it('the narrow layout starts with the details collapsed above the form', () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: true,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
     const { container } = open();
     const fold = container.querySelector('details.about-fold');
     expect(fold).not.toBeNull();

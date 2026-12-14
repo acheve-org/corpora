@@ -7,14 +7,32 @@ import { messages } from '../src/lib/messages.svelte';
 import type { Term } from '../src/lib/types';
 
 const row = (id: number, concept_id: number, src_term: string, src_lang = 'es'): Term => ({
-  id, concept_id, project_id: 7, project: 'Acme', src_lang, tgt_lang: 'it', src_term, tgt_term: '', pos: '',
-  status: 'candidate', domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '',
-  origin: 'manual', updated: '2026-01-01 12:00:00',
+  id,
+  concept_id,
+  project_id: 7,
+  project: 'Acme',
+  src_lang,
+  tgt_lang: 'it',
+  src_term,
+  tgt_term: '',
+  pos: '',
+  status: 'candidate',
+  domain: '',
+  definition: '',
+  notes: '',
+  context: '',
+  context_source: '',
+  tgt_context: '',
+  origin: 'manual',
+  updated: '2026-01-01 12:00:00',
 });
 
 const all = groupConcepts(
   [
-    row(1, 10, 'vivienda'), row(2, 10, 'domicilio'), row(3, 11, 'seguro'), row(4, 12, 'segmento'),
+    row(1, 10, 'vivienda'),
+    row(2, 10, 'domicilio'),
+    row(3, 11, 'seguro'),
+    row(4, 12, 'segmento'),
     row(5, 13, 'segnale', 'it'),
   ],
   new Map(),
@@ -36,18 +54,21 @@ beforeEach(() => {
   messages.clear();
   onchanged.mockClear();
   onjoined.mockClear();
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const path = new URL(url, 'http://x').pathname;
-    calls.push({ method: init?.method ?? 'GET', path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (gate) await gate;
-    const answer = refusal
-      ? { detail: refusal.detail }
-      : path.endsWith('/separate')
-        ? { concept_id: 20 }
-        : { concept_id: 10, added_id: addedId, undo: [], clashes: [] };
-    const status = refusal?.status ?? 200;
-    return { ok: status < 400, status, statusText: 'x', json: async () => answer };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname;
+      calls.push({ method: init?.method ?? 'GET', path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (gate) await gate;
+      const answer = refusal
+        ? { detail: refusal.detail }
+        : path.endsWith('/separate')
+          ? { concept_id: 20 }
+          : { concept_id: 10, added_id: addedId, undo: [], clashes: [] };
+      const status = refusal?.status ?? 200;
+      return { ok: status < 400, status, statusText: 'x', json: async () => answer };
+    }),
+  );
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,8 +89,12 @@ describe('SynonymBar', () => {
     await fireEvent.click(screen.getByRole('button', { name: '+ Add synonym' }));
     await fireEvent.input(screen.getByRole('combobox', { name: 'Synonym' }), { target: { value: 'seg' } });
     await fireEvent.click(screen.getByRole('option', { name: /seguro/ }));
-    await waitFor(() => expect(calls.at(-1)).toMatchObject({
-      path: '/api/projects/7/translations/10/join', body: { concept_ids: [11] } }));
+    await waitFor(() =>
+      expect(calls.at(-1)).toMatchObject({
+        path: '/api/projects/7/translations/10/join',
+        body: { concept_ids: [11] },
+      }),
+    );
     await waitFor(() => expect(onjoined).toHaveBeenCalledWith(expect.objectContaining({ concept_id: 10 })));
     expect(onchanged).not.toHaveBeenCalled();
     expect(screen.queryByRole('combobox')).toBeNull();
@@ -80,7 +105,9 @@ describe('SynonymBar', () => {
     await mountBar(10);
     await type('seg');
     expect(options()).toEqual([
-      'segmento in your termbase · join', 'seguro in your termbase · join', 'Add "seg" as a new term',
+      'segmento in your termbase · join',
+      'seguro in your termbase · join',
+      'Add "seg" as a new term',
     ]);
     // A term already offered is not offered as new; its own terms are not offered.
     await fireEvent.input(box(), { target: { value: 'Seguro' } });

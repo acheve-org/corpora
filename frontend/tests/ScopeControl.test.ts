@@ -11,8 +11,14 @@ let replies: Record<string, (url: string) => Reply>;
 let calls: string[];
 
 const facets = {
-  tags: [{ tag: 'wind', docs: 3 }, { tag: 'solar', docs: 2 }],
-  text_types: [{ text_type: 'news', docs: 4 }, { text_type: 'law', docs: 1 }],
+  tags: [
+    { tag: 'wind', docs: 3 },
+    { tag: 'solar', docs: 2 },
+  ],
+  text_types: [
+    { text_type: 'news', docs: 4 },
+    { text_type: 'law', docs: 1 },
+  ],
   date_min: '2001',
   date_max: '2023',
 };

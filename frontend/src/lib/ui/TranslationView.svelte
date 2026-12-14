@@ -74,7 +74,9 @@
     running = true;
     try {
       while (!gone) {
-        const next = [...new Map(wanted.filter((r) => !asked[r.key] && comparable(r.term)).map((r) => [r.key, r.term]))].slice(0, MAX_CANDIDATES);
+        const next = [
+          ...new Map(wanted.filter((r) => !asked[r.key] && comparable(r.term)).map((r) => [r.key, r.term])),
+        ].slice(0, MAX_CANDIDATES);
         if (!next.length) break;
         for (const [key] of next) asked[key] = true;
         const n = round;
@@ -229,8 +231,10 @@
                 class="name"
                 data-translation={r.key}
                 aria-current={r.key === open?.key ? 'true' : undefined}
-                onclick={() => onopen(r.key)}>{r.term}</button
+                onclick={() => onopen(r.key)}
               >
+                {r.term}
+              </button>
             </td>
             <td>
               {#each r.uses as u (u.concept.id)}
@@ -296,9 +300,14 @@
                   {@const shown = found && openUses.has(concept.id)}
                   <tr class:open={shown}>
                     <td>
-                      <button type="button" class="name link" id="{uid}-c{concept.id}" onclick={() => onconcept(concept.id)}
-                        >{source}</button
+                      <button
+                        type="button"
+                        class="name link"
+                        id="{uid}-c{concept.id}"
+                        onclick={() => onconcept(concept.id)}
                       >
+                        {source}
+                      </button>
                       {#if found}
                         <button
                           type="button"
@@ -306,8 +315,10 @@
                           aria-expanded={shown}
                           aria-label={t('tr.lines', { term: source })}
                           onclick={() => toggleLines(concept.id)}
-                          >{t('tr.linesButton')} <Icon name={shown ? 'chevron-up' : 'chevron-down'} /></button
                         >
+                          {t('tr.linesButton')}
+                          <Icon name={shown ? 'chevron-up' : 'chevron-down'} />
+                        </button>
                       {:else if concept.id > 0}
                         <span class="nf">{t('tr.notInTexts')}</span>
                       {/if}
@@ -338,8 +349,10 @@
                             type="button"
                             class="same"
                             aria-describedby="{uid}-c{concept.id}"
-                            onclick={() => void sameMeaning(concept.id)}>{t('tb.sameMeaning')}</button
+                            onclick={() => void sameMeaning(concept.id)}
                           >
+                            {t('tb.sameMeaning')}
+                          </button>
                         {/if}
                       {/if}
                     </td>

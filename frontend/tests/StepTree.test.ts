@@ -3,7 +3,11 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StepTree from '../src/lib/ui/StepTree.svelte';
 import {
-  removeCandidates, sendToCandidates, STOPLIST_CHANGED, syncBasket, type Candidate,
+  removeCandidates,
+  sendToCandidates,
+  STOPLIST_CHANGED,
+  syncBasket,
+  type Candidate,
 } from '../src/lib/candidates.svelte';
 import { corpusStore } from '../src/lib/corpus.svelte';
 import { setLang } from '../src/lib/i18n';
@@ -14,10 +18,23 @@ import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
 const side = (id: number, lang: string, role: Corpus['role']): Corpus => ({
-  id, name: `c${id}`, lang, project_id: 7, is_reference: 0, role, docs: 1, tokens: 1,
+  id,
+  name: `c${id}`,
+  lang,
+  project_id: 7,
+  is_reference: 0,
+  role,
+  docs: 1,
+  tokens: 1,
 });
 const candidate = (item: string): Candidate => ({
-  item, pos: 'NOUN', origin: 'keyness', measure: 'frequency', score: null, freq: 1, example: '',
+  item,
+  pos: 'NOUN',
+  origin: 'keyness',
+  measure: 'frequency',
+  score: null,
+  freq: 1,
+  example: '',
 });
 
 beforeEach(() => {
@@ -41,15 +58,26 @@ afterEach(() => {
 
 const group = (name: string) => within(screen.getByRole('group', { name }));
 const current = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
-const names = (name: string) => group(name).getAllByRole('link').map((a) => a.textContent!.trim());
+const names = (name: string) =>
+  group(name)
+    .getAllByRole('link')
+    .map((a) => a.textContent!.trim());
 
 describe('StepTree', () => {
   it('groups the areas by side', () => {
     go('frequency', { side: 'source' });
     render(StepTree);
     expect(names('Source · es')).toEqual([
-      'Analysis', 'Frequency list', 'Concordance', 'Collocations', 'N-grams', 'Dispersion plot', 'Keyness',
-      'Word cloud', 'Related terms', 'Dropped words',
+      'Analysis',
+      'Frequency list',
+      'Concordance',
+      'Collocations',
+      'N-grams',
+      'Dispersion plot',
+      'Keyness',
+      'Word cloud',
+      'Related terms',
+      'Dropped words',
     ]);
     expect(group('Target · it').getAllByRole('link')).toHaveLength(4); // closed analysis
     expect(group('Termbase').getByRole('link', { name: 'Terms & translations' })).toHaveAttribute('href', '#/termbase');
@@ -97,7 +125,10 @@ describe('StepTree', () => {
     go('termbase');
     render(StepTree);
     expect(group('Target · it').getByRole('link', { name: 'Documents 31' })).toBeInTheDocument();
-    expect(group('Target · it').getByRole('link', { name: 'Terms 2' })).toHaveAttribute('href', '#/candidates?side=target');
+    expect(group('Target · it').getByRole('link', { name: 'Terms 2' })).toHaveAttribute(
+      'href',
+      '#/candidates?side=target',
+    );
     expect(group('Termbase').getByRole('link', { name: 'Terms & translations 57' })).toBeInTheDocument();
   });
 
@@ -106,7 +137,10 @@ describe('StepTree', () => {
     go('termbase');
     render(StepTree);
     expect(group('Termbase').getAllByRole('link')).toHaveLength(1);
-    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 2' })).toHaveAttribute('href', '#/termbase');
+    expect(group('Termbase').getByRole('link', { name: 'Terms & translations 2' })).toHaveAttribute(
+      'href',
+      '#/termbase',
+    );
   });
 
   it('follows the words waiting as they are added and removed', async () => {
@@ -141,10 +175,16 @@ describe('StepTree', () => {
     expect(group('Target · it').getByRole('link', { name: 'Terms' })).toBeInTheDocument();
   });
 
-  it('counts each side\'s dropped words, and follows the stop list', async () => {
-    let source = [{ term: 'plazo', created: '' }, { term: 'obra', created: '' }];
+  it("counts each side's dropped words, and follows the stop list", async () => {
+    let source = [
+      { term: 'plazo', created: '' },
+      { term: 'obra', created: '' },
+    ];
     vi.stubGlobal('fetch', async (path: string) => ({
-      ok: true, status: 200, statusText: 'ok', json: async () => (path.includes('/corpora/1/') ? source : []),
+      ok: true,
+      status: 200,
+      statusText: 'ok',
+      json: async () => (path.includes('/corpora/1/') ? source : []),
     }));
     go('dropped', { side: 'target' });
     render(StepTree);
@@ -171,5 +211,4 @@ describe('StepTree', () => {
     expect(names('Target')).toEqual(['Documents', 'Analysis', 'Terms', 'Dropped words']);
     expect(names('Termbase')).toEqual(['Terms & translations']);
   });
-
 });

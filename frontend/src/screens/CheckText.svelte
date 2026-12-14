@@ -18,7 +18,9 @@
   let error = $state('');
 
   const corpus = $derived(corpusStore.current);
-  const what = $derived(corpus ? t(sideOf(corpus) === 'target' ? 'chk.draft' : 'chk.source', { lang: corpus.lang }) : '');
+  const what = $derived(
+    corpus ? t(sideOf(corpus) === 'target' ? 'chk.draft' : 'chk.source', { lang: corpus.lang }) : '',
+  );
 
   async function run(): Promise<void> {
     if (!corpus) return;
@@ -49,12 +51,7 @@
     </Toolbar>
     <div class="body">
       <p class="intro">{t('chk.intro')}</p>
-      <textarea
-        rows="5"
-        bind:value={text}
-        aria-label={t('chk.text')}
-        placeholder={t('chk.placeholder')}
-      ></textarea>
+      <textarea rows="5" bind:value={text} aria-label={t('chk.text')} placeholder={t('chk.placeholder')}></textarea>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       {#if result}
         <p class="summary" aria-live="polite">

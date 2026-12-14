@@ -109,14 +109,18 @@
   <p class="muted small">{t('lemma.none', { name })}</p>
 {/if}
 <form class="addrow" onsubmit={add}>
-  <Field label={t('lemma.form')}><input bind:value={form} maxlength="80" placeholder="petates" autocomplete="off" /></Field>
+  <Field label={t('lemma.form')}>
+    <input bind:value={form} maxlength="80" placeholder="petates" autocomplete="off" />
+  </Field>
   <Field label={t('lemma.pos')}>
     <select bind:value={upos}>
       <option value="">{t('lemma.anyPos')}</option>
       {#each UPOS as p (p)}<option value={p}>{p}</option>{/each}
     </select>
   </Field>
-  <Field label={t('lemma.lemma')}><input bind:value={lemma} maxlength="80" placeholder="petate" autocomplete="off" /></Field>
+  <Field label={t('lemma.lemma')}>
+    <input bind:value={lemma} maxlength="80" placeholder="petate" autocomplete="off" />
+  </Field>
   <Button type="submit" variant="primary" disabled={busy || !form.trim() || !lemma.trim()}>{t('lemma.add')}</Button>
 </form>
 

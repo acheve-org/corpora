@@ -14,10 +14,12 @@ import { project } from './fixtures';
 const RESULT: RelatedResult = {
   query: 'gato',
   sources: { corpus: { trained: true, known: true, small: true, tokens: 5200, vocabulary: 310 } },
-  related: { corpus: [
-    { item: 'perro', pos: 'NOUN', similarity: 0.93, freq: 120 },
-    { item: 'caballo', pos: 'NOUN', similarity: 0.88, freq: 80 },
-  ] },
+  related: {
+    corpus: [
+      { item: 'perro', pos: 'NOUN', similarity: 0.93, freq: 120 },
+      { item: 'caballo', pos: 'NOUN', similarity: 0.88, freq: 80 },
+    ],
+  },
 };
 
 let calls: string[];
@@ -28,21 +30,29 @@ beforeEach(() => {
   calls = [];
   reply = RESULT;
   stop = [];
-  corpusStore.list = [{ id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never];
+  corpusStore.list = [
+    { id: 1, name: 'ES', lang: 'es', project_id: 7, is_reference: 0, role: 'source', docs: 2, tokens: 10 } as never,
+  ];
   projectStore.list = [project()];
   corpusStore.currentId = 1;
   corpusStore.loaded = true;
   messages.clear();
   termStore.open = false;
-  go('related');                                   // (no options left over from another test: they would auto-run)
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    calls.push(String(url));
-    const body = String(url).endsWith('/facets') ? { tags: [], text_types: [], date_min: '', date_max: '' }
-      : String(url).endsWith('/scope') ? { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 }
-      : String(url).endsWith('/rejections') ? stop
-      : reply;
-    return { ok: true, status: 200, statusText: 'OK', json: async () => body } as Response;
-  }));
+  go('related'); // (no options left over from another test: they would auto-run)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      calls.push(String(url));
+      const body = String(url).endsWith('/facets')
+        ? { tags: [], text_types: [], date_min: '', date_max: '' }
+        : String(url).endsWith('/scope')
+          ? { filtered: false, docs: 2, words: 10, total_docs: 2, total_words: 10 }
+          : String(url).endsWith('/rejections')
+            ? stop
+            : reply;
+      return { ok: true, status: 200, statusText: 'OK', json: async () => body } as Response;
+    }),
+  );
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,7 +66,9 @@ const find = () => fireEvent.click(screen.getByRole('button', { name: 'Find' }))
 
 describe('Related', () => {
   it('on the Target side each word can go to Target terms or become a candidate translation', async () => {
-    corpusStore.list = [{ id: 1, name: 'IT', lang: 'it', project_id: 7, is_reference: 0, role: 'target', docs: 2, tokens: 10 } as never];
+    corpusStore.list = [
+      { id: 1, name: 'IT', lang: 'it', project_id: 7, is_reference: 0, role: 'target', docs: 2, tokens: 10 } as never,
+    ];
     localStorage.clear();
     candidateFor.open = false;
     render(Related);
@@ -66,7 +78,9 @@ describe('Related', () => {
     await fireEvent.click(within(row).getByRole('button', { name: 'Add as candidate for…' }));
     expect(candidateFor).toMatchObject({ open: true, word: 'perro' });
     await fireEvent.click(within(row).getByRole('button', { name: '→ Terms' }));
-    expect(targetWords(7, 'it')).toMatchObject([{ item: 'perro', origin: 'related', measure: 'similarity', score: 0.93, freq: 120 }]);
+    expect(targetWords(7, 'it')).toMatchObject([
+      { item: 'perro', origin: 'related', measure: 'similarity', score: 0.93, freq: 120 },
+    ]);
   });
 
   it('asks for a word first', async () => {
@@ -108,8 +122,20 @@ describe('Related', () => {
   it('explains an empty source instead of showing an empty table', async () => {
     reply = {
       query: 'gato',
-      sources: { corpus: { trained: true, known: false, small: false, reason: '“gato” is too rare in this corpus to have a vector' },
-                 model: { available: false, name: 'es_core_news_sm', known: false, reason: 'The spaCy model in use has no word vectors (use the md or lg model)' } },
+      sources: {
+        corpus: {
+          trained: true,
+          known: false,
+          small: false,
+          reason: '“gato” is too rare in this corpus to have a vector',
+        },
+        model: {
+          available: false,
+          name: 'es_core_news_sm',
+          known: false,
+          reason: 'The spaCy model in use has no word vectors (use the md or lg model)',
+        },
+      },
       related: { corpus: [], model: [] },
     };
     render(Related);
@@ -130,7 +156,9 @@ describe('Related', () => {
     await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
     await fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'model' } });
     await find();
-    expect(await screen.findByText('Vectors of the spaCy model es_core_news_lg (general language).')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Vectors of the spaCy model es_core_news_lg (general language).'),
+    ).toBeInTheDocument();
     const row = within(screen.getAllByRole('row').filter((r) => r.classList.contains('body'))[0]);
     expect(row.getByText('perro')).toBeInTheDocument();
   });
@@ -139,10 +167,19 @@ describe('Related', () => {
     stop = [{ term: 'perro', created: '' }];
     reply = {
       query: 'gato',
-      sources: { corpus: { trained: true, known: true, small: false }, model: { available: true, name: 'm', known: true } },
+      sources: {
+        corpus: { trained: true, known: true, small: false },
+        model: { available: true, name: 'm', known: true },
+      },
       related: {
-        corpus: [{ item: 'Perro', pos: 'NOUN', similarity: 0.9, freq: 3 }, { item: 'caballo', pos: 'NOUN', similarity: 0.8, freq: 2 }],
-        model: [{ item: 'perro', pos: '', similarity: 0.7, freq: null }, { item: 'lince', pos: '', similarity: 0.6, freq: null }],
+        corpus: [
+          { item: 'Perro', pos: 'NOUN', similarity: 0.9, freq: 3 },
+          { item: 'caballo', pos: 'NOUN', similarity: 0.8, freq: 2 },
+        ],
+        model: [
+          { item: 'perro', pos: '', similarity: 0.7, freq: null },
+          { item: 'lince', pos: '', similarity: 0.6, freq: null },
+        ],
       },
     };
     render(Related);
@@ -157,10 +194,18 @@ describe('Related', () => {
   it('says so, and shows every word, when the stop list cannot be loaded', async () => {
     corpusStore.list = [{ ...corpusStore.list[0], id: 4 }];
     corpusStore.currentId = 4;
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const down = String(url).endsWith('/rejections');
-      return { ok: !down, status: down ? 500 : 200, statusText: 'x', json: async () => (down ? {} : reply) } as Response;
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const down = String(url).endsWith('/rejections');
+        return {
+          ok: !down,
+          status: down ? 500 : 200,
+          statusText: 'x',
+          json: async () => (down ? {} : reply),
+        } as Response;
+      }),
+    );
     render(Related);
     await fireEvent.input(screen.getByLabelText('Word (lemma)'), { target: { value: 'gato' } });
     await find();

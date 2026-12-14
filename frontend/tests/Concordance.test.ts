@@ -19,8 +19,14 @@ import { project } from './fixtures';
 
 // The two sides of project 7: corpus 1 is the source side, corpus 2 the target side.
 const corpus = (id: number) => ({
-  id, name: `C${id}`, lang: 'es', project_id: 7, is_reference: 0, role: id === 2 ? 'target' as const : 'source' as const,
-  docs: 2, tokens: 100,
+  id,
+  name: `C${id}`,
+  lang: 'es',
+  project_id: 7,
+  is_reference: 0,
+  role: id === 2 ? ('target' as const) : ('source' as const),
+  docs: 2,
+  tokens: 100,
 });
 
 const line = (i: number, over: Partial<ConcLine> = {}): ConcLine => ({
@@ -33,7 +39,13 @@ const line = (i: number, over: Partial<ConcLine> = {}): ConcLine => ({
   ...over,
 });
 
-interface Call { method: string; url: string; path: string; params: URLSearchParams; body?: unknown }
+interface Call {
+  method: string;
+  url: string;
+  path: string;
+  params: URLSearchParams;
+  body?: unknown;
+}
 let calls: Call[];
 let conc: { status: number; body: unknown };
 let bi: { status: number; body: unknown };
@@ -59,7 +71,10 @@ function selectText(el: Element) {
 }
 
 const res = (status: number, body: unknown) => ({
-  ok: status < 400, status, statusText: 'x', json: async () => body,
+  ok: status < 400,
+  status,
+  statusText: 'x',
+  json: async () => body,
 });
 
 beforeEach(() => {
@@ -80,38 +95,58 @@ beforeEach(() => {
   candidateFor.open = false;
   go('concordance');
   setPlatform('other');
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    calls.push({
-      method, url, path: u.pathname, params: u.searchParams,
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
-    });
-    const p = u.pathname;
-    if (p === '/api/corpora') return res(200, corpusStore.list);
-    if (p.endsWith('/concordance')) {
-      const q = u.searchParams.get('q') ?? '';
-      if (gate && (gateQ === null || gateQ === q)) await gate;
-      return q in byQ ? res(200, byQ[q]) : res(conc.status, conc.body);
-    }
-    if (p.endsWith('/context')) {
-      return res(200, {
-        document: { id: 1, corpus_id: 1, title: 'doc1', source: 'https://x.org/a', kind: 'url', author: 'Ana',
-          date: '2024-05', text_type: 'contract', tags: ['law', 'lease'], tokens: 9, aligned: false },
-        blocks: [{ n: 0, text: 'Una casa grande.', hit: true, pair: '', marks: [{ start: 4, end: 8 }] }],
-        more_before: false, more_after: false,
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      calls.push({
+        method,
+        url,
+        path: u.pathname,
+        params: u.searchParams,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
-    }
-    if (p.endsWith('/bilingual')) return res(bi.status, bi.body);
-    if (p.endsWith('/parallel')) return res(200, { documents: corpusStore.aligned ? 1 : 0, segments: 0, partners: [] });
-    if (p.endsWith('/facets')) return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
-    if (p.endsWith('/scope')) return res(200, { filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
-    if (p.endsWith('/examples')) return res(200, []);
-    if (p === '/api/projects') return res(200, []);
-    if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-    if (p === '/api/terms' && method === 'POST') return res(201, { id: 9 });
-    return res(404, { detail: 'nope' });
-  }));
+      const p = u.pathname;
+      if (p === '/api/corpora') return res(200, corpusStore.list);
+      if (p.endsWith('/concordance')) {
+        const q = u.searchParams.get('q') ?? '';
+        if (gate && (gateQ === null || gateQ === q)) await gate;
+        return q in byQ ? res(200, byQ[q]) : res(conc.status, conc.body);
+      }
+      if (p.endsWith('/context')) {
+        return res(200, {
+          document: {
+            id: 1,
+            corpus_id: 1,
+            title: 'doc1',
+            source: 'https://x.org/a',
+            kind: 'url',
+            author: 'Ana',
+            date: '2024-05',
+            text_type: 'contract',
+            tags: ['law', 'lease'],
+            tokens: 9,
+            aligned: false,
+          },
+          blocks: [{ n: 0, text: 'Una casa grande.', hit: true, pair: '', marks: [{ start: 4, end: 8 }] }],
+          more_before: false,
+          more_after: false,
+        });
+      }
+      if (p.endsWith('/bilingual')) return res(bi.status, bi.body);
+      if (p.endsWith('/parallel'))
+        return res(200, { documents: corpusStore.aligned ? 1 : 0, segments: 0, partners: [] });
+      if (p.endsWith('/facets')) return res(200, { tags: [], text_types: [], date_min: '', date_max: '' });
+      if (p.endsWith('/scope'))
+        return res(200, { filtered: false, docs: 2, words: 100, total_docs: 2, total_words: 100 });
+      if (p.endsWith('/examples')) return res(200, []);
+      if (p === '/api/projects') return res(200, []);
+      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      if (p === '/api/terms' && method === 'POST') return res(201, { id: 9 });
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -196,7 +231,10 @@ describe('Concordance', () => {
     const p = searches()[0].params;
     expect(p.get('q')).toBe('contrat*');
     expect([p.get('case_sensitive'), p.get('any_order'), p.get('limit'), p.get('sort')]).toEqual([
-      'true', 'true', '100', 'r2',
+      'true',
+      'true',
+      '100',
+      'r2',
     ]);
     const seed = p.get('sample');
     expect(Number(seed)).toBeGreaterThan(0);
@@ -211,15 +249,22 @@ describe('Concordance', () => {
   it('narrows the loaded lines by left and right context without a new request', async () => {
     conc.body = {
       total: 3,
-      lines: [line(1, { left: 'el gran', right: 'nuevo' }), line(2, { left: 'la pequeña', right: 'viejo' }),
-        line(3, { left: 'el GRAN', right: 'viejo' })],
+      lines: [
+        line(1, { left: 'el gran', right: 'nuevo' }),
+        line(2, { left: 'la pequeña', right: 'viejo' }),
+        line(3, { left: 'el GRAN', right: 'viejo' }),
+      ],
     };
     render(Concordance);
     await search('casa');
     expect(bodyRows()).toHaveLength(3);
-    await fireEvent.input(screen.getByRole('searchbox', { name: 'Left context contains' }), { target: { value: 'gran' } });
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Left context contains' }), {
+      target: { value: 'gran' },
+    });
     expect(bodyRows()).toHaveLength(2);
-    await fireEvent.input(screen.getByRole('searchbox', { name: 'Right context contains' }), { target: { value: 'VIEJO' } });
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Right context contains' }), {
+      target: { value: 'VIEJO' },
+    });
     expect(bodyRows()).toHaveLength(1);
     expect(screen.getByText('(1 match the filters)')).toBeInTheDocument();
     expect(searches()).toHaveLength(1);
@@ -246,7 +291,9 @@ describe('Concordance', () => {
     await fireEvent.click(bodyRows()[0]);
     await fireEvent.click(screen.getByRole('button', { name: 'Open document' }));
     await waitFor(() => expect(document.querySelector('dialog')).toHaveAttribute('open'));
-    await waitFor(() => expect(calls.filter((x) => x.path.endsWith('/context')).some((x) => x.params.get('radius') === '3')).toBe(true));
+    await waitFor(() =>
+      expect(calls.filter((x) => x.path.endsWith('/context')).some((x) => x.params.get('radius') === '3')).toBe(true),
+    );
   });
 
   it('renders results in order with the node highlighted and counts', async () => {
@@ -385,8 +432,13 @@ describe('Concordance', () => {
     await waitFor(() => expect(dlg).not.toHaveAttribute('open'));
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/terms');
     expect(post?.body).toMatchObject({
-      src_term: 'casa', tgt_term: 'casa', status: 'candidate',
-      context: 'left 1 casa right 1', context_source: 'doc1', origin: 'concordance', project_id: 7,
+      src_term: 'casa',
+      tgt_term: 'casa',
+      status: 'candidate',
+      context: 'left 1 casa right 1',
+      context_source: 'doc1',
+      origin: 'concordance',
+      project_id: 7,
     });
     // The server fills the pair from the project.
     expect(post?.body).not.toHaveProperty('src_lang');

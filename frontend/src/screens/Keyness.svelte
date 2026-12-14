@@ -41,9 +41,7 @@
   let rows = $state.raw<KeynessRow[]>([]);
   let result = $state.raw<Result | null>(null);
   let shownDir = $state('over');
-  const shown = $derived(
-    shownDir === 'under' ? rows.filter((r) => r.ll < 0) : rows,
-  );
+  const shown = $derived(shownDir === 'under' ? rows.filter((r) => r.ll < 0) : rows);
 
   const runner = useRunner({
     reset: () => {
@@ -88,7 +86,9 @@
     { key: 'ref_freq', label: t('ex.col.refFreq'), hint: t('colhelp.refFreq'), num: true },
     { key: 'per_million', label: t('ex.col.perM'), hint: t('colhelp.perMillion'), num: true },
     { key: 'ref_per_million', label: t('ex.col.refPerM'), hint: t('colhelp.refPerM'), num: true },
-    ...(shownDir === 'over' ? [] : [{ key: 'direction', label: t('ex.col.direction'), hint: t('colhelp.direction'), width: '6rem' }]),
+    ...(shownDir === 'over'
+      ? []
+      : [{ key: 'direction', label: t('ex.col.direction'), hint: t('colhelp.direction'), width: '6rem' }]),
   ]);
 
   async function loadRefs(): Promise<void> {
@@ -114,12 +114,13 @@
     runner.exec(
       (id) => get<KeynessRow[]>(`/api/corpora/${id}/keyness`, params),
       (r, id) => {
-        rows = runDir === 'over'
+        rows =
+          runDir === 'over'
             ? r
-            : r.map((x) => ({
+            : (r.map((x) => ({
                 ...x,
                 direction: t(x.direction === 'under' ? 'ex.ky.dir.under' : 'ex.ky.dir.over'),
-              })) as unknown as KeynessRow[];
+              })) as unknown as KeynessRow[]);
         shownDir = runDir;
         result = { path: `/api/corpora/${id}/keyness`, params };
         keynessMemo.last = memo;
@@ -133,7 +134,13 @@
   });
 </script>
 
-<ExploreScreen label={t('ex.ky.toolbar')} runLabel={t('ex.run.compare')} onrun={run} pending={!result && runner.idle} {csvHref}>
+<ExploreScreen
+  label={t('ex.ky.toolbar')}
+  runLabel={t('ex.run.compare')}
+  onrun={run}
+  pending={!result && runner.idle}
+  {csvHref}
+>
   {#snippet fields()}
     <Field label={t('ex.ky.ref')}><Select label={t('ex.ky.ref')} bind:value={ref} options={refOptions} /></Field>
     <Field label={t('ex.minFreq')}><input type="number" min="1" bind:value={minFreq} /></Field>

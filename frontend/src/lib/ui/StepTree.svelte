@@ -81,7 +81,8 @@
               aria-current={isPage(area) ? 'page' : undefined}
               data-opens={isAnalysis(area) && area !== here ? '' : undefined}
             >
-              {t(LABELS[area])} {#if n !== null}<span class="count">{n}</span>{/if}
+              {t(LABELS[area])}
+              {#if n !== null}<span class="count">{n}</span>{/if}
             </a>
             {#if isAnalysis(area) && area === here}
               <ul class="tools">
@@ -89,8 +90,10 @@
                   <li>
                     <a
                       href={tabHref(tool, area === 'target-analysis' ? 'target' : 'source')}
-                      aria-current={route.screen === tool ? 'page' : undefined}>{t('nav.' + tool)}</a
+                      aria-current={route.screen === tool ? 'page' : undefined}
                     >
+                      {t('nav.' + tool)}
+                    </a>
                   </li>
                 {/each}
               </ul>

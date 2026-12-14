@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fromProposal, mergeNext, removeLink, report, splitLink, type AlignLink } from '../src/lib/align';
 
-const link = (src: string[], tgt: string[], low = false): AlignLink => ({ src, tgt, confidence: low ? 0.05 : 0.9, low, edited: false });
+const link = (src: string[], tgt: string[], low = false): AlignLink => ({
+  src,
+  tgt,
+  confidence: low ? 0.05 : 0.9,
+  low,
+  edited: false,
+});
 
 describe('alignment editing', () => {
   const base = [link(['a'], ['A']), link(['b', 'c'], ['B'], true), link(['d'], [])];
@@ -22,7 +28,10 @@ describe('alignment editing', () => {
   it('splits a link at a source and a target position', () => {
     const out = splitLink(base, 1, 1, 0);
     expect(out.map((l) => [l.src, l.tgt])).toEqual([
-      [['a'], ['A']], [['b'], []], [['c'], ['B']], [['d'], []],
+      [['a'], ['A']],
+      [['b'], []],
+      [['c'], ['B']],
+      [['d'], []],
     ]);
     expect(out[1].edited && out[2].edited).toBe(true);
   });
@@ -37,7 +46,10 @@ describe('alignment editing', () => {
     // (s1 | t1 t2) (s2 | t3) should have been (s1 | t1) (s2 | t2 t3)
     const wrong = [link(['s1'], ['t1', 't2']), link(['s2'], ['t3'])];
     const fixed = splitLink(mergeNext(wrong, 0), 0, 1, 1);
-    expect(fixed.map((l) => [l.src, l.tgt])).toEqual([[['s1'], ['t1']], [['s2'], ['t2', 't3']]]);
+    expect(fixed.map((l) => [l.src, l.tgt])).toEqual([
+      [['s1'], ['t1']],
+      [['s2'], ['t2', 't3']],
+    ]);
   });
 
   it('reports counts by type, low-confidence share and unstorable links; edited links count as reviewed', () => {
@@ -52,7 +64,12 @@ describe('alignment editing', () => {
   });
 
   it('builds links from a proposal', () => {
-    const l = fromProposal({ title: 't', source_lang: 'es', target_lang: 'it', links: [{ src: ['x'], tgt: ['y'], confidence: 1, low: false }] });
+    const l = fromProposal({
+      title: 't',
+      source_lang: 'es',
+      target_lang: 'it',
+      links: [{ src: ['x'], tgt: ['y'], confidence: 1, low: false }],
+    });
     expect(l).toEqual([{ src: ['x'], tgt: ['y'], confidence: 1, low: false, edited: false }]);
   });
 });

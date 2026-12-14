@@ -1,7 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
-  import { go, hrefFor, lastSide, replace, route, sideOfRoute, sideParams, stepHref, type ScreenId } from '../router.svelte';
+  import {
+    go,
+    hrefFor,
+    lastSide,
+    replace,
+    route,
+    sideOfRoute,
+    sideParams,
+    stepHref,
+    type ScreenId,
+  } from '../router.svelte';
   import { ALIGNED_ONLY, SIDED_SCREENS, STEPS, stepOf, stepTabs, type StepId } from '../nav';
   import { corpusStore } from '../corpus.svelte';
   import { loadSession } from '../session.svelte';
@@ -122,7 +132,17 @@
           {#if s.n}
             <span class="n" class:done aria-hidden="true" data-step-n={s.n}>
               {#if done}
-                <svg data-step-done viewBox="0 0 16 16" width="8" height="8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <svg
+                  data-step-done
+                  viewBox="0 0 16 16"
+                  width="8"
+                  height="8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
                   <path d="M3 8.5 6.5 12 13 4.5" />
                 </svg>
               {:else}

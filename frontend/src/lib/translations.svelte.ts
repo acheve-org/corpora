@@ -42,10 +42,16 @@ export const loadProgress = (project: number) =>
 export const loadEntry = (project: number, concept: number) => get<TranslationEntry>(`${base(project)}/${concept}`);
 
 export const compare = async (project: number, candidates: string[]): Promise<CompareRow[]> =>
-  candidates.length ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows : [];
+  candidates.length
+    ? (await post<{ rows: CompareRow[] }>(`/api/projects/${project}/compare`, { candidates })).rows
+    : [];
 
 /** Measures any number of translations, `MAX_CANDIDATES` a request, one request after another. */
-export async function targetHits(project: number, terms: string[], onrows: (rows: CompareRow[]) => void): Promise<void> {
+export async function targetHits(
+  project: number,
+  terms: string[],
+  onrows: (rows: CompareRow[]) => void,
+): Promise<void> {
   for (let i = 0; i < terms.length; i += MAX_CANDIDATES) {
     onrows(await compare(project, terms.slice(i, i + MAX_CANDIDATES)));
   }
@@ -109,8 +115,15 @@ export const candidateLines = (corpus: number, query: string) =>
 
 /** A sentence of the Target corpus containing a counted query, or ''. */
 export const targetExample = async (corpus: number, query: string): Promise<string> =>
-  (await get<{ sentence: string }[]>(`/api/corpora/${corpus}/examples`, { q: query, unit: 'lemma', limit: 1 }))[0]?.sentence ?? '';
+  (await get<{ sentence: string }[]>(`/api/corpora/${corpus}/examples`, { q: query, unit: 'lemma', limit: 1 }))[0]
+    ?.sentence ?? '';
 
 /** The i18n key of a domain verdict. */
 export const verdictKey = (d: DomainVerdict): string =>
-  ({ domain: 'tr.verdict.domain', general: 'tr.verdict.general', 'not found': 'tr.verdict.notFound', 'no base corpus': 'tr.verdict.noBase', 'not counted': 'tr.verdict.notCounted' })[d];
+  ({
+    domain: 'tr.verdict.domain',
+    general: 'tr.verdict.general',
+    'not found': 'tr.verdict.notFound',
+    'no base corpus': 'tr.verdict.noBase',
+    'not counted': 'tr.verdict.notCounted',
+  })[d];

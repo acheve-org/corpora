@@ -10,7 +10,8 @@
   let { project, row, measure }: { project: Project; row: TranslationRow; measure: CompareRow | undefined } = $props();
 
   const stored = $derived(
-    row.uses.flatMap((u) => u.concept.rows).find((r) => r.tgt_context && r.tgt_term.toLowerCase() === row.key)?.tgt_context ?? '',
+    row.uses.flatMap((u) => u.concept.rows).find((r) => r.tgt_context && r.tgt_term.toLowerCase() === row.key)
+      ?.tgt_context ?? '',
   );
   // What to look for, as a value: measuring again gives a new `measure` that usually says the same.
   const query = $derived(!stored && measure && measure.hits > 0 ? measure.base_form : '');

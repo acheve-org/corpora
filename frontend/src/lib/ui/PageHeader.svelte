@@ -12,9 +12,7 @@
   const stepId = $derived(stepOf(route.screen, sideOfRoute(route.params)));
   const back = $derived(BACK_LINKS[route.screen]);
   // The documents screen is the Target side's *Documents* in step 2 (as in the rail's tree); step 1 keeps *Sources*.
-  const title = $derived(
-    route.screen === 'sources' && stepId === 'termbase' ? 'nav.documents' : 'nav.' + route.screen,
-  );
+  const title = $derived(route.screen === 'sources' && stepId === 'termbase' ? 'nav.documents' : 'nav.' + route.screen);
   // Adding documents looks the same on both sides: say which side, and its language, they go to.
   const adding = $derived.by(() => {
     if (route.screen !== 'sources-add') return null;

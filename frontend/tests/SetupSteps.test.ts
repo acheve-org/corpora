@@ -6,7 +6,10 @@ import type { SetupStep } from '../src/lib/setup.svelte';
 import SetupSteps from '../src/lib/ui/SetupSteps.svelte';
 
 async function setLanguages(l: Record<string, string>) {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => l })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, status: 200, statusText: 'OK', json: async () => l })),
+  );
   await loadLanguageNames();
 }
 
@@ -64,7 +67,9 @@ describe('SetupSteps', () => {
 
   it('every step shows its hint text', () => {
     render(SetupSteps, { props: { step: 'project' } });
-    expect(screen.getByText('Install the language you translate from and the one you translate into.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Install the language you translate from and the one you translate into.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('A project is one translation job, from one language into another.')).toBeInTheDocument();
   });
 

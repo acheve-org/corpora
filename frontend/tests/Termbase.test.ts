@@ -12,17 +12,48 @@ import { __setViewportForTests } from '../src/lib/viewport.svelte';
 import type { JoinResult, Term } from '../src/lib/types';
 import { project } from './fixtures';
 
-const row = (id: number, concept_id: number, src_term: string, tgt_term: string, status = 'candidate', over: Partial<Term> = {}): Term => ({
-  id, concept_id, project_id: 7, project: 'Acme', src_lang: 'es', tgt_lang: 'it', src_term, tgt_term, pos: '', status,
-  domain: '', definition: '', notes: '', context: '', context_source: '', tgt_context: '', origin: 'manual',
-  updated: `2026-01-0${id}`, ...over,
+const row = (
+  id: number,
+  concept_id: number,
+  src_term: string,
+  tgt_term: string,
+  status = 'candidate',
+  over: Partial<Term> = {},
+): Term => ({
+  id,
+  concept_id,
+  project_id: 7,
+  project: 'Acme',
+  src_lang: 'es',
+  tgt_lang: 'it',
+  src_term,
+  tgt_term,
+  pos: '',
+  status,
+  domain: '',
+  definition: '',
+  notes: '',
+  context: '',
+  context_source: '',
+  tgt_context: '',
+  origin: 'manual',
+  updated: `2026-01-0${id}`,
+  ...over,
 });
 const base = () => [
-  row(1, 10, 'vivienda', 'abitazione'), row(2, 10, 'domicilio', 'Abitazione', 'approved'),
-  row(3, 11, 'seguro', 'protezione'), row(4, 12, 'protección', 'protezione', 'approved'), row(5, 13, 'arnés', ''),
+  row(1, 10, 'vivienda', 'abitazione'),
+  row(2, 10, 'domicilio', 'Abitazione', 'approved'),
+  row(3, 11, 'seguro', 'protezione'),
+  row(4, 12, 'protección', 'protezione', 'approved'),
+  row(5, 13, 'arnés', ''),
 ];
 
-interface Call { method: string; path: string; params: URLSearchParams; body?: Record<string, unknown> }
+interface Call {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body?: Record<string, unknown>;
+}
 let calls: Call[];
 let rows: Term[];
 let hits: Record<number, [number, number]>;
@@ -34,12 +65,22 @@ let joined: JoinResult;
 let joinGate: Promise<void> | null;
 
 const res = (status: number, body: unknown) => ({
-  ok: status < 400, status, statusText: 'x', json: async () => body,
+  ok: status < 400,
+  status,
+  statusText: 'x',
+  json: async () => body,
 });
 
 // Corpora 1 and 2 are the source and target sides of project 7; corpus 3 is the source side of project 8.
 const corpus = (id: number, project_id: number, role: 'source' | 'target' = 'source') => ({
-  id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id, is_reference: 0, role, docs: 1, tokens: 10,
+  id,
+  name: `C${id}`,
+  lang: role === 'source' ? 'es' : 'it',
+  project_id,
+  is_reference: 0,
+  role,
+  docs: 1,
+  tokens: 10,
 });
 
 beforeEach(() => {
@@ -52,7 +93,9 @@ beforeEach(() => {
   entryExample = '';
   joinGate = null;
   joined = {
-    concept_id: 10, added_id: null, clashes: [{ translation: 'abitazione', status: 'approved' }],
+    concept_id: 10,
+    added_id: null,
+    clashes: [{ translation: 'abitazione', status: 'approved' }],
     undo: [{ id: 3, concept_id: 11, status: 'candidate', joined_status: 'approved' }],
   };
   corpusStore.list = [corpus(1, 7), corpus(2, 7, 'target'), corpus(3, 8)];
@@ -62,34 +105,52 @@ beforeEach(() => {
   messages.clear();
   termStore.open = false;
   go('termbase');
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const u = new URL(url, 'http://x');
-    calls.push({ method, path: u.pathname, params: u.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    const p = u.pathname;
-    if (p === '/api/terms' && method === 'GET') {
-      // The answer is the one of the moment of the request, whenever it arrives.
-      const answer = res(listStatus, listStatus < 400 ? (u.searchParams.get('project') === '7' ? rows : []) : { detail: 'boom' });
-      if (gate) await gate;
-      return answer;
-    }
-    if (/^\/api\/projects\/\d+\/translations$/.test(p)) {
-      const items = Object.entries(hits).map(([id, [h, d]]) => ({ concept_id: Number(id), source_hits: h, source_docs: d }));
-      return res(200, { settled: 2, total: 4, items });
-    }
-    if (/^\/api\/projects\/7\/translations\/\d+$/.test(p)) return res(200, { entry: { example: entryExample }, candidates: [] });
-    if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
-    if (p === '/api/terms' && method === 'PATCH') return res(patchStatus, patchStatus < 400 ? { updated: 3 } : { detail: 'refused' });
-    if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
-    if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-    if (p === '/api/projects/7/compare') return res(200, { rows: [] });
-    if (/^\/api\/projects\/7\/translations\/\d+\/join$/.test(p)) {
-      if (joinGate) await joinGate;
-      return res(200, joined);
-    }
-    if (p === '/api/projects/7/translations/restore') return { ok: true, status: 204, statusText: '', json: async () => null };
-    return res(404, { detail: 'nope' });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const u = new URL(url, 'http://x');
+      calls.push({
+        method,
+        path: u.pathname,
+        params: u.searchParams,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      const p = u.pathname;
+      if (p === '/api/terms' && method === 'GET') {
+        // The answer is the one of the moment of the request, whenever it arrives.
+        const answer = res(
+          listStatus,
+          listStatus < 400 ? (u.searchParams.get('project') === '7' ? rows : []) : { detail: 'boom' },
+        );
+        if (gate) await gate;
+        return answer;
+      }
+      if (/^\/api\/projects\/\d+\/translations$/.test(p)) {
+        const items = Object.entries(hits).map(([id, [h, d]]) => ({
+          concept_id: Number(id),
+          source_hits: h,
+          source_docs: d,
+        }));
+        return res(200, { settled: 2, total: 4, items });
+      }
+      if (/^\/api\/projects\/7\/translations\/\d+$/.test(p))
+        return res(200, { entry: { example: entryExample }, candidates: [] });
+      if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
+      if (p === '/api/terms' && method === 'PATCH')
+        return res(patchStatus, patchStatus < 400 ? { updated: 3 } : { detail: 'refused' });
+      if (p === '/api/terms/delete' && method === 'POST') return res(200, { deleted: 2 });
+      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+      if (p === '/api/projects/7/compare') return res(200, { rows: [] });
+      if (/^\/api\/projects\/7\/translations\/\d+\/join$/.test(p)) {
+        if (joinGate) await joinGate;
+        return res(200, joined);
+      }
+      if (p === '/api/projects/7/translations/restore')
+        return { ok: true, status: 204, statusText: '', json: async () => null };
+      return res(404, { detail: 'nope' });
+    }),
+  );
 });
 
 afterEach(() => {
@@ -181,7 +242,11 @@ describe('Termbase: the list', () => {
   it('filters by domain, part of speech and date', async () => {
     rows[2] = { ...rows[2], domain: 'climbing', pos: 'noun', updated: '2026-03-01' };
     await mount();
-    for (const [label, value] of [['Domain', 'climbing'], ['Part of speech', 'noun'], ['Modified since', '2026-02-01']]) {
+    for (const [label, value] of [
+      ['Domain', 'climbing'],
+      ['Part of speech', 'noun'],
+      ['Modified since', '2026-02-01'],
+    ]) {
       const field = screen.getByLabelText(label);
       await fireEvent.input(field, { target: { value } });
       await fireEvent.change(field);
@@ -266,7 +331,12 @@ describe('Termbase: the list', () => {
   it('export links carry the format, the project and the approved-only flag', async () => {
     await mount();
     const href = (name: string) => new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://x');
-    for (const [name, fmt] of [['TBX (ISO 2019)', 'tbx'], ['TBX 2008 (most CAT tools)', 'tbx2'], ['Excel', 'xlsx'], ['CSV', 'csv']]) {
+    for (const [name, fmt] of [
+      ['TBX (ISO 2019)', 'tbx'],
+      ['TBX 2008 (most CAT tools)', 'tbx2'],
+      ['Excel', 'xlsx'],
+      ['CSV', 'csv'],
+    ]) {
       const u = href(name);
       expect(u.pathname).toBe('/api/terms/export');
       expect(u.searchParams.get('format')).toBe(fmt);
@@ -414,7 +484,11 @@ describe('Termbase: bulk actions', () => {
     expect(writes()).toHaveLength(0);
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]).toMatchObject({ method: 'PATCH', path: '/api/terms', body: { ids: [1, 2, 3, 6], status: 'approved' } });
+    expect(writes()[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/api/terms',
+      body: { ids: [1, 2, 3, 6], status: 'approved' },
+    });
     await waitFor(() => expect(messages.current?.text).toBe('3 entries updated.'));
     expect(listCalls()).toHaveLength(2);
   });
@@ -587,15 +661,31 @@ describe('Termbase: Edit details', () => {
 describe('Term dialog data', () => {
   it('saves gender, number and notes, and joins the concept when adding a synonym', async () => {
     calls.length = 0;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET';
-      calls.push({ method, path: new URL(url, 'http://x').pathname, params: new URL(url, 'http://x').searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-      return res(201, { id: 9, concept_id: 5 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        calls.push({
+          method,
+          path: new URL(url, 'http://x').pathname,
+          params: new URL(url, 'http://x').searchParams,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+        return res(201, { id: 9, concept_id: 5 });
+      }),
+    );
     render(TermDialog);
     const { openTerm } = await import('../src/lib/term.svelte');
-    openTerm({ source: 'domicilio', target: 'abitazione', conceptId: 5, projectId: 7, srcLang: 'es', tgtLang: 'it', status: 'approved' });
+    openTerm({
+      source: 'domicilio',
+      target: 'abitazione',
+      conceptId: 5,
+      projectId: 7,
+      srcLang: 'es',
+      tgtLang: 'it',
+      status: 'approved',
+    });
     await screen.findByRole('dialog');
     await fireEvent.change(screen.getByLabelText('Gender (source)'), { target: { value: 'masculine' } });
     await fireEvent.change(screen.getByLabelText('Number (target)'), { target: { value: 'plural' } });
@@ -603,20 +693,33 @@ describe('Term dialog data', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/terms')).toBe(true));
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
-      src_term: 'domicilio', tgt_term: 'abitazione', concept_id: 5, project_id: 7,
-      src_gender: 'masculine', tgt_number: 'plural', tgt_note: 'Più formale.',
+      src_term: 'domicilio',
+      tgt_term: 'abitazione',
+      concept_id: 5,
+      project_id: 7,
+      src_gender: 'masculine',
+      tgt_number: 'plural',
+      tgt_note: 'Più formale.',
     });
     expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('src_lang');
   });
 
   it('adding a term offers an empty target example and posts it', async () => {
     calls.length = 0;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET';
-      calls.push({ method, path: new URL(url, 'http://x').pathname, params: new URL(url, 'http://x').searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-      return res(201, { id: 9, concept_id: 5 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        calls.push({
+          method,
+          path: new URL(url, 'http://x').pathname,
+          params: new URL(url, 'http://x').searchParams,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (url === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+        return res(201, { id: 9, concept_id: 5 });
+      }),
+    );
     render(TermDialog);
     const { openTerm } = await import('../src/lib/term.svelte');
     openTerm({ source: 'domicilio', target: 'abitazione', conceptId: 5, projectId: 7, srcLang: 'es', tgtLang: 'it' });
@@ -637,14 +740,17 @@ describe('Translate now', () => {
 
   it('saving a new term says Translate now, linking to its panel; an edit has no action', async () => {
     projectStore.list = [project({ id: 7 })];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET';
-      const p = new URL(url, 'http://x').pathname;
-      if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
-      if (p === '/api/terms' && method === 'POST') return res(201, { id: 9, concept_id: 42 });
-      if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
-      return res(200, []);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        const p = new URL(url, 'http://x').pathname;
+        if (p === '/api/languages') return res(200, { es: 'Spanish', it: 'Italian' });
+        if (p === '/api/terms' && method === 'POST') return res(201, { id: 9, concept_id: 42 });
+        if (/^\/api\/terms\/\d+$/.test(p) && method === 'PATCH') return res(200, { ok: true });
+        return res(200, []);
+      }),
+    );
     render(TermDialog);
     const { openTerm } = await import('../src/lib/term.svelte');
     openTerm({ source: 'plazo', origin: 'frequency' });
@@ -663,7 +769,6 @@ describe('Translate now', () => {
     await waitFor(() => expect(messages.current?.kind).toBe('ok'));
     expect(messages.current?.action).toBeUndefined();
   });
-
 });
 
 describe('Termbase: synonyms', () => {
@@ -683,9 +788,13 @@ describe('Termbase: synonyms', () => {
     await tickTerm('vivienda'); // ticked second, listed first
     await fireEvent.click(markSynonyms()!);
     await waitFor(() => expect(notice()).toBeInTheDocument());
-    expect(writes()).toEqual([expect.objectContaining({
-      method: 'POST', path: '/api/projects/7/translations/10/join', body: { concept_ids: [11] },
-    })]);
+    expect(writes()).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/projects/7/translations/10/join',
+        body: { concept_ids: [11] },
+      }),
+    ]);
     expect(screen.getByText('abitazione is now approved')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Bulk actions' })).toBeNull();
     expect(listCalls()).toHaveLength(2);
@@ -708,7 +817,9 @@ describe('Termbase: synonyms', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(notice()).toBeNull());
     expect(writes().at(-1)).toMatchObject({
-      method: 'POST', path: '/api/projects/7/translations/restore', body: { rows: joined.undo },
+      method: 'POST',
+      path: '/api/projects/7/translations/restore',
+      body: { rows: joined.undo },
     });
     await waitFor(() => expect(listCalls()).toHaveLength(3));
   });
@@ -740,9 +851,12 @@ describe('Termbase: synonyms', () => {
     joined = { ...joined, concept_id: 11 };
     await fireEvent.click(same);
     await waitFor(() => expect(notice()).toBeInTheDocument());
-    expect(writes()).toEqual([expect.objectContaining({
-      path: '/api/projects/7/translations/11/join', body: { concept_ids: [12] },
-    })]);
+    expect(writes()).toEqual([
+      expect.objectContaining({
+        path: '/api/projects/7/translations/11/join',
+        body: { concept_ids: [12] },
+      }),
+    ]);
     expect(route.params.concept).toBe('11');
   });
 

@@ -11,22 +11,39 @@ import type { Corpus } from '../src/lib/types';
 import { project } from './fixtures';
 
 const corpus = (id: number, name: string, project_id: number | null, role: Corpus['role'], lang = 'es'): Corpus => ({
-  id, name, lang, project_id, is_reference: role ? 0 : 1, role, docs: 1, tokens: 1,
+  id,
+  name,
+  lang,
+  project_id,
+  is_reference: role ? 0 : 1,
+  role,
+  docs: 1,
+  tokens: 1,
 });
 
 beforeEach(async () => {
-  vi.stubGlobal('fetch', vi.fn(async (u: string) => ({
-    ok: true, status: 200, statusText: 'OK',
-    json: async () => (String(u).includes('/parallel') ? { documents: 0, segments: 0, partners: [] } : { es: 'Spanish', it: 'Italian' }),
-  })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (u: string) => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () =>
+        String(u).includes('/parallel')
+          ? { documents: 0, segments: 0, partners: [] }
+          : { es: 'Spanish', it: 'Italian' },
+    })),
+  );
   await loadLanguageNames();
   projectStore.list = [
     project({ id: 7, name: 'Acme', source_corpus_id: 1, target_corpus_id: 2 }),
     project({ id: 8, name: 'Bolt', source_corpus_id: 3, target_corpus_id: 4 }),
   ];
   corpusStore.list = [
-    corpus(1, 'Acme · source', 7, 'source'), corpus(2, 'Acme · target', 7, 'target', 'it'),
-    corpus(3, 'Bolt · source', 8, 'source'), corpus(4, 'Bolt · target', 8, 'target', 'it'),
+    corpus(1, 'Acme · source', 7, 'source'),
+    corpus(2, 'Acme · target', 7, 'target', 'it'),
+    corpus(3, 'Bolt · source', 8, 'source'),
+    corpus(4, 'Bolt · target', 8, 'target', 'it'),
     corpus(5, 'RefCorpus', null, null),
   ];
   corpusStore.currentId = 1;
@@ -52,7 +69,7 @@ describe('ContextHeader', () => {
     expect(group).not.toHaveTextContent('Acme · source');
   });
 
-  it('has no side switch: it lives in step 2\'s tab row', () => {
+  it("has no side switch: it lives in step 2's tab row", () => {
     render(ContextHeader);
     expect(screen.queryByRole('group', { name: 'Side' })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Source · / })).toBeNull();

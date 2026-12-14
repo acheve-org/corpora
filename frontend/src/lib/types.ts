@@ -1,6 +1,6 @@
 // Minimal shapes of the API responses the UI reads (see src/corpora/main.py).
 
-import type { TermMark } from "./highlight";
+import type { TermMark } from './highlight';
 
 /** A translation job: a fixed language pair and its two corpora (GET /api/projects). */
 export interface Project {
@@ -54,7 +54,14 @@ export interface LanguageSetting {
   model_size: string | null;
   tesseract: string;
   corpus_count: number;
-  model: { name: string | null; version: string | null; size: string | null; small: boolean; state: InstallState; message: string };
+  model: {
+    name: string | null;
+    version: string | null;
+    size: string | null;
+    small: boolean;
+    state: InstallState;
+    message: string;
+  };
   ocr: { engine: boolean; tesseract: string; available: boolean; state: InstallState; message: string };
 }
 
@@ -103,7 +110,7 @@ export interface Job {
   corpus_id: number;
   kind: string;
   label: string;
-  status: "queued" | "running" | "done" | "error" | string;
+  status: 'queued' | 'running' | 'done' | 'error' | string;
   progress: number;
   error: string;
   code: string;
@@ -171,9 +178,7 @@ export interface ConcordanceResult {
 }
 
 /** /api/query/explain: the query in words, or the message and 1-based character position of a mistake */
-export type QueryExplanation =
-  | { ok: true; parsed: string }
-  | { ok: false; error: string; position: number | null };
+export type QueryExplanation = { ok: true; parsed: string } | { ok: false; error: string; position: number | null };
 
 /** /bilingual returns { total, lines } with the aligned segment */
 export interface BilingualLine extends ConcordanceLine {
@@ -201,15 +206,7 @@ export interface BilingualResult {
 /** A concordance line from either endpoint; `source`/`target` only in bilingual results. */
 export type ConcLine = ConcordanceLine &
   Partial<
-    Pick<
-      BilingualLine,
-      | "source"
-      | "target"
-      | "source_marks"
-      | "target_marks"
-      | "source_terms"
-      | "target_terms"
-    >
+    Pick<BilingualLine, 'source' | 'target' | 'source_marks' | 'target_marks' | 'source_terms' | 'target_terms'>
   > & {
     /** KWIC lines: termbase marks as offsets into `left`, `node`, `right`. */
     left_terms?: TermMark[];
@@ -292,7 +289,7 @@ export interface KeynessRow {
   ll: number;
   docs: number;
   /** Only when the request had both_directions. */
-  direction?: "over" | "under";
+  direction?: 'over' | 'under';
 }
 
 export interface EquivalentRow {
@@ -399,7 +396,7 @@ export interface LookupMatch {
   only_numbers_differ: boolean;
   source: string;
   target: string;
-  diff: { text: string; kind: "same" | "extra" | "missing"; sp: boolean }[];
+  diff: { text: string; kind: 'same' | 'extra' | 'missing'; sp: boolean }[];
 }
 export interface LookupResult {
   query_words: number;
@@ -539,7 +536,7 @@ export interface Worklist {
 }
 
 /** The domain signal of a candidate: against the target language's base corpus. */
-export type DomainVerdict = "domain" | "general" | "not found" | "no base corpus" | "not counted";
+export type DomainVerdict = 'domain' | 'general' | 'not found' | 'no base corpus' | 'not counted';
 
 /** The evidence stored on a candidate when the entry was last saved. */
 export interface CandidateEvidence {

@@ -218,7 +218,10 @@
   {#snippet list()}
     <div class="lh">
       <span class="ltitle">{t('nav.projects')}</span>
-      <Button pending={firstRun} onclick={() => (newOpen = true)}><span aria-hidden="true">+</span> {t('proj.new')}</Button>
+      <Button pending={firstRun} onclick={() => (newOpen = true)}>
+        <span aria-hidden="true">+</span>
+        {t('proj.new')}
+      </Button>
     </div>
     {#if firstRun}
       <div class="hint">
@@ -228,7 +231,13 @@
     <ul class="plist">
       {#each projectStore.list as p (p.id)}
         <li>
-          <button type="button" id={itemId(p.id)} class="pick" aria-pressed={p.id === selectedId} onclick={() => choose(p.id)}>
+          <button
+            type="button"
+            id={itemId(p.id)}
+            class="pick"
+            aria-pressed={p.id === selectedId}
+            onclick={() => choose(p.id)}
+          >
             <span class="pname">{p.name}</span>
             <span class="ppair">{pair(p)}</span>
           </button>
@@ -262,15 +271,28 @@
           {:else}
             <h2>{p.name}</h2>
             <!-- Never disabled: focus comes back here right after a save, while busy is still set. -->
-            <button type="button" class="pencil" aria-label={t('proj.renameProject')} bind:this={pencil} onclick={() => startRenameProject(p)}><Icon name="edit" /></button>
+            <button
+              type="button"
+              class="pencil"
+              aria-label={t('proj.renameProject')}
+              bind:this={pencil}
+              onclick={() => startRenameProject(p)}
+            >
+              <Icon name="edit" />
+            </button>
           {/if}
           <div class="hactions">
             {#if working?.id === p.id}
               <Badge kind="intb" label={t('proj.working')} />
             {:else}
-              <Button variant="primary" ariaLabel={t('proj.openNamed', { name: p.name })} disabled={busy} onclick={() => openSide(p.source_corpus_id)}
-                >{t('proj.open')}</Button
+              <Button
+                variant="primary"
+                ariaLabel={t('proj.openNamed', { name: p.name })}
+                disabled={busy}
+                onclick={() => openSide(p.source_corpus_id)}
               >
+                {t('proj.open')}
+              </Button>
             {/if}
             <ActionMenu
               label={t('proj.projectMenu')}
@@ -281,24 +303,38 @@
         </header>
 
         <div class="cards">
-          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.source_corpus_id, 'source')}>
+          <button
+            type="button"
+            class="card"
+            disabled={busy}
+            onclick={() => openInSources(p.source_corpus_id, 'source')}
+          >
             <span class="ctitle">{t('side.source')} · {languageName(p.src_lang)}</span>
             <span class="cfig">{count(p.source_docs, 'proj.texts', 'proj.texts1')}</span>
             <span class="cmeta">{count(p.source_tokens, 'src.words', 'src.word1')}</span>
           </button>
-          <button type="button" class="card" disabled={busy} onclick={() => openInSources(p.target_corpus_id, 'target')}>
+          <button
+            type="button"
+            class="card"
+            disabled={busy}
+            onclick={() => openInSources(p.target_corpus_id, 'target')}
+          >
             <span class="ctitle">{t('side.target')} · {languageName(p.tgt_lang)}</span>
             <span class="cfig">{count(p.target_docs, 'proj.refDocs', 'proj.refDocs1')}</span>
-            <span class="cmeta"
-              >{count(p.target_tokens, 'src.words', 'src.word1')}{#if p.target_tokens > 0}
-                · {t(`size.band.${sizeBand(p.target_tokens)}`)}{/if}</span
-            >
+            <span class="cmeta">
+              {count(p.target_tokens, 'src.words', 'src.word1')}{#if p.target_tokens > 0}
+                · {t(`size.band.${sizeBand(p.target_tokens)}`)}{/if}
+            </span>
           </button>
           <section class="card" aria-labelledby="{uid}-tb">
             <span class="ctitle" id="{uid}-tb">{t('tree.termbase')}</span>
             <span class="cfig">{count(p.terms, 'tb.count', 'tb.count1')}</span>
             <span class="cmeta">
-              {count(p.terms_approved, 'proj.approved', 'proj.approved1')} · {count(p.terms_candidate, 'proj.candidates', 'proj.candidates1')}
+              {count(p.terms_approved, 'proj.approved', 'proj.approved1')} · {count(
+                p.terms_candidate,
+                'proj.candidates',
+                'proj.candidates1',
+              )}
             </span>
           </section>
         </div>
@@ -310,8 +346,7 @@
             maxlength="5000"
             placeholder={t('proj.notesPlaceholder')}
             bind:value={notes}
-            onblur={() => saveNotes(p)}
-          ></textarea>
+            onblur={() => saveNotes(p)}></textarea>
         </Field>
       {/if}
     </section>
@@ -321,7 +356,12 @@
 <Dialog bind:open={newOpen} title={t('proj.newTitle')}>
   <form id="{uid}-new" class="newform" onsubmit={createProject}>
     <Field label={t('proj.name')}>
-      <input bind:value={newName} required maxlength="120" placeholder={firstRun ? t('proj.firstPlaceholder') : t('proj.newPlaceholder')} />
+      <input
+        bind:value={newName}
+        required
+        maxlength="120"
+        placeholder={firstRun ? t('proj.firstPlaceholder') : t('proj.newPlaceholder')}
+      />
     </Field>
     <div class="pairrow">
       <Field label={t('proj.from')}>
@@ -451,7 +491,10 @@
   }
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* literal: three across when there is room, stacked on phones */
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(200px, 1fr)
+    ); /* literal: three across when there is room, stacked on phones */
     gap: var(--s-3);
   }
   .card {

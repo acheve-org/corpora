@@ -51,8 +51,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const isDropped = (r: Flagged): boolean => changes.dropped[normTerm(r.item)] ?? r.dropped ?? false;
-export const inTermbase = (r: Flagged): string =>
-  r.in_termbase || (changes.added[normTerm(r.item)] ? 'candidate' : '');
+export const inTermbase = (r: Flagged): string => r.in_termbase || (changes.added[normTerm(r.item)] ? 'candidate' : '');
 
 /** The rows to show under the shared switches. */
 export function visible<T extends Flagged>(rows: T[]): T[] {

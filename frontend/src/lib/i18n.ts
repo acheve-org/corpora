@@ -39,5 +39,11 @@ export function fmtDateTime(utc: string): string {
     ms -= sign * (+digits.slice(0, 2) * 60 + +digits.slice(2)) * 60_000;
   }
   const d = new Date(ms);
-  return d.toLocaleString(locale.code, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale.code, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

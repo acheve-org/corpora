@@ -82,8 +82,7 @@
         idx.sort((a, b) => {
           const x = keys.get(a)!;
           const y = keys.get(b)!;
-          const c =
-            typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y));
+          const c = typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y));
           return c * sign || a - b;
         });
       }
@@ -363,7 +362,9 @@
     {/each}
     {#if windowOf.bottom > 0}<div class="spacer" role="presentation" style:height="{windowOf.bottom}px"></div>{/if}
     {#if !view.length}
-      <div class="status" role="row"><div role="gridcell">{loading ? t('table.loading') : (emptyText ?? t('common.noResults'))}</div></div>
+      <div class="status" role="row">
+        <div role="gridcell">{loading ? t('table.loading') : (emptyText ?? t('common.noResults'))}</div>
+      </div>
     {/if}
   </div>
 </div>

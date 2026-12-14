@@ -39,8 +39,13 @@ describe('layoutCloud', () => {
 
   it('scales font size with sqrt(weight) and uses the measure callback', () => {
     const placed = layoutCloud(
-      [{ word: 'a', weight: 100 }, { word: 'b', weight: 1 }],
-      W, H, (_w, size) => size * 2,
+      [
+        { word: 'a', weight: 100 },
+        { word: 'b', weight: 1 },
+      ],
+      W,
+      H,
+      (_w, size) => size * 2,
     );
     expect(placed[0].size).toBeCloseTo(14 + 54);
     expect(placed[1].size).toBeCloseTo(14);
@@ -49,7 +54,14 @@ describe('layoutCloud', () => {
 
   it('handles empty input and equal weights', () => {
     expect(layoutCloud([], W, H)).toEqual([]);
-    const eq = layoutCloud([{ word: 'x', weight: 5 }, { word: 'y', weight: 5 }], W, H);
+    const eq = layoutCloud(
+      [
+        { word: 'x', weight: 5 },
+        { word: 'y', weight: 5 },
+      ],
+      W,
+      H,
+    );
     expect(eq.map((p) => p.size)).toEqual([34, 34]);
   });
 

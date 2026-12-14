@@ -230,7 +230,8 @@ function reportUpload(res: UploadResult[]): void {
   }
 }
 
-export const visibleLinks = () => (draft.catalog ? filterLinks(draft.catalog.links, draft.linkFilter, draft.sameHostOnly) : []);
+export const visibleLinks = () =>
+  draft.catalog ? filterLinks(draft.catalog.links, draft.linkFilter, draft.sameHostOnly) : [];
 export const pickedCount = () => visibleLinks().filter((l) => draft.picked.has(l.url)).length;
 
 export type Method = 'web' | 'up' | 'paste' | 'al';
@@ -391,7 +392,10 @@ export async function putBack(step: Step): Promise<boolean> {
 
 export const addUrlList = () =>
   act('urls', async (id) => {
-    const urls = draft.urlList.split('\n').map((l) => l.trim()).filter(Boolean);
+    const urls = draft.urlList
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     if (!urls.length) {
       messages.say(t('src.urls.needed'), 'err');
       return false;
@@ -431,7 +435,9 @@ export const findLinks = () =>
 
 export const importSelected = () =>
   act('catalog', async (id) => {
-    const urls = visibleLinks().filter((l) => draft.picked.has(l.url)).map((l) => l.url);
+    const urls = visibleLinks()
+      .filter((l) => draft.picked.has(l.url))
+      .map((l) => l.url);
     if (!urls.length) {
       messages.say(t('src.catalog.needed'), 'err');
       return false;
@@ -530,7 +536,12 @@ export const addPaste = () =>
     }
     await post(
       `/api/corpora/${id}/documents`,
-      { title: draft.pasteTitle.trim() || t('src.paste.defaultTitle'), text: draft.pasteText, kind: 'paste', ...metaParams() },
+      {
+        title: draft.pasteTitle.trim() || t('src.paste.defaultTitle'),
+        text: draft.pasteText,
+        kind: 'paste',
+        ...metaParams(),
+      },
       { background: true, force_language: draft.force },
     );
     if (!still(id)) return false;

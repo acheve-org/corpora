@@ -17,21 +17,38 @@ beforeEach(() => {
   measured = 0;
   tabWidth = 100;
   observers = [];
-  vi.stubGlobal('ResizeObserver', class {
-    entry: { cb: ResizeObserverCallback; watching: boolean };
-    constructor(cb: ResizeObserverCallback) { this.entry = { cb, watching: false }; observers.push(this.entry); }
-    observe() { this.entry.watching = true; }
-    disconnect() { this.entry.watching = false; }
-    unobserve() { this.entry.watching = false; }
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      entry: { cb: ResizeObserverCallback; watching: boolean };
+      constructor(cb: ResizeObserverCallback) {
+        this.entry = { cb, watching: false };
+        observers.push(this.entry);
+      }
+      observe() {
+        this.entry.watching = true;
+      }
+      disconnect() {
+        this.entry.watching = false;
+      }
+      unobserve() {
+        this.entry.watching = false;
+      }
+    },
+  );
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
     configurable: true,
-    get() { measured++; return tabWidth; },
+    get() {
+      measured++;
+      return tabWidth;
+    },
   });
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     // the tab row is the element whose width is usable; its parent is wider (side margins)
-    get(this: HTMLElement) { return this.getAttribute('role') === 'group' ? containerWidth : containerWidth + 24; },
+    get(this: HTMLElement) {
+      return this.getAttribute('role') === 'group' ? containerWidth : containerWidth + 24;
+    },
   });
 });
 
@@ -70,7 +87,7 @@ describe('TabStrip', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('follows the row\'s width when it appears after a single-screen step', async () => {
+  it("follows the row's width when it appears after a single-screen step", async () => {
     go('sources', { side: 'source' });
     const { rerender } = render(TabStrip, { step: 'texts' });
     await tick();

@@ -24,8 +24,26 @@ export type ScreenId =
   | 'trash';
 
 export const SCREENS: readonly ScreenId[] = [
-  'sources', 'sources-add', 'sources-read', 'languages', 'projects', 'concordance', 'collocations', 'ngrams', 'frequency',
-  'dispersion', 'keyness', 'cloud', 'equivalents', 'lookup', 'related', 'termbase', 'candidates', 'dropped', 'check', 'validate',
+  'sources',
+  'sources-add',
+  'sources-read',
+  'languages',
+  'projects',
+  'concordance',
+  'collocations',
+  'ngrams',
+  'frequency',
+  'dispersion',
+  'keyness',
+  'cloud',
+  'equivalents',
+  'lookup',
+  'related',
+  'termbase',
+  'candidates',
+  'dropped',
+  'check',
+  'validate',
   'trash',
 ];
 
