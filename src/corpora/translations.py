@@ -249,6 +249,18 @@ def entry(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int) -> di
     return {**head, "example": example}
 
 
+def source_queries(conn: sqlite3.Connection, project: sqlite3.Row, concept_id: int) -> list[dict]:
+    """The queries that count the concept's source terms in the project's Source corpus (see `_hits`), in the terms'
+    order: `{term, query, hits}` for each term found there, a query once."""
+    head = _header(concept_id, _members(conn, project, concept_id))
+    found: dict[str, dict] = {}
+    for term in [head["src_term"], *head["synonyms"]]:
+        _, query, hits = _source_search(conn, project, term)
+        if hits:
+            found.setdefault(query, {"term": term, "query": query, "hits": len(hits)})
+    return list(found.values())
+
+
 def _evidence(text: str) -> dict | None:
     if not text or len(text) > _MAX_EVIDENCE:
         return None

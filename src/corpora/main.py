@@ -396,6 +396,13 @@ def translations_entry(project_id: int, concept_id: int):
                 "candidates": translations.candidates(conn, project, concept_id)}
 
 
+@app.get("/api/projects/{project_id}/translations/{concept_id}/source-queries")
+def translations_source_queries(project_id: int, concept_id: int):
+    """The queries that count one concept's source terms, to ask the concordance for their lines."""
+    with _bench() as conn:
+        return {"queries": translations.source_queries(conn, _project(conn, project_id), concept_id)}
+
+
 class CandidateIn(BaseModel):
     candidate: str = Field(max_length=1000)
 
