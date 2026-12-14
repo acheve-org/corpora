@@ -107,6 +107,10 @@ export const sourceQueries = async (project: number, concept: number): Promise<S
 export const candidateLines = (corpus: number, query: string) =>
   get<ConcordanceResult>(`/api/corpora/${corpus}/concordance`, { q: query, unit: 'lemma', limit: LINES });
 
+/** A sentence of the Target corpus containing a counted query, or ''. */
+export const targetExample = async (corpus: number, query: string): Promise<string> =>
+  (await get<{ sentence: string }[]>(`/api/corpora/${corpus}/examples`, { q: query, unit: 'lemma', limit: 1 }))[0]?.sentence ?? '';
+
 /** The i18n key of a domain verdict. */
 export const verdictKey = (d: DomainVerdict): string =>
   ({ domain: 'tr.verdict.domain', general: 'tr.verdict.general', 'not found': 'tr.verdict.notFound', 'no base corpus': 'tr.verdict.noBase', 'not counted': 'tr.verdict.notCounted' })[d];

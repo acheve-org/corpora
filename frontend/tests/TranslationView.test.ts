@@ -66,6 +66,7 @@ beforeEach(() => {
       const term = asked[1] === '11' ? 'seguro' : 'protección';
       return res(200, { queries: [{ term, query: term, hits: inTexts[Number(asked[1])] }] });
     }
+    if (p === '/api/corpora/2/examples') return res(200, [{ sentence: 'La protezione è disponibile.', doc: 'a.txt', doc_id: 1 }]);
     if (p === '/api/corpora/1/concordance') {
       const node = searchParams.get('q');
       return res(200, { total: 3, lines: [{ doc_id: 1, pos: 4, doc: 'b.txt', left: 'el', node, right: 'cubre' }] });
@@ -287,6 +288,41 @@ describe('Termbase: by translation', () => {
     const asked = () => calls.filter((c) => c.path === '/api/projects/7/translations/11/source-queries').length;
     await waitFor(() => expect(asked()).toBe(1));
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: 1 } }));
+    await waitFor(() => expect(asked()).toBe(2));
+  });
+
+  const exampled = () => calls.some((c) => c.path === '/api/corpora/2/examples');
+
+  it('shows one example sentence from the target documents', async () => {
+    await mountView();
+    await openPanel();
+    await waitFor(() => expect(screen.getByText('La protezione è disponibile.')).toBeInTheDocument());
+  });
+
+  it('prefers the stored example of this translation, and no other', async () => {
+    rows = rows.map((r) => (r.id === 3 ? { ...r, tgt_context: 'Esempio salvato.' }
+      : r.id === 5 ? { ...r, tgt_context: 'Di un’altra traduzione.' } : r));
+    await mountView();
+    await openPanel();
+    expect(screen.getByText('Esempio salvato.')).toBeInTheDocument();
+    expect(screen.queryByText('Di un’altra traduzione.')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Hits: 57 · target texts: 19/41')).toBeInTheDocument());
+    expect(exampled()).toBe(false);
+  });
+
+  it('shows no example for a translation not found', async () => {
+    await mountView();
+    await openPanel('assicurazione');
+    await waitFor(() => expect(screen.getByText('Not found in the target documents')).toBeInTheDocument());
+    expect(exampled()).toBe(false);
+  });
+
+  it('asks for the example again when the documents change', async () => {
+    await mountView();
+    await openPanel();
+    const asked = () => calls.filter((c) => c.path === '/api/corpora/2/examples').length;
+    await waitFor(() => expect(asked()).toBe(1));
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 2, from: 2 } }));
     await waitFor(() => expect(asked()).toBe(2));
   });
 

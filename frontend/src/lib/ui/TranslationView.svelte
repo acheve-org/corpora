@@ -22,6 +22,7 @@
   import Button from './Button.svelte';
   import SideBlock from './SideBlock.svelte';
   import StatusChip from './StatusChip.svelte';
+  import TranslationExample from './TranslationExample.svelte';
   import UseLines from './UseLines.svelte';
 
   /** Rows rendered at first, and added by *Show more*. */
@@ -274,6 +275,7 @@
                 {t('tr.targetHits', { n: fmt(m.hits), k: fmt(m.docs), m: fmt(m.total_docs) })}
               {/if}
             </p>
+            <TranslationExample {project} row={open} measure={m} />
           </header>
         </SideBlock>
 
