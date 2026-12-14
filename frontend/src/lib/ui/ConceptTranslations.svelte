@@ -23,6 +23,7 @@
   import type { CompareRow, JoinResult, Project } from '../types';
   import TargetTermPicker from './TargetTermPicker.svelte';
   import TranslationLines from './TranslationLines.svelte';
+  import VerdictPopover from './VerdictPopover.svelte';
 
   /** The concept's translations: measured in the Target corpus, decided, added; and the lines of those opened. */
   interface Props {
@@ -52,6 +53,14 @@
   const openKeys = new SvelteSet<string>();
   // The first translation found opens by itself once; from then on only the user opens and closes.
   let chosen = false;
+  // The verdict being explained: its translation and the chip pressed.
+  let why = $state.raw<{ concept: number; key: string; chip: HTMLButtonElement } | null>(null);
+  // Nothing once its translation, or the whole concept, is gone from the table.
+  const whyRow = $derived(
+    why && why.concept === concept.id && concept.translations.some((x) => x.key === why!.key)
+      ? measured.get(why.key)
+      : undefined,
+  );
   let draft = $state('');
   let addError = $state('');
   let adding = $state(false);
@@ -90,6 +99,19 @@
   function toggleLines(key: string): void {
     chosen = true;
     if (!openKeys.delete(key)) openKeys.add(key);
+  }
+
+  function explain(key: string, chip: HTMLButtonElement): void {
+    const open = why?.chip === chip && why.key === key;
+    // Safari does not focus a clicked button, and leaving the chip is what closes the explanation.
+    chip.focus();
+    why = open ? null : { concept: concept.id, key, chip };
+  }
+
+  /** Tabbed away from the chip: the explanation goes, unless the focus went into it. */
+  function leftChip(e: FocusEvent): void {
+    const next = e.relatedTarget as HTMLElement | null;
+    if (next && why?.chip === e.currentTarget && !next.closest(`#${CSS.escape(`${uid}-why`)}`)) why = null;
   }
 
   /** The button used may be gone with the change: the focus goes to the box rather than to the page. */
@@ -136,6 +158,7 @@
   async function drop(translation: Translation): Promise<void> {
     if (removing[translation.key]) return;
     removing[translation.key] = true;
+    if (why?.key === translation.key) why = null;
     const reload = onchanged;
     const { id } = concept;
     const ids = [...translation.ids];
@@ -211,7 +234,8 @@
 {/if}
 
 {#if concept.translations.length}
-  <div class="scroll">
+  <div class="around">
+  <div class="scroll" onscroll={() => (why = null)}>
     <!-- The roles say what the elements do already: restated because the narrow layout changes their `display`,
          which makes some browsers forget that this is a table. -->
     <!-- svelte-ignore a11y_no_redundant_roles -->
@@ -271,7 +295,20 @@
                 </span>
               </td>
             {/if}
-            <td role="cell" data-label={r ? t('tr.col.domain') : undefined}>{#if r}<span class="verdict {r.domain.replace(/ /g, '-')}">{t(verdictKey(r.domain))}</span>{/if}</td>
+            <td role="cell" data-label={r ? t('tr.col.domain') : undefined}>
+              {#if r}
+                {@const shown = !!whyRow && why?.key === x.key}
+                <button
+                  type="button"
+                  class="verdict {r.domain.replace(/ /g, '-')}"
+                  aria-label={t('tr.why.label', { verdict: t(verdictKey(r.domain)), term: x.term })}
+                  aria-expanded={shown}
+                  aria-describedby={shown ? `${uid}-why` : undefined}
+                  onclick={(e) => explain(x.key, e.currentTarget)}
+                  onfocusout={leftChip}>{t(verdictKey(r.domain))}</button
+                >
+              {/if}
+            </td>
             <td role="cell" class="uses" data-label={t('tr.col.also')}>
               {#each also as c (c.id)}
                 <span class="other">
@@ -333,8 +370,17 @@
       </tbody>
     </table>
   </div>
+  {#if why && whyRow}
+    <VerdictPopover
+      id="{uid}-why"
+      row={whyRow}
+      language={languageName(project.tgt_lang)}
+      trigger={why.chip}
+      onclose={() => (why = null)}
+    />
+  {/if}
+  </div>
   {#if concept.translations.length > MAX_CANDIDATES}<p class="note">{t('tr.firstCompared', { n: MAX_CANDIDATES })}</p>{/if}
-  <p class="note">{t('tr.footnote', { language: languageName(project.tgt_lang) })}</p>
 {:else if editable}
   <p class="note">{t('tr.noCandidates')}</p>
 {/if}
@@ -344,6 +390,10 @@
     margin: 0;
     color: var(--muted);
     font-size: var(--fs-small);
+  }
+  /* Where the explanation of a verdict is placed. */
+  .around {
+    position: relative;
   }
   /* The table's layout follows the width of the panel, not of the window (see the container query below). */
   .scroll {
@@ -442,8 +492,11 @@
     background: var(--area-target);
   }
   .verdict {
+    height: auto;
     padding: 0 var(--s-1);
     font-size: var(--fs-small);
+    background: transparent;
+    cursor: pointer;
     border: 1px solid currentColor;
     border-radius: var(--radius);
     white-space: nowrap;
