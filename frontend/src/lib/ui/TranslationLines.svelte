@@ -5,11 +5,20 @@
   import { messages } from '../messages.svelte';
   import { go } from '../router.svelte';
   import { candidateLines } from '../translations.svelte';
-  import type { CompareRow, ConcordanceLine, Project } from '../types';
+  import type { CompareRow, ConcordanceLine, Project, Side } from '../types';
 
-  /** The first lines of a translation in the Target corpus; `row` is its measure, once known.
-   *  `inline`: under the translation's own row, which names it already, so the heading is not shown. */
-  let { project, term, row, inline = false }: { project: Project; term: string; row: CompareRow | undefined; inline?: boolean } = $props();
+  /** The first lines of a term in the corpus of one `side`; `row` is its measure, once known.
+   *  `inline`: under the term's own row, which names it already, so the heading is not shown. */
+  interface Props {
+    project: Project;
+    term: string;
+    row: Pick<CompareRow, 'hits' | 'base_form'> | undefined;
+    side?: Side;
+    inline?: boolean;
+  }
+  let { project, term, row, side = 'target', inline = false }: Props = $props();
+
+  const corpus = $derived(side === 'source' ? project.source_corpus_id : project.target_corpus_id);
 
   const uid = $props.id();
   let lines = $state.raw<ConcordanceLine[]>([]);
@@ -24,13 +33,13 @@
     untrack(() => void load(row));
   });
 
-  async function load(r: CompareRow | undefined): Promise<void> {
+  async function load(r: Props['row']): Promise<void> {
     const n = ++seq;
     lines = [];
     total = 0;
     if (!r || r.hits === 0) return;
     try {
-      const res = await candidateLines(project.target_corpus_id, r.base_form);
+      const res = await candidateLines(corpus, r.base_form);
       if (n !== seq) return;
       lines = res.lines;
       total = res.total;
@@ -39,18 +48,18 @@
     }
   }
 
-  /** The Concordance of the Target side (the working side changes with it). */
+  /** The Concordance of this side (the working side changes with it). */
   async function openConcordance(query: string): Promise<void> {
-    const target = project.target_corpus_id;
-    if (corpusStore.currentId !== target) await corpusStore.select(target);
-    go('concordance', { q: query, unit: 'lemma', side: 'target' });
+    const wanted = corpus;
+    if (corpusStore.currentId !== wanted) await corpusStore.select(wanted);
+    go('concordance', { q: query, unit: 'lemma', side });
   }
 
   // An answer still on its way is for lines no longer shown.
   onDestroy(() => void seq++);
 </script>
 
-<section class="lines" aria-labelledby="{uid}-lines">
+<section class="lines" data-side={side} aria-labelledby="{uid}-lines">
   <div class="lh" class:inline>
     <h3 id="{uid}-lines" class:sr-only={inline}>{t('tr.lines', { term })}</h3>
     {#if row && row.hits > 0}
@@ -103,6 +112,9 @@
     text-decoration: underline;
     background: transparent;
     border: none;
+  }
+  [data-side='source'] .more {
+    color: var(--accent);
   }
   .note {
     margin: 0;

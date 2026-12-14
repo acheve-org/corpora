@@ -830,3 +830,25 @@ def test_entry_example_comes_from_a_synonym_when_the_first_term_is_not_found(cli
     term(client, p["id"], "reunión", concept_id=concept)
 
     assert "reunión" in bench(client, p["id"], concept)["entry"]["example"].lower()
+
+
+def source_queries(client, project_id, concept_id):
+    r = client.get(f"/api/projects/{project_id}/translations/{concept_id}/source-queries")
+    assert r.status_code == 200, r.text
+    return r.json()["queries"]
+
+
+def test_source_queries_are_those_that_count_each_term_found(client):
+    p = make_project(client)
+    assert add(client, p["source_corpus_id"], SOURCE_TEXT).status_code == 201
+    concept = term(client, p["id"], "hamacas")["concept_id"]      # found under its base form
+    term(client, p["id"], "hamaca", tgt_term="amaca", concept_id=concept)   # same query: one group
+    term(client, p["id"], "candil", concept_id=concept)           # not in the texts
+
+    assert source_queries(client, p["id"], concept) == [{"term": "hamacas", "query": "hamaca", "hits": 3}]
+
+
+def test_source_queries_of_a_missing_entry(client):
+    p = make_project(client)
+    r = client.get(f"/api/projects/{p['id']}/translations/999/source-queries")
+    assert r.status_code == 404 and r.json()["detail"] == "Entry not found"
