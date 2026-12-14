@@ -1,6 +1,8 @@
 <script lang="ts">
   import IconButton from './IconButton.svelte';
+  import Icon from './Icon.svelte';
   import { onMount, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import type { Concept, Translation, TranslationRow } from '../concepts';
   import { CORPUS_CHANGED } from '../corpus.svelte';
   import { fmt, t } from '../i18n';
@@ -20,7 +22,7 @@
   import Button from './Button.svelte';
   import SideBlock from './SideBlock.svelte';
   import StatusChip from './StatusChip.svelte';
-  import TranslationLines from './TranslationLines.svelte';
+  import UseLines from './UseLines.svelte';
 
   /** Rows rendered at first, and added by *Show more*. */
   const PAGE = 200;
@@ -126,6 +128,32 @@
   /** Stacked, the list this was opened from is gone from view. */
   function arrive(node: HTMLElement): void {
     if (viewport.stacked || document.activeElement === document.body) node.focus();
+  }
+
+  // The entries whose lines are open, for the translation shown. The first one found opens by itself once (its hits
+  // may arrive after the panel); from then on only the user opens and closes.
+  const openUses = new SvelteSet<number>();
+  let usesKey: string | undefined;
+  let chosen = false;
+  $effect.pre(() => {
+    const key = open?.key;
+    const first = open?.uses.find((u) => u.concept.id > 0 && u.concept.hits > 0)?.concept.id;
+    untrack(() => {
+      if (key !== usesKey) {
+        usesKey = key;
+        openUses.clear();
+        chosen = false;
+      }
+      if (!chosen && first !== undefined) {
+        openUses.add(first);
+        chosen = true;
+      }
+    });
+  });
+
+  function toggleLines(id: number): void {
+    chosen = true;
+    if (!openUses.delete(id)) openUses.add(id);
   }
 
   // The concept the others join: the first listed. A negative id names none to the server.
@@ -262,11 +290,25 @@
               <tbody>
                 {#each open.uses as { concept, translation } (concept.id)}
                   {@const source = concept.terms.join(' · ')}
-                  <tr>
+                  {@const found = concept.id > 0 && concept.hits > 0}
+                  {@const shown = found && openUses.has(concept.id)}
+                  <tr class:open={shown}>
                     <td>
                       <button type="button" class="name link" id="{uid}-c{concept.id}" onclick={() => onconcept(concept.id)}
                         >{source}</button
                       >
+                      {#if found}
+                        <button
+                          type="button"
+                          class="toggle"
+                          aria-expanded={shown}
+                          aria-label={t('tr.lines', { term: source })}
+                          onclick={() => toggleLines(concept.id)}
+                          >{t('tr.linesButton')} <Icon name={shown ? 'chevron-up' : 'chevron-down'} /></button
+                        >
+                      {:else if concept.id > 0}
+                        <span class="nf">{t('tr.notInTexts')}</span>
+                      {/if}
                     </td>
                     <td>
                       {#if concept.id > 0}
@@ -300,14 +342,15 @@
                       {/if}
                     </td>
                   </tr>
+                  {#if shown}
+                    <tr class="detail">
+                      <td colspan="3"><UseLines {project} concept={concept.id} /></td>
+                    </tr>
+                  {/if}
                 {/each}
               </tbody>
             </table>
           </div>
-        </SideBlock>
-
-        <SideBlock side="target" lang={project.tgt_lang}>
-          <TranslationLines {project} term={open.term} row={m} />
         </SideBlock>
       </section>
     {/key}
@@ -399,6 +442,26 @@
   }
   .tools {
     white-space: nowrap;
+  }
+  /* An open entry and its lines read as one block. */
+  .uses tr.open td {
+    border-bottom: none;
+  }
+  .uses .detail td {
+    padding-left: var(--s-3);
+    border-left: 2px solid var(--accent); /* literal: the mark that ties the lines to their entry */
+  }
+  .toggle {
+    height: auto;
+    margin-left: var(--s-2);
+    padding: 0 var(--s-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+  .nf {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-small);
   }
   .same {
     height: auto;

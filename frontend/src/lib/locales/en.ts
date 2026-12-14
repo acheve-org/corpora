@@ -1187,6 +1187,7 @@ export const en: Messages = {
   'tr.col.status': "Status",
   'tr.statusOf': "Status of {term}",
   'tr.baseForm': "Counted as this base form, with its inflected forms",
+  'tr.notInTexts': 'Not found in the texts to translate',
   'tr.notFound': "Not found in the target documents",
   'tr.notFoundHint': "More target documents may find it.",
   'tr.verdict.domain': "domain",

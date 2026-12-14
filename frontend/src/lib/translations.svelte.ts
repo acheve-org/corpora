@@ -93,9 +93,19 @@ export const separateTerm = (project: number, concept: number, srcTerm: string) 
 export const restoreConcepts = (project: number, rows: JoinResult['undo']) =>
   post<void>(`${base(project)}/restore`, { rows });
 
-/** The first lines of a candidate in the Target corpus (its counted query, read on lemmas). */
-export const candidateLines = (targetCorpus: number, query: string) =>
-  get<ConcordanceResult>(`/api/corpora/${targetCorpus}/concordance`, { q: query, unit: 'lemma', limit: LINES });
+/** A query that counts one of an entry's source terms. */
+export interface SourceQuery {
+  term: string;
+  query: string;
+  hits: number;
+}
+
+export const sourceQueries = async (project: number, concept: number): Promise<SourceQuery[]> =>
+  (await get<{ queries: SourceQuery[] }>(`${base(project)}/${concept}/source-queries`)).queries;
+
+/** The first lines of a counted query (read on lemmas) in a corpus. */
+export const candidateLines = (corpus: number, query: string) =>
+  get<ConcordanceResult>(`/api/corpora/${corpus}/concordance`, { q: query, unit: 'lemma', limit: LINES });
 
 /** The i18n key of a domain verdict. */
 export const verdictKey = (d: DomainVerdict): string =>

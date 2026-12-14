@@ -22,11 +22,12 @@ const base = () => [
   row(5, 11, 'seguro', 'assicurazione'), row(6, 13, 'arnés', ''),
 ];
 
-interface Call { method: string; path: string; body?: Record<string, unknown> }
+interface Call { method: string; path: string; body?: Record<string, unknown>; q: string | null }
 let calls: Call[];
 let rows: Term[];
 let compareStatus: number;
 let refused: string; // a comparison with this translation fails
+let inTexts: Record<number, number>; // source hits by concept
 
 const res = (status: number, body: unknown) => ({
   ok: status < 400, status, statusText: 'x', json: async () => body,
@@ -41,6 +42,7 @@ beforeEach(() => {
   rows = base();
   compareStatus = 200;
   refused = '';
+  inTexts = { 11: 3, 12: 2 };
   corpusStore.list = [1, 2].map((id) => ({
     id, name: `C${id}`, lang: id === 1 ? 'es' : 'it', project_id: 7, is_reference: 0,
     role: id === 1 ? ('source' as const) : ('target' as const), docs: 1, tokens: 10,
@@ -51,11 +53,23 @@ beforeEach(() => {
   messages.clear();
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    const p = new URL(url, 'http://x').pathname;
+    const { pathname: p, searchParams } = new URL(url, 'http://x');
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, path: p, body });
+    calls.push({ method, path: p, body, q: searchParams.get('q') });
     if (p === '/api/terms') return res(200, rows);
-    if (p === '/api/projects/7/translations') return res(200, { settled: 2, total: 4, items: [] });
+    if (p === '/api/projects/7/translations') {
+      const items = Object.entries(inTexts).map(([id, n]) => ({ concept_id: Number(id), source_hits: n, source_docs: 1 }));
+      return res(200, { settled: 2, total: 4, items });
+    }
+    const asked = p.match(/^\/api\/projects\/7\/translations\/(\d+)\/source-queries$/);
+    if (asked) {
+      const term = asked[1] === '11' ? 'seguro' : 'protección';
+      return res(200, { queries: [{ term, query: term, hits: inTexts[Number(asked[1])] }] });
+    }
+    if (p === '/api/corpora/1/concordance') {
+      const node = searchParams.get('q');
+      return res(200, { total: 3, lines: [{ doc_id: 1, pos: 4, doc: 'b.txt', left: 'el', node, right: 'cubre' }] });
+    }
     if (p === '/api/projects/7/compare') {
       if ((body.candidates as string[]).includes(refused)) return res(500, { detail: 'compare broke' });
       return compareStatus < 400
@@ -223,15 +237,57 @@ describe('Termbase: by translation', () => {
     expect(panelHeading()!.closest('header')).toHaveTextContent('—');
   });
 
-  it('shows the hits, the terms served and the lines in the panel', async () => {
+  it('shows the hits and the terms served in the panel', async () => {
     await mountView();
     await openPanel();
     expect(route.params.translation).toBe('protezione');
     expect(panelHeading()).toHaveTextContent('protezione');
     await waitFor(() => expect(screen.getByText('Hits: 57 · target texts: 19/41')).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByText('disponibile')).toBeInTheDocument());
     expect(screen.getByLabelText('Status of protezione: protección')).toHaveValue('approved');
     expect(screen.getAllByRole('button', { name: 'Same meaning?' })).toHaveLength(1);
+  });
+
+  const toggle = (term: string) => screen.getByRole('button', { name: `Lines of “${term}”` });
+  const sourceGroup = () => screen.getAllByRole('group', { name: /^Source · / })[0];
+  const marked = (term: string) => within(sourceGroup()).queryByText(term, { selector: 'mark' });
+
+  it('opens the lines of the first entry found, and the others on demand', async () => {
+    await mountView();
+    await openPanel();
+    await waitFor(() => expect(marked('seguro')).toBeInTheDocument());
+    expect(toggle('seguro')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('protección')).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(toggle('seguro'));
+    expect(marked('seguro')).not.toBeInTheDocument();
+    await fireEvent.click(toggle('protección'));
+    await waitFor(() => expect(marked('protección')).toBeInTheDocument());
+  });
+
+  it('starts afresh when another translation is opened', async () => {
+    await mountView();
+    await openPanel();
+    await fireEvent.click(toggle('seguro'));
+    await openPanel('assicurazione');
+    await waitFor(() => expect(toggle('seguro')).toHaveAttribute('aria-expanded', 'true'));
+  });
+
+  it('offers no lines for an entry not in the texts, and asks nothing for it', async () => {
+    inTexts = { 12: 2 };
+    await mountView();
+    await openPanel();
+    await waitFor(() => expect(toggle('protección')).toHaveAttribute('aria-expanded', 'true'));
+    expect(screen.queryByRole('button', { name: 'Lines of “seguro”' })).not.toBeInTheDocument();
+    expect(sourceGroup()).toHaveTextContent('Not found in the texts to translate');
+    expect(calls.some((c) => c.path === '/api/projects/7/translations/11/source-queries')).toBe(false);
+  });
+
+  it('asks for the source lines again when the documents change', async () => {
+    await mountView();
+    await openPanel();
+    const asked = () => calls.filter((c) => c.path === '/api/projects/7/translations/11/source-queries').length;
+    await waitFor(() => expect(asked()).toBe(1));
+    window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: 1 } }));
+    await waitFor(() => expect(asked()).toBe(2));
   });
 
   it('saves a status at once', async () => {
@@ -290,14 +346,14 @@ describe('Termbase: by translation', () => {
 });
 
 describe('the translation panel: sides', () => {
-  it('marks the panel Target, Source, Target, and names the languages once known', async () => {
+  it('marks the panel Target then Source, and names the languages once known', async () => {
     await mountView();
     await openPanel();
     const groups = () => screen.getAllByRole('group', { name: /^(Source|Target) · / });
-    expect(groups().map((g) => g.dataset.side)).toEqual(['target', 'source', 'target']);
+    expect(groups().map((g) => g.dataset.side)).toEqual(['target', 'source']);
     expect(within(groups()[0]).getByRole('heading', { level: 2 })).toHaveTextContent(/protezione/i);
     expect(within(groups()[1]).getByRole('table')).toBeInTheDocument();
     await ensureLanguageName();
-    await waitFor(() => expect(screen.getAllByRole('group', { name: 'Target · Italian' })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole('group', { name: 'Target · Italian' })).toHaveLength(1));
   });
 });
