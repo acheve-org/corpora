@@ -11,12 +11,16 @@
 
   let queries = $state.raw<SourceQuery[]>([]);
   let seq = 0;
+  // Which answer is shown: each one reads its lines anew, as the texts may have changed under the same counts.
+  let round = $state(0);
 
   async function load(): Promise<void> {
     const n = ++seq;
     try {
       const found = await sourceQueries(project.id, concept);
-      if (n === seq) queries = found;
+      if (n !== seq) return;
+      queries = found;
+      round = n;
     } catch (err) {
       if (n === seq) messages.say(err instanceof Error ? err.message : String(err), 'err');
     }
@@ -34,7 +38,7 @@
 </script>
 
 <div class="groups">
-  {#each queries as q (q.query)}
+  {#each queries as q (`${round} ${q.query}`)}
     <!-- Alone, the term is named by the entry above; several are told apart by their headings. -->
     <TranslationLines {project} side="source" term={q.term} row={{ hits: q.hits, base_form: q.query }} inline={queries.length === 1} />
   {/each}

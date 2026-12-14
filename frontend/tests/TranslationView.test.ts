@@ -286,9 +286,12 @@ describe('Termbase: by translation', () => {
     await mountView();
     await openPanel();
     const asked = () => calls.filter((c) => c.path === '/api/projects/7/translations/11/source-queries').length;
-    await waitFor(() => expect(asked()).toBe(1));
+    const fetched = () => calls.filter((c) => c.path === '/api/corpora/1/concordance').length;
+    await waitFor(() => expect(fetched()).toBe(1));
     window.dispatchEvent(new CustomEvent(CORPUS_CHANGED, { detail: { id: 1, from: 1 } }));
     await waitFor(() => expect(asked()).toBe(2));
+    // The count is the same, the texts may not be: the lines are read again too.
+    await waitFor(() => expect(fetched()).toBe(2));
   });
 
   const exampled = () => calls.some((c) => c.path === '/api/corpora/2/examples');
