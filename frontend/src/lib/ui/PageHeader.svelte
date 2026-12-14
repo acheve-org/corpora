@@ -11,7 +11,7 @@
 
   const stepId = $derived(stepOf(route.screen, sideOfRoute(route.params)));
   const back = $derived(BACK_LINKS[route.screen]);
-  // The documents screen is the Target side's *Documents* in step 3 (as in the rail's tree); step 2 keeps *Sources*.
+  // The documents screen is the Target side's *Documents* in step 2 (as in the rail's tree); step 1 keeps *Sources*.
   const title = $derived(
     route.screen === 'sources' && stepId === 'termbase' ? 'nav.documents' : 'nav.' + route.screen,
   );
@@ -23,7 +23,7 @@
     const side = sideOfRoute(route.params);
     return { side, lang: languageName(side === 'target' ? p.tgt_lang : p.src_lang) };
   });
-  // Step 3 has no tab row: a line says which area, side and tool this is. Its group also colours the context band.
+  // Step 2 has no tab row: a line says which area, side and tool this is. Its group also colours the context band.
   const place = $derived.by(() => {
     const p = workingContext()?.project;
     const area = areaOf(route.screen, sideOfRoute(route.params));

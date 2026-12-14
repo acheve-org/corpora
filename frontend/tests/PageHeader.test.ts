@@ -60,8 +60,7 @@ describe('PageHeader', () => {
     ['projects', 'Projects', 'Settings'],
     ['languages', 'Languages', 'Settings'],
     ['termbase', 'Terms & translations', 'Terminology'],
-    ['sources', 'Sources', 'Texts'],
-    ['overview', 'Overview', 'Project'],
+    ['sources', 'Sources', 'Source texts'],
   ] as const)('on %s has one hidden h1 and no step label', async (id, title, area) => {
     go(id);
     render(PageHeader);
@@ -139,7 +138,7 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('group', { name: 'Section screens' })).not.toBeInTheDocument();
   });
 
-  it('names the step-3 Target documents Documents in the hidden title (step 2 keeps Sources)', async () => {
+  it('names the step-2 Target documents Documents in the hidden title (step 1 keeps Sources)', async () => {
     go('sources', { side: 'target' });
     render(PageHeader);
     await tick();
@@ -189,7 +188,7 @@ describe('PageHeader', () => {
       ['validate', {}],
       ['sources', { side: 'source' }],
       ['sources-add', { side: 'source' }],
-    ] as const)('has no line and no band colour outside step 3 (%s)', async (id, params) => {
+    ] as const)('has no line and no band colour outside step 2 (%s)', async (id, params) => {
       go(id, params);
       render(PageHeader);
       await tick();

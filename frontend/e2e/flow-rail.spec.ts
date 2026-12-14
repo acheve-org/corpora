@@ -27,12 +27,12 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await pickProject(page, name);
   await page.getByRole('button', { name: /^Source · .*to translate/ }).click();
 
-  // Step 2 shows the document, and the rail ticks Texts.
+  // Step 1 shows the document, and the rail ticks Source texts.
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await expect(page.getByRole('row', { name: new RegExp(escapeRegExp(source)) })).toBeVisible();
-  await expect(railStep(page, 'Texts')).toHaveAccessibleName('Texts done');
+  await expect(railStep(page, 'Source texts')).toHaveAccessibleName('Source texts done');
 
-  // Step 3, Source side: find the word in the Concordance and add it as a term.
+  // Step 2, Source side: find the word in the Concordance and add it as a term.
   await openScreen(page, 'Concordance');
   await expect(page).toHaveURL(/side=source/);
   await page.getByLabel('Word or phrase').fill('hamaca');
@@ -71,11 +71,6 @@ test('the job rail: texts, a term found on the Source side, translated at once, 
   await status.getByRole('link', { name: 'Open the term' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'hamaca' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove portaledge' })).toBeVisible();
-
-  // The overview counts it: one entry, none settled, one target document (singular forms).
-  await openScreen(page, 'Overview');
-  const steps = page.getByRole('list', { name: 'The steps of the job' });
-  await expect(steps.getByRole('listitem', { name: 'Terminology' })).toContainText('1 entry, 0 settled · 1 target document');
 });
 
 test('a side switch starts the Concordance empty; Back brings the Source search back', async ({ page }) => {

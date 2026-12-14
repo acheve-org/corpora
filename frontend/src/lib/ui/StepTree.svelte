@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Step 3's tree in the rail: its areas grouped by side, as nested lists of links. An *Analysis* area lists its tools
+  // Step 2's tree in the rail: its areas grouped by side, as nested lists of links. An *Analysis* area lists its tools
   // only while it is the current one.
   import { untrack } from 'svelte';
   import { waitingCount } from '../candidates.svelte';

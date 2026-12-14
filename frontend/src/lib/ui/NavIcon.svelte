@@ -17,10 +17,7 @@
   focusable="false"
   data-icon={name}
 >
-  {#if name === 'project'}
-    <rect x="4" y="7" width="16" height="12" rx="2" />
-    <path d="M9 7V5h6v2M4 12h16" />
-  {:else if name === 'texts'}
+  {#if name === 'texts'}
     <path d="M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
     <path d="M14 3v4h4M9 12h6M9 16h6" />
   {:else if name === 'termbase'}

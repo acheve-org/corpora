@@ -53,7 +53,7 @@ export async function pickProject(page: Page, name: string): Promise<void> {
 }
 
 /**
- * A link of step 3's tree in the rail, by its group and name: a group's heading may go on with its language
+ * A link of step 2's tree in the rail, by its group and name: a group's heading may go on with its language
  * (`Source · es`), a link's name with its count (`Documents 3`, `Terms & translations 1/2`).
  */
 export const area = (page: Page, group: 'Source' | 'Target' | 'Termbase', name: string) =>
@@ -64,7 +64,7 @@ export const area = (page: Page, group: 'Source' | 'Target' | 'Termbase', name: 
 const GROUP = { source: 'Source', target: 'Target' } as const;
 
 /**
- * Opens a side's *Analysis* in step 3's tree (opening step 3 first when another step is shown): it shows the tool last
+ * Opens a side's *Analysis* in step 2's tree (opening step 2 first when another step is shown): it shows the tool last
  * used on that side, so open a tool by name with `openScreen(page, tool, side)`.
  */
 export async function chooseSide(page: Page, side: Side): Promise<void> {
@@ -76,14 +76,14 @@ export async function chooseSide(page: Page, side: Side): Promise<void> {
 
 /**
  * Starts a fresh Spanish → Italian project (named after `prefix`, made unique) and opens the documents of `side`
- * (Source by default: step 2; Target: step 3). Returns the project's name.
+ * (Source by default: step 1; Target: step 2). Returns the project's name.
  */
 export async function startProject(page: Page, prefix: string, side: Side = 'source'): Promise<string> {
   const name = await newProject(page, prefix);
   // A side card opens that side's documents, whether or not the project is current yet.
   const card = side === 'source' ? /^Source · .*to translate/ : /^Target · .*reference document/;
   await page.getByRole('button', { name: card }).click();
-  // Step 2's documents are named Sources; step 3's Target documents, Documents.
+  // Step 1's documents are named Sources; step 2's Target documents, Documents.
   await expect(page.getByRole('heading', { level: 1, name: side === 'source' ? 'Sources' : 'Documents' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Working in' })).toContainText(name);
   if (side === 'target') await expect(area(page, 'Target', 'Documents')).toHaveAttribute('aria-current', 'page');
@@ -91,7 +91,7 @@ export async function startProject(page: Page, prefix: string, side: Side = 'sou
 }
 
 /**
- * A step of the rail by its label: its name may go on with "done" (a finished step) or step 3's progress
+ * A step of the rail by its label: its name may go on with "done" (a finished step) or step 2's progress
  * ("3 of 5 settled").
  */
 export const railStep = (page: Page, step: string) =>
@@ -99,8 +99,7 @@ export const railStep = (page: Page, step: string) =>
 
 // Display names are English UI strings: call openScreen while the interface is in English.
 const STEP_OF: Record<string, string> = {
-  Overview: 'Project',
-  Sources: 'Texts',
+  Sources: 'Source texts',
   Documents: 'Terminology',
   Concordance: 'Terminology',
   Collocations: 'Terminology',
@@ -122,9 +121,9 @@ const STEP_OF: Record<string, string> = {
 };
 
 /** Single-screen steps have no tab strip. */
-const SINGLE = new Set(['Project', 'Texts']);
+const SINGLE = new Set(['Source texts']);
 
-/** Step 3's areas that are one screen each; any other screen of step 3 is a tool of a side's *Analysis*. */
+/** Step 2's areas that are one screen each; any other screen of step 2 is a tool of a side's *Analysis*. */
 const AREAS: Record<string, ['Target' | 'Termbase', string]> = {
   Documents: ['Target', 'Documents'],
   'Target terms': ['Target', 'Terms'],
@@ -148,7 +147,7 @@ async function openTab(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Opens a screen by its display name: the rail step first, then its tab, or in step 3 its link in the tree (`side` says
+ * Opens a screen by its display name: the rail step first, then its tab, or in step 2 its link in the tree (`side` says
  * which *Analysis* a tool is opened in).
  */
 export async function openScreen(page: Page, name: string, side: Side = 'source'): Promise<void> {

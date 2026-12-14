@@ -13,7 +13,7 @@
 
   const ctx = $derived(workingContext());
   const onProjects = $derived(route.screen === 'projects');
-  // Step 3's progress: how many termbase entries are settled (the worklist totals).
+  // Step 2's progress: how many termbase entries are settled (the worklist totals).
   const showProgress = $derived(
     progressStore.loaded && progressStore.total > 0 && stepOf(route.screen, sideOfRoute(route.params)) === 'termbase',
   );
@@ -73,7 +73,7 @@
     border-bottom: 1px solid var(--line);
     min-width: 0;
   }
-  /* Step 3: the top edge takes the colour of the side (the padding makes room, so the band keeps its height). */
+  /* Step 2: the top edge takes the colour of the side (the padding makes room, so the band keeps its height). */
   .band[data-group] {
     padding-top: 9px;
     border-top: 3px solid;

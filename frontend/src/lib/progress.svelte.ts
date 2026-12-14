@@ -1,24 +1,22 @@
-import { get } from './api';
-import { corpusStore, sideCorpusId } from './corpus.svelte';
+import { corpusStore } from './corpus.svelte';
 import type { StepId } from './nav';
 import { projectOf, reloadProjects } from './projects.svelte';
 import { TERM_SAVED } from './term.svelte';
 import { loadProgress } from './translations.svelte';
-import type { SavedValidation, Worklist } from './types';
+import type { Worklist } from './types';
 
 /**
- * How far the working project's job has got: the termbase entries settled (the worklist totals) and the
- * newest saved validation. Feeds the rail's step marks, the step-3 progress in the header and the overview.
+ * The working project's termbase totals (the worklist's) and translations. Feeds the rail's step marks and tree, and
+ * the termbase progress in the header.
  */
 export const progressStore = $state<{
   settled: number;
   total: number;
   /** The project's translations: a word of *Target terms* among them is no longer waiting. */
   used: string[];
-  lastValidation: { saved: string; summary: Record<string, number> } | null;
   /** True once the totals are the working project's. */
   loaded: boolean;
-}>({ settled: 0, total: 0, used: [], lastValidation: null, loaded: false });
+}>({ settled: 0, total: 0, used: [], loaded: false });
 
 const projectId = (): number | null => corpusStore.current?.project_id ?? null;
 
@@ -26,7 +24,6 @@ function clear(): void {
   progressStore.settled = 0;
   progressStore.total = 0;
   progressStore.used = [];
-  progressStore.lastValidation = null;
   progressStore.loaded = false;
 }
 
@@ -39,25 +36,18 @@ export async function reloadProgress(): Promise<void> {
   const n = ++seq;
   const totalsAt = totalsSeq;
   const project = projectId();
-  const source = sideCorpusId('source');
   if (project === null) {
     clear();
     return;
   }
   try {
-    const [list, reports] = await Promise.all([
-      loadProgress(project),
-      source === null ? [] : get<SavedValidation[]>(`/api/corpora/${source}/reports`, { kind: 'validation' }),
-    ]);
+    const list = await loadProgress(project);
     if (n !== seq) return;
-    // The server lists the newest first.
-    const last = reports[0];
     if (totalsAt === totalsSeq) {
       progressStore.settled = list.settled;
       progressStore.total = list.total;
       progressStore.used = list.used ?? [];
     }
-    progressStore.lastValidation = last ? { saved: last.created, summary: last.summary } : null;
     progressStore.loaded = true;
   } catch {
     // The marks stay as they were.
@@ -67,7 +57,7 @@ export async function reloadProgress(): Promise<void> {
 /** A screen loaded the worklist and the entries (the Termbase): its totals and translations are the latest (no request needed). */
 export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | 'total'>, used: string[]): void {
   if (project !== projectId()) return;
-  totalsSeq++; // a reload in flight predates these totals (its saved validation still counts)
+  totalsSeq++; // a reload in flight predates these totals
   progressStore.settled = list.settled;
   progressStore.total = list.total;
   progressStore.used = used;
@@ -75,13 +65,11 @@ export function noteWorklist(project: number, list: Pick<Worklist, 'settled' | '
 }
 
 /**
- * Whether a step of the job is done: 1 once a project is selected, 2 once its Source side has a document, 3 once the
- * termbase has an entry and every entry is settled; 4 never (validating is repeated, not finished).
+ * Whether a step of the job is done: 1 once the Source side has a document, 2 once the
+ * termbase has an entry and every entry is settled; 3 never (validating is repeated, not finished).
  */
 export function stepDone(step: StepId): boolean {
   switch (step) {
-    case 'project':
-      return projectId() !== null;
     case 'texts':
       return (projectOf(corpusStore.current)?.source_docs ?? 0) >= 1;
     case 'termbase':

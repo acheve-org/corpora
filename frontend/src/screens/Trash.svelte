@@ -95,7 +95,7 @@
 
   async function refreshApp(): Promise<void> {
     await Promise.all([corpusStore.reload(), reloadProjects()]);
-    // A restored (or removed) term or project changes the job's progress: the rail's marks and the overview.
+    // A restored (or removed) term or project changes the job's progress: the rail's marks.
     void reloadProgress();
   }
 

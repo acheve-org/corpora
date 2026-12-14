@@ -42,18 +42,6 @@ describe('router', () => {
     expect(route.params).toEqual({ q: 'x y' });
   });
 
-  it('falls back to the overview on a bad hash', async () => {
-    location.hash = '#/nonsense';
-    const { route } = await load();
-    expect(route.screen).toBe('overview');
-  });
-
-  it('parses the overview', async () => {
-    location.hash = '#/overview';
-    const { route } = await load();
-    expect(route.screen).toBe('overview');
-  });
-
   it('reacts to hashchange', async () => {
     const { route } = await load();
     location.hash = '#/ngrams';
@@ -144,7 +132,6 @@ describe('stepHref', () => {
 
   it('starts as the first screen of an unvisited step', async () => {
     const { stepHref } = await load();
-    expect(stepHref('project')).toBe('#/overview');
     expect(stepHref('texts')).toBe('#/sources?side=source');
     expect(stepHref('termbase')).toBe('#/frequency?side=source');
     expect(stepHref('validate')).toBe('#/validate');
@@ -158,14 +145,14 @@ describe('stepHref', () => {
     expect(stepHref('texts')).toBe('#/sources?side=source');
   });
 
-  it('always links step 2 on the Source side', async () => {
+  it('always links step 1 on the Source side', async () => {
     const { go, stepHref } = await load();
     go('sources', { side: 'source', sort: 'title' });
     go('validate');
     expect(stepHref('texts')).toBe('#/sources?side=source&sort=title');
   });
 
-  it('links step 3 on the side it was last on, but a shared tool without one', async () => {
+  it('links step 2 on the side it was last on, but a shared tool without one', async () => {
     const { go, stepHref } = await load();
     go('concordance', { side: 'target', q: 'casa' });
     go('validate');
@@ -420,9 +407,22 @@ describe('sources-read route', () => {
   });
 });
 
-describe('old links', () => {
-  it('sends #/job, a screen that no longer exists, to the project overview', async () => {
-    const { parse } = await import('../src/lib/routes');
-    expect(parse('#/job').screen).toBe('overview');
+describe('the default address', () => {
+  it.each(['', '#/', '#/nonsense', '#/job', '#/overview', '#/overview?x=1'])('%s opens the Source texts', (hash) => {
+    expect(parse(hash)).toEqual({ screen: 'sources', params: { side: 'source' } });
+  });
+
+  it('brings the working side back to Source', async () => {
+    vi.resetModules();
+    const { corpusStore, followRoute } = await import('../src/lib/corpus.svelte');
+    const corpus = (id: number, role: 'source' | 'target') => ({
+      id, name: `c${id}`, lang: 'es', project_id: 7, is_reference: 0, role, docs: 0, tokens: 0,
+    });
+    corpusStore.list = [corpus(1, 'source'), corpus(2, 'target')];
+    corpusStore.currentId = 2;
+    const select = vi.spyOn(corpusStore, 'select').mockResolvedValue();
+    location.hash = '#/';
+    followRoute();
+    expect(select).toHaveBeenCalledWith(1);
   });
 });

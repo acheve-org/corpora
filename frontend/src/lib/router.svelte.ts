@@ -29,8 +29,8 @@ export const route = $state<{ screen: ScreenId; params: Record<string, string> }
 const lastParams = $state<Partial<Record<ScreenId, Record<string, string>>>>({});
 
 // The screen last shown in each step (in memory); an unvisited step starts at its first tab
-// (step 3 on the Source side). Step 3 also remembers its last side, and each side's last analysis tool.
-// Params are kept per step too: the documents screen is in step 2 on the Source side and in step 3 on the Target side.
+// (step 2 on the Source side). Step 2 also remembers its last side, and each side's last analysis tool.
+// Params are kept per step too: the documents screen is in step 1 on the Source side and in step 2 on the Target side.
 type Visit = { screen: ScreenId; params: Record<string, string> };
 const lastScreen = $state<Record<StepId, Visit>>(
   Object.fromEntries(STEPS.map((s) => [s.id, { screen: allStepTabs(s.id, 'source')[0], params: {} }])) as Record<
@@ -71,7 +71,7 @@ const withoutIds = (params: Record<string, string>): Record<string, string> =>
 let lastProject: number | null | undefined;
 
 /**
- * On a project change the remembered links (the rail's, the overview's *Continue*) drop the previous project's ids.
+ * On a project change the remembered links (the rail's) drop the previous project's ids.
  * The previous project is the one last seen here, not looked up from the corpus left (a deleted project's corpora are
  * gone from the list by then); no project in between (the last one deleted) does not reset it. The first project of a
  * page load drops nothing: a deep link's ids are its own.
@@ -151,8 +151,8 @@ export function replace(screen: ScreenId, params: Record<string, string> = {}): 
 export const screenHref = (screen: ScreenId): string => hrefFor(screen, lastParams[screen] ?? {});
 
 /**
- * The rail link of a step: its last screen, with the params that screen was last shown with. Step 2 is always on the
- * Source side, and step 3's side tools on the side last used there, so the link lands on a definite side; a shared
+ * The rail link of a step: its last screen, with the params that screen was last shown with. Step 1 is always on the
+ * Source side, and step 2's side tools on the side last used there, so the link lands on a definite side; a shared
  * tool (the termbase) carries none.
  */
 export function stepHref(step: StepId): string {
@@ -163,7 +163,7 @@ export function stepHref(step: StepId): string {
 }
 
 /**
- * A step-3 tab on a side: a side tool carries that side, and the options it was last shown with only when they
+ * A step-2 tab on a side: a side tool carries that side, and the options it was last shown with only when they
  * were on that side (the other side is another language); any other screen is its `screenHref`.
  */
 export function tabHref(screen: ScreenId, side: Side): string {
@@ -172,7 +172,7 @@ export function tabHref(screen: ScreenId, side: Side): string {
   return hrefFor(screen, sideOfRoute(last) === side ? { ...last, side } : { side });
 }
 
-/** The link of a step-3 area: an *Analysis* area opens the tool last used on its side, as it was left. */
+/** The link of a step-2 area: an *Analysis* area opens the tool last used on its side, as it was left. */
 export function areaHref(area: AreaId): string {
   const analysis = (side: Side): string => {
     const { screen, params } = lastAnalysis[side];
@@ -199,5 +199,5 @@ export function areaHref(area: AreaId): string {
 /** The side the current page is on, as params: for links between a side's pages (Sources, Add documents, Read). */
 export const sideParams = (): Record<string, string> => ({ side: sideOfRoute(route.params) });
 
-/** The side step 3 was last on (Source until a side tool is opened). */
+/** The side step 2 was last on (Source until a side tool is opened). */
 export const lastSide = (): Side => memory.side;

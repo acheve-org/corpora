@@ -42,7 +42,7 @@ describe('language switch', () => {
 
   it('re-renders already mounted screens without remounting them', async () => {
     render(Rail);
-    const link = screen.getByRole('link', { name: 'Texts' });
+    const link = screen.getByRole('link', { name: 'Source texts' });
     setLang(extra);
     await tick();
     expect(screen.getByRole('link', { name: 'Xx texts' })).toBe(link);

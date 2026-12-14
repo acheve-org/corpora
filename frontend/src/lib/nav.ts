@@ -1,22 +1,23 @@
 import type { ScreenId } from './routes';
 import type { Side } from './types';
 
-export type StepId = 'project' | 'texts' | 'termbase' | 'validate' | 'settings';
+export type StepId = 'texts' | 'termbase' | 'validate' | 'settings';
 
 export interface Step {
   id: StepId;
   /** i18n key of the step name */
   label: string;
+  /** i18n key of the label on the collapsed rail, where the name does not fit */
+  short?: string;
   /** The step's number in the job (Settings has none). */
-  n?: 1 | 2 | 3 | 4;
+  n?: 1 | 2 | 3;
 }
 
-/** The four steps of the translation job (the rail), then Settings (an icon in the header). */
+/** The three steps of the translation job (the rail), then Settings (an icon in the header). */
 export const STEPS: readonly Step[] = [
-  { id: 'project', label: 'nav.step.project', n: 1 },
-  { id: 'texts', label: 'nav.step.texts', n: 2 },
-  { id: 'termbase', label: 'nav.step.termbase', n: 3 },
-  { id: 'validate', label: 'nav.validate', n: 4 },
+  { id: 'texts', label: 'nav.step.texts', short: 'nav.step.texts.short', n: 1 },
+  { id: 'termbase', label: 'nav.step.termbase', short: 'nav.step.termbase.short', n: 2 },
+  { id: 'validate', label: 'nav.validate', n: 3 },
   { id: 'settings', label: 'nav.step.settings' },
 ];
 
@@ -26,13 +27,13 @@ export const ANALYSIS_TOOLS: readonly ScreenId[] = [
   'equivalents', 'lookup',
 ];
 
-/** Step 3's tools on the Source side (the texts to translate). */
+/** Step 2's tools on the Source side (the texts to translate). */
 export const SOURCE_TOOLS: readonly ScreenId[] = [...ANALYSIS_TOOLS, 'dropped'];
 
-/** Step 3's tools on the Target side: its documents first (the Sources screen for that side), then *Target terms*. */
+/** Step 2's tools on the Target side: its documents first (the Sources screen for that side), then *Target terms*. */
 export const TARGET_TOOLS: readonly ScreenId[] = ['sources', ...ANALYSIS_TOOLS, 'candidates', 'dropped'];
 
-/** Step 3's screens that cover both sides. */
+/** Step 2's screens that cover both sides. */
 export const SHARED_TOOLS: readonly ScreenId[] = ['termbase'];
 
 /** Screens shown for one side of the project. */
@@ -40,23 +41,22 @@ export const SIDED_SCREENS: readonly ScreenId[] = [
   ...new Set<ScreenId>([...SOURCE_TOOLS, ...TARGET_TOOLS, 'sources-add', 'sources-read']),
 ];
 
-/** A place in step 3: what the rail's tree links to. */
+/** A place in step 2: what the rail's tree links to. */
 export type AreaId =
   | 'source-analysis' | 'source-dropped' | 'target-documents' | 'target-analysis' | 'target-terms' | 'target-dropped'
   | 'entries';
 
 export type GroupId = 'source' | 'target' | 'termbase';
 
-/** Step 3's areas, grouped by side, in the tree's order. */
+/** Step 2's areas, grouped by side, in the tree's order. */
 export const AREA_GROUPS: readonly { id: GroupId; areas: readonly AreaId[] }[] = [
   { id: 'source', areas: ['source-analysis', 'source-dropped'] },
   { id: 'target', areas: ['target-documents', 'target-analysis', 'target-terms', 'target-dropped'] },
   { id: 'termbase', areas: ['entries'] },
 ];
 
-/** The screens of the steps other than step 3. */
+/** The screens of the steps other than step 2. */
 const FIXED_TABS: Record<Exclude<StepId, 'termbase'>, readonly ScreenId[]> = {
-  project: ['overview'],
   texts: ['sources'],
   validate: ['validate', 'check'],
   settings: ['languages', 'projects', 'trash'],
@@ -82,14 +82,14 @@ export const SCOPE_SCREENS: readonly ScreenId[] = [
 
 const SOURCES_PAGES: readonly ScreenId[] = ['sources', 'sources-add', 'sources-read'];
 
-/** The step a screen belongs to: the documents are step 2 on the Source side (or with no side), step 3 on the Target side. */
+/** The step a screen belongs to: the documents are step 1 on the Source side (or with no side), step 2 on the Target side. */
 export function stepOf(screen: ScreenId, side: Side | null): StepId {
   if (SOURCES_PAGES.includes(screen)) return side === 'target' ? 'termbase' : 'texts';
   if (SOURCE_TOOLS.includes(screen) || TARGET_TOOLS.includes(screen) || SHARED_TOOLS.includes(screen)) {
     return 'termbase';
   }
   for (const [step, tabs] of Object.entries(FIXED_TABS)) if (tabs.includes(screen)) return step as StepId;
-  return 'project';
+  return 'texts';
 }
 
 /** Every tab of a step on a side, hidden ones included. */
@@ -111,7 +111,7 @@ export function analysisTools(aligned: boolean): ScreenId[] {
   return shown(ANALYSIS_TOOLS, aligned);
 }
 
-/** The step-3 area a screen shows on a side; null for a screen that is in none (another step, Source candidates). */
+/** The step-2 area a screen shows on a side; null for a screen that is in none (another step, Source candidates). */
 export function areaOf(screen: ScreenId, side: Side): AreaId | null {
   if (screen === 'termbase') return 'entries';
   if (ANALYSIS_TOOLS.includes(screen)) return side === 'target' ? 'target-analysis' : 'source-analysis';

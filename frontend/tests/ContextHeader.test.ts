@@ -53,7 +53,7 @@ describe('ContextHeader', () => {
     expect(group).not.toHaveTextContent('Acme · source');
   });
 
-  it('has no side switch: it lives in step 3\'s tab row', () => {
+  it('has no side switch: it lives in step 2\'s tab row', () => {
     render(ContextHeader);
     expect(screen.queryByRole('group', { name: 'Side' })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Source · / })).toBeNull();
@@ -125,7 +125,7 @@ describe('ContextHeader', () => {
     expect(screen.getByText(long)).toHaveAttribute('title', long);
   });
 
-  describe('step-3 progress', () => {
+  describe('step-2 progress', () => {
     beforeEach(() => {
       progressStore.settled = 12345;
       progressStore.total = 56789;
@@ -138,7 +138,7 @@ describe('ContextHeader', () => {
       progressStore.loaded = false;
     });
 
-    it('shows how many entries are settled, with a bar, on step 3 only', async () => {
+    it('shows how many entries are settled, with a bar, on step 2 only', async () => {
       go('concordance', { side: 'target' });
       render(ContextHeader);
       expect(screen.getByText('12,345 of 56,789 settled')).toBeInTheDocument();

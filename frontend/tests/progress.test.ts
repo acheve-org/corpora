@@ -24,7 +24,6 @@ function api(routes: Record<string, unknown>, fail: string[] = []) {
 const reset = () => {
   progressStore.settled = 0;
   progressStore.total = 0;
-  progressStore.lastValidation = null;
   progressStore.loaded = false;
 };
 
@@ -43,12 +42,6 @@ afterEach(() => {
 });
 
 describe('stepDone', () => {
-  it('project: done iff a project is selected', () => {
-    expect(stepDone('project')).toBe(true);
-    corpusStore.currentId = null;
-    expect(stepDone('project')).toBe(false);
-  });
-
   it('texts: done iff the Source side has at least one document', () => {
     expect(stepDone('texts')).toBe(true);
     projectStore.list = [project({ id: 7, source_docs: 0 })];
@@ -77,28 +70,11 @@ describe('stepDone', () => {
 });
 
 describe('reloadProgress', () => {
-  it('reads the progress counts (no worklist search) and the newest saved validation', async () => {
-    const f = api({
-      '/api/projects/7/translations/progress': { settled: 41, total: 57, used: ['imbracatura'] },
-      '/api/corpora/1/reports': [
-        { id: 9, title: 'b', created: '2026-11-29 10:00:00', summary: { missing: 2 } },
-        { id: 8, title: 'a', created: '2026-11-20 10:00:00', summary: { missing: 5 } },
-      ],
-    });
+  it('reads the progress counts (no worklist search) and nothing else', async () => {
+    const f = api({ '/api/projects/7/translations/progress': { settled: 41, total: 57, used: ['imbracatura'] } });
     await reloadProgress();
     expect(progressStore).toMatchObject({ settled: 41, total: 57, used: ['imbracatura'], loaded: true });
-    expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 2 } });
-    expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/corpora/1/reports?kind=validation');
-    expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/projects/7/translations/progress');
-  });
-
-  it('on the Target side, still reads the reports of the Source side', async () => {
-    corpusStore.currentId = 2;
-    const f = api({ '/api/projects/7/translations/progress': { settled: 0, total: 0 } });
-    await reloadProgress();
-    expect(f.mock.calls.map((c) => String(c[0]))).toContain('/api/corpora/1/reports?kind=validation');
-    expect(progressStore.lastValidation).toBeNull();
-    expect(progressStore.loaded).toBe(true);
+    expect(f.mock.calls.map((c) => String(c[0]).split('?')[0])).toEqual(['/api/projects/7/translations/progress']);
   });
 
   it('a failed load says nothing and leaves the marks unchanged', async () => {
@@ -117,7 +93,7 @@ describe('reloadProgress', () => {
     const f = api({});
     await reloadProgress();
     expect(f).not.toHaveBeenCalled();
-    expect(progressStore).toMatchObject({ settled: 0, total: 0, loaded: false, lastValidation: null });
+    expect(progressStore).toMatchObject({ settled: 0, total: 0, loaded: false });
   });
 });
 
@@ -175,7 +151,7 @@ describe('watchProgress', () => {
 });
 
 describe('noteWorklist', () => {
-  it('during a reload, keeps the bench totals and still takes the saved validation', async () => {
+  it('during a reload, keeps the bench totals', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     vi.stubGlobal('fetch', vi.fn(async (u: string) => {
@@ -191,7 +167,6 @@ describe('noteWorklist', () => {
     release();
     await loading;
     expect(progressStore).toMatchObject({ settled: 5, total: 9, used: ['rinvio'], loaded: true });
-    expect(progressStore.lastValidation).toEqual({ saved: '2026-11-29 10:00:00', summary: { missing: 1 } });
   });
 
   it('takes the bench totals for the working project only', () => {

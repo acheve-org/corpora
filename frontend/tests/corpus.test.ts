@@ -76,12 +76,14 @@ describe('corpusStore', () => {
   it('a fresh page comes back to the working side chosen before (remembered in localStorage)', async () => {
     const source = { ...c(3), project_id: 7, role: 'source' };
     const target = { ...c(4), project_id: 7, role: 'target' };
+    location.hash = '#/termbase'; // an address with no side: an empty one means the Source texts
     const first = await load([source, target]);
     await first.corpusStore.reload();
     await first.corpusStore.select(4);
     const again = await load([source, target]); // a new module: what a page reload gets
     await again.corpusStore.reload();
     expect(again.corpusStore.currentId).toBe(4);
+    location.hash = '';
   });
 
   it('a remembered corpus that is gone falls back to a project source side', async () => {

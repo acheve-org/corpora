@@ -6,7 +6,7 @@ const list = (page: import('@playwright/test').Page) => page.getByRole('navigati
 const item = (page: import('@playwright/test').Page, name: string) =>
   list(page).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) });
 
-test('a project made with the New project dialog opens on step 2 and shows its name and pair in the header', async ({ page }) => {
+test('a project made with the New project dialog opens on step 1 and shows its name and pair in the header', async ({ page }) => {
   await page.goto('/#/projects');
   const name = unique('Client');
   await list(page).getByRole('button', { name: 'New project' }).click();
@@ -20,7 +20,7 @@ test('a project made with the New project dialog opens on step 2 and shows its n
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(dialog).toBeHidden();
 
-  // It opens on step 2: the texts to translate, on its Source side.
+  // It opens on step 1: the texts to translate, on its Source side.
   await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await expect(page).toHaveURL(/#\/sources\?side=source$/);
 
@@ -34,7 +34,7 @@ test('a project made with the New project dialog opens on step 2 and shows its n
   const bar = context(page);
   await expect(bar).toContainText(name);
   await expect(bar).toContainText('es → it');
-  // Step 3 opens on the Source side.
+  // Step 2 opens on the Source side.
   await openScreen(page, 'Concordance');
   await expect(page.getByRole('group', { name: 'Source · es' })).toBeVisible();
   await expect(area(page, 'Source', 'Concordance')).toHaveAttribute('aria-current', 'page');
@@ -73,7 +73,7 @@ test('the project panel shows the Source, Target and Termbase cards; a side card
   await expect(page.getByRole('region', { name: 'Termbase' })).toContainText('0 entries');
 
   await page.getByRole('button', { name: /^Target · Italian/ }).click();
-  // Step 3's Target documents are named Documents (step 2 keeps Sources).
+  // Step 2's Target documents are named Documents (step 1 keeps Sources).
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   await expect(context(page)).toContainText(name);
   await expect(page).toHaveURL(/#\/sources\?side=target$/);

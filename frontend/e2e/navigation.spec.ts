@@ -74,7 +74,7 @@ test('on a 390px wide screen nothing scrolls sideways and the current tool is vi
   await page.keyboard.press('Escape');
   await page.setViewportSize(size);
 
-  // Below 900px the tree is in the rail that step 3 opens over the page.
+  // Below 900px the tree is in the rail that step 2 opens over the page.
   await railStep(page, 'Terminology').click();
   await expect(area(page, 'Source', 'Related terms')).toBeVisible();
   await expect(area(page, 'Source', 'Related terms')).toHaveAttribute('aria-current', 'page');
@@ -103,7 +103,7 @@ test('an error stays in the footer past the fade and its Dismiss button clears i
   await expect(page.locator('#main')).toBeFocused();
 });
 
-test('on a phone, step 3 progress leaves the project name readable and stays clear of the icons', async ({ page }) => {
+test('on a phone, step 2 progress leaves the project name readable and stays clear of the icons', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   const name = unique('Progress '.padEnd(70, 'longname'));
   const project = await createProject(page.request, { name });
@@ -112,7 +112,7 @@ test('on a phone, step 3 progress leaves the project name readable and stays cle
   await page.goto('/#/projects');
   await page.reload();
   await pickProject(page, name);
-  await page.getByRole('button', { name: /^Target · / }).click(); // a step 3 screen
+  await page.getByRole('button', { name: /^Target · / }).click(); // a step 2 screen
 
   const progress = page.getByTestId('step-progress');
   await expect(progress).toBeVisible();

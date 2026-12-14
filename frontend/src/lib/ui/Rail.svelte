@@ -36,13 +36,13 @@
     return watchProgress();
   });
 
-  // Step 3's progress mark: while the termbase has unsettled entries.
+  // Step 2's progress mark: while the termbase has unsettled entries.
   const showProgress = $derived(progressStore.loaded && progressStore.total > 0 && !stepDone('termbase'));
   const progressText = $derived(
     t('tr.progress', { settled: fmt(progressStore.settled), total: fmt(progressStore.total) }),
   );
 
-  // Below 900px the rail is collapsed, and step 3 opens the full one over the page.
+  // Below 900px the rail is collapsed, and step 2 opens the full one over the page.
   let rail = $state<HTMLElement | null>(null);
   let over = $state(false);
   const collapsed = $derived(viewport.stacked && !over);
@@ -51,13 +51,13 @@
     if (!viewport.stacked) over = false;
   });
 
-  // Leaving step 3 by the address (Back, Forward) closes it. Only `active` is tracked: step 3 chosen from another step
+  // Leaving step 2 by the address (Back, Forward) closes it. Only `active` is tracked: step 2 chosen from another step
   // opens the rail before the address changes.
   $effect(() => {
     if (active !== 'termbase') over = false;
   });
 
-  // Open over the page, it closes on Escape, on a press or focus outside it, and on choosing any link but step 3 or an
+  // Open over the page, it closes on Escape, on a press or focus outside it, and on choosing any link but step 2 or an
   // *Analysis* that opens its tools.
   $effect(() => {
     if (!over || !rail) return;
@@ -118,9 +118,9 @@
         onclick={s.id === 'termbase' ? () => (over = viewport.stacked) : undefined}
       >
         <!-- The name first (then "done", then the progress): shown as number, icon, name. -->
-        {#if collapsed && s.id === 'termbase'}
+        {#if collapsed && s.short}
           <span class="sr-only">{t(s.label)}</span>
-          <span class="label" aria-hidden="true">{t('nav.step.termbase.short')}</span>
+          <span class="label" aria-hidden="true">{t(s.short)}</span>
         {:else}
           <span class="label">{t(s.label)}</span>
         {/if}
@@ -152,7 +152,7 @@
           <NavIcon name={s.id} />
         </span>
       </a>
-      <!-- Step 3 opens as a tree: where you are is one of its links. -->
+      <!-- Step 2 opens as a tree: where you are is one of its links. -->
       {#if s.id === 'termbase' && active === 'termbase' && !collapsed}<StepTree />{/if}
     {/each}
   </nav>
@@ -248,7 +248,7 @@
     border-color: var(--rail-accent);
     color: var(--rail-accent);
   }
-  /* Step 3's progress: a thin bar under the number. */
+  /* Step 2's progress: a thin bar under the number. */
   .progress {
     position: absolute;
     top: calc(100% - 1px);
