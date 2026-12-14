@@ -98,6 +98,7 @@ def test_a_search_that_cannot_run_is_not_reported_as_not_found(client):
     r = client.post(f"/api/projects/{p['id']}/compare",
                     json={"candidates": ["uno due tre quattro cinque sei sette", "portaledge"]})
     assert [(x["domain"], x["hits"]) for x in r.json()["rows"]] == [("not counted", 0), ("not found", 0)]
+    assert [x["base_per_million"] for x in r.json()["rows"]] == [None, None]
 
 
 def test_a_reversed_tbx_without_a_language_of_the_pair_at_its_root_follows_the_entries():

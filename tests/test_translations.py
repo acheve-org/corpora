@@ -242,6 +242,7 @@ def test_compare_without_base_corpus_says_so(client):
     rows = compare(client, p["id"], ["moschettone", "tenda"])
 
     assert rows[0]["domain"] == "no base corpus" and rows[1]["domain"] == "not found"
+    assert rows[0]["base_per_million"] is None and rows[1]["base_per_million"] is None
 
 
 def test_compare_with_an_empty_base_corpus_says_there_is_none(client):
@@ -255,11 +256,15 @@ def test_compare_with_an_empty_base_corpus_says_there_is_none(client):
 
 def test_compare_domain_vs_general(client):
     p = target_project(client)
-    it_base_corpus(client)
+    base_id = it_base_corpus(client)
 
     rows = compare(client, p["id"], ["moschettone", "sedia"])
 
     assert [r["domain"] for r in rows] == ["domain", "general"]
+    size = next(c["tokens"] for c in client.get("/api/references").json() if c["id"] == base_id)
+    # IT_BASE_SENTENCES has no "moschettone" and five "sedia".
+    assert rows[0]["base_per_million"] == 0
+    assert rows[1]["base_per_million"] == round(5e6 / size, 2)
 
 
 def test_compare_reads_a_star_as_a_letter_not_a_wildcard(client):

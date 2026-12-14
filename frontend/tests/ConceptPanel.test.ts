@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
 import Termbase from '../src/screens/Termbase.svelte';
 import { lastBenchConcept, setLastBenchConcept } from '../src/lib/candidateFor.svelte';
 import { syncBasket, type Candidate } from '../src/lib/candidates.svelte';
@@ -30,14 +31,15 @@ let compareGate: Promise<void> | null;
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: 'x', json: async () => structuredClone(body) });
 
 // What the Target corpus holds: hits, docs, domain and base form.
-const MEASURE: Record<string, { base_form: string; hits: number; per_million: number; docs: number; domain: string }> = {
-  protezione: { base_form: 'protezione', hits: 57, per_million: 120.5, docs: 19, domain: 'domain' },
-  assicurazioni: { base_form: 'assicurazione', hits: 3, per_million: 6.2, docs: 2, domain: 'general' },
-  'big-wall': { base_form: 'big - wall', hits: 4, per_million: 8, docs: 2, domain: 'general' },
-  'sos*': { base_form: '', hits: 0, per_million: 0, docs: 0, domain: 'not found' },
-  'uno due tre quattro cinque sei sette': { base_form: 'uno due tre quattro cinque sei sette', hits: 0, per_million: 0, docs: 0, domain: 'not counted' },
+const MEASURE: Record<string, { base_form: string; hits: number; per_million: number; docs: number; domain: string; base_per_million: number | null }> = {
+  protezione: { base_form: 'protezione', hits: 57, per_million: 120.5, docs: 19, domain: 'domain', base_per_million: 3 },
+  assicurazioni: { base_form: 'assicurazione', hits: 3, per_million: 6.2, docs: 2, domain: 'general', base_per_million: 0.01 },
+  'big-wall': { base_form: 'big - wall', hits: 4, per_million: 8, docs: 2, domain: 'general', base_per_million: 0 },
+  nicchia: { base_form: 'nicchia', hits: 5, per_million: 2, docs: 1, domain: 'no base corpus', base_per_million: null },
+  'sos*': { base_form: '', hits: 0, per_million: 0, docs: 0, domain: 'not found', base_per_million: null },
+  'uno due tre quattro cinque sei sette': { base_form: 'uno due tre quattro cinque sei sette', hits: 0, per_million: 0, docs: 0, domain: 'not counted', base_per_million: null },
 };
-const measure = (c: string) => MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found' };
+const measure = (c: string) => MEASURE[c] ?? { base_form: c, hits: 0, per_million: 0, docs: 0, domain: 'not found', base_per_million: null };
 
 const corpus = (id: number, role: 'source' | 'target') => ({
   id, name: `C${id}`, lang: role === 'source' ? 'es' : 'it', project_id: 7, is_reference: 0, role, docs: 1, tokens: 10,
@@ -143,6 +145,83 @@ describe('the concept panel: translations', () => {
     for (const name of ['big-wall', 'sos*']) expect(within(rowOf(name)).queryByText('→')).toBeNull();
   });
 
+  const why = (verdict: string, term: string) => within(table()).getByRole('button', { name: `${verdict}: why, for ${term}` });
+  const notes = () => screen.queryAllByRole('note');
+
+  it('explains a verdict with the figures behind it, one at a time', async () => {
+    await mount(11);
+    await waitFor(() => expect(why('domain', 'protezione')).toBeInTheDocument());
+    await fireEvent.click(why('domain', 'protezione'));
+    expect(why('domain', 'protezione')).toHaveAttribute('aria-expanded', 'true');
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toHaveTextContent(/More frequent here than in general (Italian|it)\./);
+    expect(notes()[0]).toHaveTextContent(/Your target documents\s*120\.5 per million/);
+    expect(notes()[0]).toHaveTextContent(/Base corpus\s*3 per million/);
+    expect(why('domain', 'protezione')).toHaveAccessibleDescription(/More frequent here/);
+
+    await fireEvent.click(why('general', 'assicurazioni'));
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toHaveTextContent(/Not clearly more frequent here than in general (Italian|it)\. With few hits there may be too little to tell\./);
+    expect(notes()[0]).toHaveTextContent(/Base corpus\s*< 0\.1 per million/);
+    expect(why('domain', 'protezione')).toHaveAttribute('aria-expanded', 'false');
+
+    await fireEvent.click(why('general', 'assicurazioni'));
+    expect(notes()).toHaveLength(0);
+  });
+
+  it('shows only the figures there is something to compare with', async () => {
+    const long = 'uno due tre quattro cinque sei sette';
+    rows.push(row(20, 15, 'pared', 'big-wall'), row(21, 15, 'pared', 'sos*'), row(22, 15, 'pared', long), row(23, 15, 'pared', 'nicchia'));
+    await mount(15);
+    await waitFor(() => expect(why('not counted', long)).toBeInTheDocument());
+    await fireEvent.click(why('general', 'big-wall'));
+    expect(notes()[0]).toHaveTextContent(/Base corpus\s*0 per million/);
+    await fireEvent.click(why('not found', 'sos*'));
+    expect(notes()[0]).toHaveTextContent('Not found in the target documents, so there is nothing to compare.');
+    expect(notes()[0]).not.toHaveTextContent('per million');
+    await fireEvent.click(why('not counted', long));
+    expect(notes()[0]).toHaveTextContent('The search could not be run (too many words, or it took too long).');
+    expect(notes()[0]).not.toHaveTextContent('per million');
+    await fireEvent.click(why('no base corpus', 'nicchia'));
+    expect(notes()[0]).toHaveTextContent(/(Italian|it) has no base corpus to compare with\./);
+    expect(notes()[0]).toHaveTextContent(/Your target documents\s*2 per million/);
+    expect(notes()[0]).not.toHaveTextContent('Base corpus');
+  });
+
+  it('closes the explanation on Escape, an outside press and focus leaving, keeping the panel', async () => {
+    await mount(11);
+    await waitFor(() => expect(why('domain', 'protezione')).toBeInTheDocument());
+    const chip = () => why('domain', 'protezione');
+    const open = async () => {
+      chip().focus();
+      await fireEvent.click(chip());
+      expect(notes()).toHaveLength(1);
+    };
+    await open();
+    await fireEvent.keyDown(chip(), { key: 'Escape' });
+    expect(notes()).toHaveLength(0);
+    expect(table()).toBeInTheDocument();
+    expect(chip()).toHaveFocus();
+
+    await open();
+    await fireEvent.pointerDown(document.body);
+    expect(notes()).toHaveLength(0);
+
+    await open();
+    box().focus();
+    await tick();
+    expect(notes()).toHaveLength(0);
+  });
+
+  it('drops the explanation with its translation', async () => {
+    await mount(11);
+    await waitFor(() => expect(why('domain', 'protezione')).toBeInTheDocument());
+    await fireEvent.click(why('domain', 'protezione'));
+    await fireEvent.click(within(table()).getByRole('button', { name: 'Remove protezione' }));
+    await waitFor(() => expect(within(table()).queryByText('protezione')).toBeNull());
+    expect(notes()).toHaveLength(0);
+  });
+
   it('measures the translations in the target texts and shows the lines of the first one found', async () => {
     await mount(11);
     await waitFor(() => expect(within(rowOf('protezione')).getByText('57')).toBeInTheDocument());
@@ -155,7 +234,7 @@ describe('the concept panel: translations', () => {
     const lines = calls.find((c) => c.path === '/api/corpora/2/concordance')!;
     expect([lines.params.get('q'), lines.params.get('unit'), lines.params.get('limit')]).toEqual(['protezione', 'lemma', '20']);
     expect(panel()).not.toHaveTextContent('Saved:');
-    expect(within(panel()).getByText(/^Domain: far more frequent here than in general .+ \(base corpus\)/)).toBeInTheDocument();
+    expect(panel()).not.toHaveTextContent('(base corpus)');
     expect([...status('protezione').options].map((o) => o.value))
       .toEqual(['candidate', 'approved', 'admitted', 'forbidden', 'superseded']);
   });

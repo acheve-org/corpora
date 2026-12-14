@@ -587,6 +587,8 @@ export interface CompareRow {
   /** Its part (0..1) of all the candidates' hits. */
   share: number;
   domain: DomainVerdict;
+  /** Its frequency in the base corpus; null when that was not searched. */
+  base_per_million: number | null;
 }
 
 /** A hand correction of spaCy's lemma for a word form ('' upos = any part of speech). */
