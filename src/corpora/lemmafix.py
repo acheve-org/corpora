@@ -61,7 +61,8 @@ def resolve(fixes: dict[tuple[str, str], str], norm: str, upos: str) -> str | No
 
 def forget(lang: str) -> None:
     """Drop everything computed from the old lemmas of this language."""
-    from . import candidates, related, termhits
+    from . import related
+    from .terms import candidates, termhits
     with _lock:
         _cache.pop(lang, None)
     with related._lock:

@@ -1,7 +1,8 @@
 """Termbase: validation and queries for the (source term, translation) entries of a project."""
 import re
 
-from . import nlp, termhits, trash
+from .. import nlp, trash
+from . import termhits
 
 # approved = the preferred term, admitted = an acceptable alternative, superseded = obsolete, forbidden = do not use
 STATUSES = ("candidate", "approved", "admitted", "superseded", "forbidden")

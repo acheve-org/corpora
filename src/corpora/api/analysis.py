@@ -2,12 +2,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from .. import (
-    analysis,
-    candidates,
-    db,
-    termhits,
-)
+from .. import analysis, db
+from ..terms import candidates, termhits
 from .deps import (
     ScopeQuery,
     _base_corpus_id,

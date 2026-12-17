@@ -5,7 +5,8 @@ import io
 from fastapi import HTTPException
 from fastapi.responses import Response
 
-from .. import analysis, db, metadata, nlp, termexport, trash
+from .. import analysis, db, metadata, nlp, trash
+from ..terms import termexport
 
 
 def _corpus(conn, corpus_id: int):

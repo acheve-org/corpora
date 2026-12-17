@@ -23,7 +23,8 @@ findings.
 import sqlite3
 from collections import Counter, defaultdict
 
-from . import analysis, importer, ingest, langcheck, nlp, termbase, termhits
+from . import analysis, importer, ingest, langcheck, nlp
+from .terms import termbase, termhits
 
 MAX_EVIDENCE = 25
 MAX_PHRASE_LOOKUPS = 500        # at most this many repeated phrases are looked up in the Target corpus

@@ -5,7 +5,8 @@ import xml.etree.ElementTree as ET
 import pytest
 from openpyxl import load_workbook
 
-from corpora import analysis, db, termbase, termexport
+from corpora import analysis, db
+from corpora.terms import termbase, termexport
 
 from .test_api import ES_TEXT, default_project, make_corpus, make_project
 from .test_migrations import stop_at

@@ -1,6 +1,7 @@
 import pytest
 
-from corpora import db, languages, termhits
+from corpora import db, languages
+from corpora.terms import termhits
 
 from .test_api import add, make_corpus, make_project, wait_for_jobs
 from .test_parallel import build_pairs, import_tmx, tmx

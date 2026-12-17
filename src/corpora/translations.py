@@ -11,7 +11,8 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Literal
 
-from . import analysis, nlp, termbase, termhits, trash
+from . import analysis, nlp, trash
+from .terms import termbase, termhits
 
 MAX_CANDIDATES = 10
 _MAX_EVIDENCE = 2000            # characters of stored evidence read back; more is not ours (e.g. a doctored backup)

@@ -10,7 +10,8 @@ job report). Two facts are attached to it, per project and language:
 """
 import threading
 
-from . import nlp, termbase
+from .. import nlp
+from . import termbase
 
 _lock = threading.Lock()
 _cache: dict[tuple, dict] = {}

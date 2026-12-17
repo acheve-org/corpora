@@ -593,7 +593,7 @@ def test_restoring_terms_builds_the_concept_index_once(client, monkeypatch):
     term(client, pid, src_term="pared", tgt_term="muro")
     data = export_zip(client, pid)
     wipe_project(client, pid)
-    from corpora import termbase
+    from corpora.terms import termbase
     calls = []
     real = termbase.concept_index
     monkeypatch.setattr(termbase, "concept_index", lambda *a, **k: calls.append(a[1:]) or real(*a, **k))
