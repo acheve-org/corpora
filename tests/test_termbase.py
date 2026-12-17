@@ -8,9 +8,8 @@ from openpyxl import load_workbook
 from corpora import analysis, db
 from corpora.terms import termbase, termexport
 
-from .helpers import ES_TEXT, default_project, make_corpus, make_project
+from .helpers import ES_TEXT, default_project, doc, make_corpus, make_project, project
 from .test_migrations import stop_at
-from .test_projects import doc, project
 
 XML = "{http://www.w3.org/XML/1998/namespace}lang"
 NS3 = "{urn:iso:std:iso:30042:ed-2}"

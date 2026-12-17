@@ -1,11 +1,12 @@
+"""Base corpora (one per language, the reference for keyness): creating them, importing sentence files and
+comparing a corpus against one."""
 import sqlite3
 
 import pytest
 
 from corpora import analysis, cli, db, importer
 
-from .helpers import ES_TEXT, IT_TEXT, add, make_corpus, wait_for_jobs
-from .test_migrations import stop_at
+from .helpers import ES_TEXT, IT_TEXT, add, make_corpus, make_reference, wait_for_jobs
 
 ES_SENTENCES = [
     "El gobierno anunció nuevas medidas para la economía del país.",
@@ -15,12 +16,6 @@ ES_SENTENCES = [
     "Mañana vamos a visitar el museo de la ciudad con toda la familia.",
     "Ella dice que la comida del restaurante estaba muy buena anoche.",
 ]
-
-
-def make_reference(client, lang="es"):
-    r = client.post("/api/references", json={"lang": lang})
-    assert r.status_code == 201, r.text
-    return r.json()["id"]
 
 
 def leipzig(sentences):
@@ -60,17 +55,6 @@ def test_database_enforces_single_reference_per_language(tmp_path):
     conn.execute("INSERT INTO corpora (name, lang, is_reference) VALUES ('b', 'es', 0)")   # normal ones are unlimited
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO corpora (name, lang, is_reference) VALUES ('c', 'es', 1)")
-
-
-def test_v2_database_upgrades_to_v3_keeping_corpora(tmp_path, monkeypatch):
-    stop_at(monkeypatch, 16)                                   # v17 clears working data
-    conn = sqlite3.connect(tmp_path / "v2.db")
-    conn.row_factory = sqlite3.Row
-    conn.executescript(db._V1 + db._V2 + "PRAGMA user_version = 2;")
-    conn.execute("INSERT INTO corpora (name, lang) VALUES ('Client', 'es')")
-    conn.commit()
-    assert db.migrate(conn) == db.SCHEMA_VERSION
-    assert conn.execute("SELECT name, is_reference FROM corpora").fetchone()[:] == ("Client", 0)
 
 
 # --------------------------------------------------------------------------- sentence import

@@ -5,10 +5,8 @@ import pytest
 from corpora import db
 from corpora.terms import candidates
 
-from .helpers import make_project
+from .helpers import doc, make_project, make_reference, project
 from .test_migrations import stop_at
-from .test_projects import doc, project
-from .test_reference import make_reference
 
 TEXT = ("El contrato fija el plazo de entrega. El plazo de entrega es esencial. "
         "El contrato incluye el plazo de pago y el plazo de entrega.")

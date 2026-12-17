@@ -9,9 +9,8 @@ from openpyxl import load_workbook
 from corpora import db
 from corpora.terms import termbase, termexport
 
-from .helpers import make_project
+from .helpers import make_project, project
 from .test_migrations import stop_at
-from .test_projects import project
 from .test_termimport import do_import
 
 XML = "{http://www.w3.org/XML/1998/namespace}lang"
