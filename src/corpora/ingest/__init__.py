@@ -438,7 +438,8 @@ def cleaning_summary(removed: list[dict]) -> str | None:
 def _corpus_context(corpus_id: int | None, url: str, html: bool) -> tuple[str | None, Counter[bytes] | None]:
     """(corpus language, for a web page the site counts of the URL's host) for cleaning a page imported into a
     corpus; (None, None) without one."""
-    from . import cleaning, db, metadata
+    from .. import db, metadata
+    from . import cleaning
     if corpus_id is None:
         return None, None
     with db.session() as conn:

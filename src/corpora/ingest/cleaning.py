@@ -262,7 +262,7 @@ def clean(pages: list[str], *, fmt: str, lang: str | None = None, site_counts: C
           skip: Collection[str] = ()) -> Cleaned:
     """Clean a document given as pages (`fmt` is "pdf", "html" or "text"). `lang` picks the edges step's
     phrase list; `site_counts` maps line hashes to the number of documents of the same site they appear on."""
-    from .ingest import normalize_text
+    from . import normalize_text
 
     hashes = line_hashes(pages)
     lines: Pages = [[s for ln in p.splitlines() if (s := ln.strip())] for p in pages]

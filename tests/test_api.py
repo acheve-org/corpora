@@ -375,7 +375,7 @@ def test_clean_endpoint_skip_puts_lines_back(client):
 
 
 def test_clean_endpoint_recomputes_pdf_quality(client):
-    from corpora import pdftext
+    from corpora.ingest import pdftext
     raw = ["Una línea de texto normal y corriente.\n" + "x y z q w " * 30, "Otra página con frases completas."]
     a = client.post("/api/clean", json={"raw": raw, "fmt": "pdf"}).json()
     assert a["quality"] == pdftext.quality(a["text"])
@@ -395,7 +395,8 @@ def test_clean_endpoint_too_large_is_413(client):
 
 def test_clean_endpoint_matches_import_guard(client):
     """Same helper as the import: cleaning that would leave next to nothing keeps the text and warns."""
-    from corpora import ingest, pdftext
+    from corpora import ingest
+    from corpora.ingest import pdftext
     raw = [f"Running header line\n{i}" for i in range(6)]
     r = client.post("/api/clean", json={"raw": raw, "fmt": "pdf"}).json()
     notes: list[str] = []
@@ -406,7 +407,7 @@ def test_clean_endpoint_matches_import_guard(client):
 
 
 def test_clean_endpoint_site_counts_and_corpus_lang(client, monkeypatch):
-    from corpora import cleaning
+    from corpora.ingest import cleaning
     cid = make_corpus(client, lang="it")
     seen, real_clean = {}, cleaning.clean
 
@@ -472,6 +473,6 @@ def test_add_document_bad_hex_is_422(client):
 def test_clean_endpoint_step_codes_match_cleaning():
     from typing import get_args
 
-    from corpora import cleaning
     from corpora.api.imports import CleanIn
+    from corpora.ingest import cleaning
     assert get_args(get_args(CleanIn.model_fields["skip"].annotation)[0]) == cleaning.STEPS

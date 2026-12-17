@@ -13,8 +13,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .ingest import IngestError
-from .language import languages, ocrdata
+from ..language import languages, ocrdata
+from . import IngestError
 
 ENABLED = os.environ.get("OCR_ENABLED", "1") != "0"
 MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "100"))
