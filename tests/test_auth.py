@@ -17,7 +17,7 @@ def _reset(monkeypatch):
 @pytest.fixture()
 def locked(client, monkeypatch):
     monkeypatch.setenv("CORPORA_PASSWORD", SECRET)
-    monkeypatch.setattr("corpora.main.asyncio.sleep", _nosleep)
+    monkeypatch.setattr("corpora.api.session.asyncio.sleep", _nosleep)
     return client
 
 
