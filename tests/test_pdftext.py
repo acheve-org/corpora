@@ -157,7 +157,7 @@ def test_url_preview_of_a_pdf_carries_the_quality(client, monkeypatch):
 
 
 def test_file_preview_shows_text_and_quality_without_saving(client):
-    from .test_api import make_corpus
+    from .helpers import make_corpus
     cid = make_corpus(client, "es", "pv")
     r = client.post("/api/preview-file", params={"corpus_id": cid},
                     files={"file": ("dos.pdf", two_columns(), "application/pdf")})
@@ -182,7 +182,7 @@ def test_file_preview_respects_the_size_limit(client, monkeypatch):
 
 
 def test_garbled_upload_job_carries_the_warning(client):
-    from .test_api import make_corpus, wait_for_jobs
+    from .helpers import make_corpus, wait_for_jobs
     cid = make_corpus(client, "es", "garbled")
     junk = ["xqzt kjhs wvbn pfrm dgtk lcxz bnmq", "q w r t y p s d f g h j k l z x c v b n m",
             "tqzkw hrnbf xlvjd gqmzp wkrtn dfhsl", "z x c v b n m q w e r t y"] * 6

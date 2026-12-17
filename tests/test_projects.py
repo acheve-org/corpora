@@ -375,3 +375,15 @@ def test_bulk_delete_documents_moves_them_to_the_trash(client):
     trashed = {d["id"] for d in client.get("/api/trash").json()["documents"]}
     assert {a, b} <= trashed
     assert client.post("/api/documents/delete", json={"ids": [a]}).json() == {"deleted": 0}
+
+
+def test_unsupported_language(client):
+    assert client.post("/api/projects", json={"name": "x", "src_lang": "fr", "tgt_lang": "es"}).status_code == 400
+
+
+def test_deleting_the_project_hides_its_corpora(client):
+    p = make_project(client)
+    cid = p["source_corpus_id"]
+    add(client, cid, ES_TEXT)
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert client.get(f"/api/corpora/{cid}/frequency").status_code == 404
