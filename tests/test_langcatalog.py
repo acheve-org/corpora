@@ -2,8 +2,8 @@ import importlib
 
 import pytest
 
-from corpora import langcatalog
-from corpora.langcatalog import CATALOG
+from corpora.language import langcatalog
+from corpora.language.langcatalog import CATALOG
 
 
 @pytest.mark.parametrize("code", sorted(CATALOG))

@@ -1,6 +1,7 @@
 import pytest
 
-from corpora import db, languages, models, ocrdata
+from corpora import db
+from corpora.language import languages, models, ocrdata
 
 from .test_api import make_project
 

@@ -4,8 +4,9 @@ import threading
 
 import pytest
 
-from corpora import langcatalog, languages, models, ocr, ocrdata
+from corpora import ocr
 from corpora.ingest import IngestError
+from corpora.language import langcatalog, languages, models, ocrdata
 
 from .test_formats import scanned_pdf
 

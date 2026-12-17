@@ -9,7 +9,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from corpora import langcatalog
+from corpora.language import langcatalog
 
 BASE = "https://github.com/explosion/spacy-models/releases/download"
 

@@ -1,4 +1,4 @@
-"""Every import in the code and the tests points at something that exists, imports inside functions included.
+"""Every import in the code, tests and scripts points at something that exists, imports inside functions included.
 
 Ruff does not resolve imports, and an import inside a function body fails only when that function runs (the ingest and
 lemmafix modules have several). This reads the source instead of importing it, so it also covers code the test
@@ -9,7 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-SOURCES = [*sorted((SRC / "corpora").rglob("*.py")), *sorted((ROOT / "tests").rglob("*.py"))]
+SOURCES = [
+    *sorted((SRC / "corpora").rglob("*.py")),
+    *sorted((ROOT / "tests").rglob("*.py")),
+    *sorted((ROOT / "scripts").rglob("*.py")),
+]
 
 
 def _module_file(dotted: str) -> Path | None:
@@ -58,7 +62,7 @@ def _bindings(file: Path) -> set[str]:
 
 def _package_of(file: Path) -> str:
     """The dotted package a file's relative imports start from."""
-    base = ROOT if "tests" in file.relative_to(ROOT).parts[:1] else SRC
+    base = SRC if SRC in file.parents else ROOT
     parts = list(file.relative_to(base).with_suffix("").parts)
     return ".".join(parts[:-1])
 

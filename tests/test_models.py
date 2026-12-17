@@ -2,7 +2,8 @@ import threading
 
 import pytest
 
-from corpora import langcatalog, languages, models, nlp
+from corpora import nlp
+from corpora.language import langcatalog, languages, models
 
 
 @pytest.fixture()

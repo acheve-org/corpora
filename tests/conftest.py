@@ -9,7 +9,8 @@ os.environ["SPACY_SIZE"] = os.environ.get("SPACY_SIZE", "sm")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from corpora import db, importer, languages  # noqa: E402
+from corpora import db, importer  # noqa: E402
+from corpora.language import languages  # noqa: E402
 from corpora.main import app  # noqa: E402
 
 
