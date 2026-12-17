@@ -1,30 +1,24 @@
 """FastAPI application: JSON API + static single-page UI."""
-import asyncio
 import json
 import logging
 import os
 import sqlite3
-import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from typing import Annotated, Literal
 
-import spacy
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from . import (
     align,
     analysis,
     auth,
-    backup,
-    backupcrypt,
     candidates,
     cleaning,
     db,
@@ -33,14 +27,9 @@ from . import (
     importer,
     ingest,
     jobreports,
-    langcatalog,
-    languages,
-    lemmafix,
     logsetup,
     metadata,
-    models,
     nlp,
-    ocrdata,
     parallel,
     related,
     segmentlookup,
@@ -54,6 +43,11 @@ from . import (
     trash,
     validation,
 )
+from .api import backup as backup_api
+from .api import corpora as corpora_api
+from .api import languages as languages_api
+from .api import session as session_api
+from .api import trash as trash_api
 from .api.deps import (
     ScopeQuery,
     _base_corpus_id,
@@ -109,75 +103,10 @@ async def require_login(request, call_next):
     return await call_next(request)
 
 
-def _client_address(request) -> str:
-    """The address failed logins are counted against (the first X-Forwarded-For hop only if CORPORA_TRUST_PROXY=1)."""
-    if os.environ.get("CORPORA_TRUST_PROXY") == "1":
-        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        if forwarded:
-            return forwarded
-    return request.client.host if request.client else "unknown"
-
-
-def _secure(request) -> bool:
-    proto = request.headers.get("x-forwarded-proto", "") if os.environ.get("CORPORA_TRUST_PROXY") == "1" else ""
-    return request.url.scheme == "https" or proto == "https"
-
-
-@app.get("/api/auth/status")
-def auth_status(request: Request):
-    """Whether a password is required and whether this request is signed in (public)."""
-    return {"required": auth.enabled(), "authenticated": auth.authenticated(request.headers, request.cookies)}
-
-
-@app.get("/login", include_in_schema=False)
-def login_form(request: Request, next: str = "/"):
-    target = auth.safe_next(next)
-    if not auth.enabled() or auth.authenticated(request.headers, request.cookies):
-        return RedirectResponse(target, status_code=303)
-    return HTMLResponse(auth.login_page(auth.language(request.headers.get("accept-language", "")), target))
-
-
-@app.post("/login", include_in_schema=False)
-async def login(request: Request, password: str = Form(""), next: str = Form("/")):
-    target = auth.safe_next(next)
-    lang = auth.language(request.headers.get("accept-language", ""))
-    if not auth.enabled():
-        return RedirectResponse(target, status_code=303)
-    who = _client_address(request)
-    wait = auth.retry_after(who)
-    if wait:
-        return HTMLResponse(auth.login_page(lang, target, "limited", wait), status_code=429,
-                            headers={"Retry-After": str(wait)})
-    if not auth.check_password(password):
-        auth.record_failure(who)
-        logging.getLogger("corpora.auth").warning("Failed login from %s", who)
-        await asyncio.sleep(0.5)                       # slows a guessing script a little more
-        return HTMLResponse(auth.login_page(lang, target, "wrong"), status_code=401)
-    auth.clear_failures(who)
-    value, life = auth.make_cookie()
-    response = RedirectResponse(target, status_code=303)
-    response.set_cookie(auth.COOKIE, value, max_age=life, httponly=True, samesite="strict", secure=_secure(request))
-    return response
-
-
-@app.post("/logout", include_in_schema=False)
-def logout():
-    response = RedirectResponse("/login", status_code=303)
-    response.delete_cookie(auth.COOKIE)
-    return response
-
-
-@app.get("/healthz", include_in_schema=False)
-def healthz():
-    """For a reverse proxy or container health check; answers without a login and reveals nothing."""
-    return {"ok": True}
-
-
 # CORPORA_STATIC_DIR serves a UI build from elsewhere (end-to-end tests); the default is the packaged one.
 STATIC = os.environ.get("CORPORA_STATIC_DIR") or os.path.join(os.path.dirname(__file__), "static")
 
 
-# --------------------------------------------------------------------------- helpers
 
 # --------------------------------------------------------------------------- projects (clients)
 class ProjectIn(BaseModel):
@@ -400,307 +329,6 @@ def translations_restore(project_id: int, body: RestoreIn):
     """Undoes a join; see `translations.restore`."""
     with _bench() as conn:
         translations.restore(conn, _project(conn, project_id), [r.model_dump() for r in body.rows])
-
-
-# --------------------------------------------------------------------------- corpora
-class CorpusPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")      # a corpus never changes project (nor language)
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    description: str | None = None
-
-
-@app.get("/api/languages")
-def registered_languages():
-    return dict(nlp.SUPPORTED)
-
-
-# --------------------------------------------------------------------------- language management
-def _default_size() -> str:
-    size = os.environ.get("SPACY_SIZE", "lg")
-    return size if size in langcatalog.SIZES else "lg"
-
-
-def _entry(code: str) -> langcatalog.Entry:
-    entry = langcatalog.CATALOG.get(code)
-    if entry is None:
-        raise HTTPException(400, f"'{code}' is not in the language catalog")
-    return entry
-
-
-def _check_size(entry: langcatalog.Entry, size: str) -> str:
-    if size not in entry.sizes:
-        raise HTTPException(400, f"Model size must be one of {list(entry.sizes)}")
-    return size
-
-
-def _registered(code: str) -> languages.Language:
-    lang = languages.get(code)
-    if lang is None:
-        raise HTTPException(404, f"Language '{code}' is not set up")
-    return lang
-
-
-def _install_model(code: str, size: str) -> None:
-    try:
-        models.install(code, size)
-    except models.Busy:
-        raise HTTPException(409, "An install for this language is already running") from None
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-
-
-def _install_ocr(code: str) -> None:
-    try:
-        ocrdata.install(code)
-    except models.Busy:
-        raise HTTPException(409, "An install for this language is already running") from None
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-
-
-@app.get("/api/language-catalog")
-def language_catalog():
-    """The languages that can be added (spaCy's official pipelines) and whether each one already is."""
-    have = set(nlp.SUPPORTED)
-    return [{"code": e.code, "name": e.name, "sizes": list(e.sizes), "tesseract": e.tesseract,
-             "added": e.code in have} for e in langcatalog.CATALOG.values()]
-
-
-@app.get("/api/language-settings")
-def language_settings():
-    """Every set-up language with its model, OCR data and corpus count, for the Languages screen."""
-    installed = nlp.status()
-    engine = ocrdata.engine_present()
-    out = []
-    for lang in languages.all_languages():
-        out.append({
-            "code": lang.code, "name": lang.name, "model_size": lang.model_size, "tesseract": lang.tesseract,
-            "corpus_count": languages.corpus_count(lang.code),
-            "model": {**installed.get(lang.code, {"name": None, "version": None, "size": None, "small": False}),
-                      **models.state(lang.code)},
-            "ocr": {"engine": engine, "tesseract": lang.tesseract, "available": ocrdata.available(lang.tesseract),
-                    **ocrdata.state(lang.code)},
-        })
-    return out
-
-
-class LanguageIn(BaseModel):
-    code: str
-    name: str = Field(default="", max_length=80)
-    size: str | None = None
-    install_model: bool = True
-    install_ocr: bool = False
-
-
-class LanguagePatch(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=80)
-    model_size: str | None = None       # send null to follow SPACY_SIZE again
-    tesseract: str | None = Field(default=None, max_length=16)
-
-
-class ModelIn(BaseModel):
-    size: str | None = None
-
-
-@app.post("/api/languages", status_code=201)
-def add_language(body: LanguageIn):
-    entry = _entry(body.code)
-    if body.size is not None:
-        _check_size(entry, body.size)
-    try:
-        languages.add(entry.code, body.name.strip() or entry.name, body.size, entry.tesseract)
-    except ValueError as exc:
-        raise HTTPException(409, str(exc)) from None
-    if body.install_model:
-        _install_model(entry.code, body.size or _default_size())
-    if body.install_ocr:
-        _install_ocr(entry.code)
-    return {"code": entry.code}
-
-
-@app.patch("/api/languages/{code}")
-def update_language(code: str, body: LanguagePatch):
-    _registered(code)
-    entry = _entry(code)
-    changes: dict = {"name": body.name, "tesseract": body.tesseract}
-    if "model_size" in body.model_fields_set:
-        changes["model_size"] = None if body.model_size is None else _check_size(entry, body.model_size)
-    languages.update(code, **changes)
-    nlp.evict(code)
-    if body.model_size is not None:
-        _install_model(code, body.model_size)
-    return {"ok": True}
-
-
-@app.delete("/api/languages/{code}", status_code=204)
-def remove_language(code: str, uninstall_model: bool = False):
-    _registered(code)
-    try:
-        languages.remove(code)
-    except languages.LanguageInUse as exc:
-        raise HTTPException(409, f"{exc.count} corpora (trashed ones included) use this language; "
-                                 "delete them first") from None
-    if uninstall_model:
-        models.uninstall(code)
-    return Response(status_code=204)
-
-
-class LemmaFixIn(BaseModel):
-    form: str = Field(min_length=1, max_length=lemmafix.MAX_LEN)
-    upos: str = Field(default="", max_length=8)      # '' = any part of speech
-    lemma: str = Field(min_length=1, max_length=lemmafix.MAX_LEN)
-
-
-@app.get("/api/languages/{code}/lemma-fixes")
-def lemma_fixes(code: str):
-    _registered(code)
-    with db.session() as conn:
-        return lemmafix.listing(conn, code)
-
-
-@app.put("/api/languages/{code}/lemma-fixes")
-def save_lemma_fix(code: str, body: LemmaFixIn):
-    """Add or change a correction and rewrite the stored tokens it applies to; `changed` = tokens rewritten."""
-    _registered(code)
-    try:
-        with db.session() as conn:
-            changed = lemmafix.save(conn, code, body.form, body.upos, body.lemma)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-    lemmafix.forget(code)       # again once committed: a reader in between may have cached the old rules
-    return {"changed": changed}
-
-
-@app.delete("/api/languages/{code}/lemma-fixes")
-def remove_lemma_fix(code: str, form: str, upos: str = ""):
-    """Remove a correction: its tokens get spaCy's lemma back (or another correction's)."""
-    _registered(code)
-    try:
-        with db.session() as conn:
-            changed = lemmafix.remove(conn, code, form, upos)
-    except KeyError:
-        raise HTTPException(404, "No such correction") from None
-    lemmafix.forget(code)
-    return {"changed": changed}
-
-
-@app.get("/api/corpora/{corpus_id}/lemma-forms")
-def lemma_forms(corpus_id: int, lemma: str | None = None, form: list[str] | None = Query(None, max_length=50),
-                sq: ScopeQuery = Depends()):
-    """The word forms with this lemma (or these forms: `form` may repeat) in the corpus, for correcting their
-    lemma."""
-    if (lemma is None) == (not form):
-        raise HTTPException(400, "Give either lemma or form")
-    with db.session() as conn:
-        corpus = _corpus(conn, corpus_id)
-        return {"lang": corpus["lang"],
-                "forms": lemmafix.forms(conn, sq.scope(corpus_id), corpus["lang"], lemma=lemma, form=form)}
-
-
-@app.post("/api/languages/{code}/model", status_code=202)
-def install_language_model(code: str, body: ModelIn):
-    lang = _registered(code)
-    entry = _entry(code)
-    size = _check_size(entry, body.size) if body.size else (lang.model_size or _default_size())
-    if body.size and body.size != lang.model_size:
-        languages.update(code, model_size=body.size)
-    _install_model(code, size)
-    return {"code": code, "size": size}
-
-
-@app.delete("/api/languages/{code}/model", status_code=204)
-def uninstall_language_model(code: str):
-    _registered(code)
-    models.uninstall(code)
-    return Response(status_code=204)
-
-
-@app.post("/api/languages/{code}/ocr", status_code=202)
-def install_language_ocr(code: str):
-    _registered(code)
-    _install_ocr(code)
-    return {"code": code}
-
-
-@app.delete("/api/languages/{code}/ocr", status_code=204)
-def uninstall_language_ocr(code: str):
-    _registered(code)
-    try:
-        ocrdata.uninstall(code)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-    return Response(status_code=204)
-
-
-@app.get("/api/status")
-def status():
-    """The spaCy model in use for each language (name, version, size), without loading it."""
-    return {"spacy": spacy.__version__, "models": nlp.status()}
-
-
-_CORPUS_STATS = """SELECT c.*, COUNT(d.id) AS docs, COALESCE(SUM(d.n_tokens),0) AS tokens
-                   FROM corpora c LEFT JOIN projects p ON p.id=c.project_id
-                   LEFT JOIN documents d ON d.corpus_id=c.id AND d.deleted_at IS NULL
-                   WHERE c.is_reference=? AND c.deleted_at IS NULL AND p.deleted_at IS NULL
-                   GROUP BY c.id ORDER BY c.id"""
-
-
-@app.get("/api/corpora")
-def list_corpora():
-    """Your own corpora. The per-language base corpora are listed by /api/references."""
-    with db.session() as conn:
-        return [dict(r) for r in conn.execute(_CORPUS_STATS, (0,)).fetchall()]
-
-
-class ReferenceIn(BaseModel):
-    lang: str
-    name: str = Field(default="", max_length=120)
-
-
-@app.get("/api/references")
-def list_references():
-    """The general (base) corpus of each language, used as reference for keyness and frequency comparison."""
-    with db.session() as conn:
-        return [dict(r) for r in conn.execute(_CORPUS_STATS, (1,)).fetchall()]
-
-
-@app.post("/api/references", status_code=201)
-def create_reference(body: ReferenceIn):
-    """Create the (empty) base corpus of a language; fill it through the normal upload endpoints
-    (`?sentences=true` for Leipzig-style sentence files) or with `corpora-import-reference`."""
-    if body.lang not in nlp.SUPPORTED:
-        raise HTTPException(400, f"Language must be one of {list(nlp.SUPPORTED)}")
-    with db.session() as conn:
-        if analysis.reference_corpus(conn, body.lang):
-            raise HTTPException(409, f"A base corpus for {nlp.SUPPORTED[body.lang]} already exists "
-                                     "(delete it first to replace it)")
-        name = body.name.strip() or f"General {nlp.SUPPORTED[body.lang]} (base corpus)"
-        cur = conn.execute("INSERT INTO corpora (name,lang,description,is_reference) VALUES (?,?,?,1)",
-                           (name, body.lang, "General-language reference corpus"))
-        return {"id": cur.lastrowid}
-
-
-@app.patch("/api/corpora/{corpus_id}")
-def update_corpus(corpus_id: int, body: CorpusPatch):
-    """Rename a corpus or change its description."""
-    with db.session() as conn:
-        _corpus(conn, corpus_id)
-        if body.name is not None:
-            conn.execute("UPDATE corpora SET name=? WHERE id=?", (body.name.strip(), corpus_id))
-        if body.description is not None:
-            conn.execute("UPDATE corpora SET description=? WHERE id=?", (body.description, corpus_id))
-    return {"ok": True}
-
-
-@app.delete("/api/corpora/{corpus_id}", status_code=204)
-def delete_corpus(corpus_id: int):
-    """Moves a base corpus (with its documents) to the Trash; a project's side goes only with its project (409)."""
-    try:
-        with db.session() as conn:
-            _corpus(conn, corpus_id)
-            trash.trash_corpus(conn, corpus_id)
-    except trash.TrashError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- documents
@@ -2085,164 +1713,11 @@ class _StaticApp:
         await StaticFiles(directory=STATIC, html=True)(scope, receive, send)
 
 
-# --------------------------------------------------------------------------- Trash
-@app.get("/api/trash")
-def list_trash():
-    """Everything that was deleted and can still be restored (projects, corpora, documents, terms) and the
-    retention."""
-    with db.session() as conn:
-        trash.purge_expired(conn)
-        return trash.listing(conn)
-
-
-class TrashItems(BaseModel):
-    kind: Literal["project", "corpus", "document", "term"]
-    ids: list[int] = Field(max_length=20000)
-
-
-class TrashSettings(BaseModel):
-    retention_days: int = Field(ge=0, le=trash.MAX_DAYS)
-
-
-@app.put("/api/trash/settings")
-def trash_settings(body: TrashSettings):
-    """How long deleted items stay in the Trash (days; 0 = until emptied by hand)."""
-    with db.session() as conn:
-        return {"retention_days": trash.set_retention_days(conn, body.retention_days)}
-
-
-@app.post("/api/trash/restore")
-def restore_from_trash(body: TrashItems):
-    try:
-        with db.session() as conn:
-            return {"restored": trash.restore(conn, body.kind, body.ids)}
-    except trash.TrashError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
-
-
-@app.post("/api/trash/delete")
-def delete_from_trash(body: TrashItems):
-    """Permanently removes the chosen items (they must already be in the Trash). This cannot be undone."""
-    try:
-        with db.session() as conn:
-            gone = trash.corpora_removed_with(conn, body.kind, body.ids)
-            removed = trash.delete_forever(conn, body.kind, body.ids)
-    except trash.TrashError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
-    for corpus_id in gone:
-        importer.forget_jobs(corpus_id)
-    return {"deleted": removed}
-
-
-@app.delete("/api/trash")
-def empty_trash(confirm: bool = False):
-    """Permanently removes everything in the Trash; needs `confirm=true`."""
-    if not confirm:
-        raise HTTPException(400, "Emptying the Trash cannot be undone: pass confirm=true")
-    with db.session() as conn:
-        gone = trash.corpora_removed_with(conn, None)
-        removed = trash.empty(conn)
-    for corpus_id in gone:
-        importer.forget_jobs(corpus_id)
-    return {"deleted": removed}
-
-
-# --------------------------------------------------------------------------- backup and restore
-def _zip_response(path: str, name: str) -> FileResponse:
-    return FileResponse(path, media_type="application/zip", filename=name, background=BackgroundTask(os.unlink, path))
-
-
-@app.get("/api/backup")
-def backup_database(include_sqlite: bool = True):
-    """The whole database as one zip: portable data.json (+ a consistent SQLite copy with tokens). Trash excluded."""
-    with db.session() as conn:
-        path = backup.write_zip(conn, None, with_db=include_sqlite)
-    return _zip_response(path, f"corpora-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip")
-
-
-class EncryptedBackupIn(BaseModel):
-    passphrase: str = Field(min_length=backupcrypt.MIN_PASSPHRASE, max_length=500)
-    include_sqlite: bool = True
-    project_id: int | None = None      # one project (no tokens) instead of the whole database
-
-
-@app.post("/api/backup/encrypted")
-def backup_encrypted(body: EncryptedBackupIn):
-    """The same zip as GET /api/backup (or one project's export), encrypted with a passphrase (AES-256-GCM, see
-    backupcrypt.py). A POST, so the passphrase is never in a URL or a log line. Import it with the same
-    passphrase; there is no way to recover a backup whose passphrase is lost."""
-    with db.session() as conn:
-        if body.project_id is not None:
-            _project(conn, body.project_id)
-        plain = backup.write_zip(conn, body.project_id, with_db=body.include_sqlite and body.project_id is None)
-    fd, path = tempfile.mkstemp(suffix=".enc", prefix="corpora-export-")
-    os.close(fd)
-    try:
-        backupcrypt.encrypt_file(plain, path, body.passphrase)
-    except Exception:
-        os.unlink(path)
-        raise
-    finally:
-        os.unlink(plain)
-    name = f"corpora-{'project' if body.project_id is not None else 'backup'}-{time.strftime('%Y%m%d-%H%M%S')}.zip.enc"
-    return FileResponse(path, media_type="application/octet-stream", filename=name,
-                        background=BackgroundTask(os.unlink, path))
-
-
-@app.get("/api/projects/{project_id}/export")
-def export_project(project_id: int):
-    """One project (its corpora, documents, aligned links and termbase) as a zip, without tokens."""
-    with db.session() as conn:
-        project = _project(conn, project_id)
-        path = backup.write_zip(conn, project_id)
-    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in project["name"])[:40] or "project"
-    return _zip_response(path, f"corpora-project-{safe}-{time.strftime('%Y%m%d')}.zip")
-
-
-@app.post("/api/import")
-async def import_backup(file: UploadFile = File(...), dry_run: bool = Form(True), annotate: bool = Form(True),
-                        passphrase: str = Form("")):
-    """Import an export zip (or its data.json). A dry run (the default) returns the same conflict report
-    without writing anything. With `annotate`, the re-annotation job starts for every corpus that received
-    documents, which rebuilds tokens and aligned segments.
-    An encrypted export (POST /api/backup/encrypted) needs its `passphrase`."""
-    data = await file.read(backup.MAX_BACKUP_BYTES + 1)
-    try:
-        if backupcrypt.is_encrypted(data):
-            if not passphrase:
-                raise backup.BackupError("This file is encrypted: enter its passphrase", 400)
-            try:
-                data = await run_in_threadpool(backupcrypt.decrypt_bytes, data, passphrase, backup.MAX_BACKUP_BYTES)
-            except backupcrypt.CryptError as exc:
-                raise backup.BackupError(str(exc), 400) from exc
-        payload = backup.read_backup(data)
-        del data
-        conn = db.connect()
-        try:
-            report = backup.import_payload(conn, payload)
-            if dry_run:
-                conn.rollback()
-            else:
-                conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-    except backup.BackupError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
-    out = report.as_dict(dry_run)
-    out["jobs"] = []
-    if not dry_run and annotate:
-        for corpus_id in report.corpus_ids:
-            job = importer.submit(corpus_id, "reannotate", "Annotate imported documents",
-                                  importer.reannotate_corpus(corpus_id, True))
-            out["jobs"].append({"corpus_id": corpus_id, "job_id": job.id})
-    return out
-
-
 def _static_app() -> _StaticApp:
     return _StaticApp()
 
 
+# The routers answer before the static UI, which takes whatever is left.
+for _router in (session_api, languages_api, corpora_api, trash_api, backup_api):
+    app.include_router(_router.router)
 app.mount("/", _static_app(), name="static")
