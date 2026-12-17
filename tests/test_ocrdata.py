@@ -1,6 +1,8 @@
+import io
 import os
 import stat
 import threading
+import urllib.request
 
 import pytest
 
@@ -168,3 +170,22 @@ def test_missing_data_message_names_code_and_screen(tmp_path, tdir, client, monk
     _logging_tesseract(tmp_path, monkeypatch, langs="eng")
     with pytest.raises(IngestError, match="no language data for spa.*Languages screen"):
         ocr.ocr_pdf(scanned_pdf(), "es")
+
+
+def test_ocr_download_has_a_timeout(tmp_path, monkeypatch):
+    seen = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(url, timeout=None):
+        seen["timeout"] = timeout
+        return Resp(b"traineddata")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    dest = tmp_path / "x.part"
+    ocrdata._fetch("https://example.invalid/x", dest)
+    assert seen["timeout"] and seen["timeout"] > 0 and dest.read_bytes() == b"traineddata"

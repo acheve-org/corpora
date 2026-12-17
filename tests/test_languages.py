@@ -128,3 +128,23 @@ def test_fresh_install_sets_up_no_language(tmp_path):
     conn = sqlite3.connect(tmp_path / "fresh.db")
     db.migrate(conn)
     assert conn.execute("SELECT COUNT(*) FROM languages").fetchone()[0] == 0
+
+
+def test_registry_lookups_do_not_open_a_connection_each(client, monkeypatch):
+    assert "es" in nlp.SUPPORTED                    # warms the cache
+    opened = []
+    real = db.connect
+    monkeypatch.setattr(db, "connect", lambda *a, **k: opened.append(1) or real(*a, **k))
+    for _ in range(200):
+        assert "it" in nlp.SUPPORTED and nlp.SUPPORTED["es"] == "Spanish"
+    assert opened == []
+
+
+def test_registry_cache_follows_changes(client):
+    assert "xx" not in nlp.SUPPORTED
+    languages.add("xx", "Testish", None, "")
+    assert nlp.SUPPORTED["xx"] == "Testish"
+    languages.update("xx", name="Renamed")
+    assert nlp.SUPPORTED["xx"] == "Renamed"
+    languages.remove("xx")
+    assert "xx" not in nlp.SUPPORTED

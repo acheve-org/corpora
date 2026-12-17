@@ -852,3 +852,21 @@ def test_source_queries_of_a_missing_entry(client):
     p = make_project(client)
     r = client.get(f"/api/projects/{p['id']}/translations/999/source-queries")
     assert r.status_code == 404 and r.json()["detail"] == "Entry not found"
+
+
+def test_punctuation_does_not_count_toward_the_six_word_query_limit(client):
+    p = make_project(client)
+    text = "Prima a-b-c-d poi si scende con calma lungo la via."
+    assert add(client, p["target_corpus_id"], text).status_code == 201
+    r = client.post(f"/api/projects/{p['id']}/compare", json={"candidates": ["a-b-c-d"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["rows"][0]["hits"] == 1
+
+
+def test_a_search_that_cannot_run_is_not_reported_as_not_found(client):
+    p = make_project(client)
+    assert add(client, p["target_corpus_id"], "La corda è lunga e la sosta è sicura.").status_code == 201
+    r = client.post(f"/api/projects/{p['id']}/compare",
+                    json={"candidates": ["uno due tre quattro cinque sei sette", "portaledge"]})
+    assert [(x["domain"], x["hits"]) for x in r.json()["rows"]] == [("not counted", 0), ("not found", 0)]
+    assert [x["base_per_million"] for x in r.json()["rows"]] == [None, None]

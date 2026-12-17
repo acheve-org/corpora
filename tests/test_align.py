@@ -4,10 +4,13 @@ import time
 
 import pytest
 from docx import Document
+from fastapi import HTTPException
 
 from corpora import align, db
+from corpora.api import deps
+from corpora.language import languages
 
-from .helpers import make_corpus, wait_for_jobs
+from .helpers import ES_TEXT, IT_TEXT, make_corpus, wait_for_jobs
 
 # Each entry: (Spanish sentences, Italian sentences). One sentence per side = a 1:1 link; a Spanish sentence
 # against two Italian ones is a 1:2 link, two against one a 2:1 link.
@@ -199,3 +202,44 @@ def test_ten_thousand_words_align_in_under_a_minute(paragraphs):
     assert elapsed < 60
     assert sum(lk.type == "1:2" for lk in links) >= 60
     assert sum(lk.low for lk in links) / len(links) < 0.1
+
+
+@pytest.fixture()
+def fr(client):
+    languages.add("fr", "French", None, "fra")
+    yield
+    with db.session() as conn:
+        conn.execute("DELETE FROM corpora WHERE lang='fr'")
+    languages.remove("fr")
+
+
+def _propose(client, corpus_id, **params):
+    files = {"source": ("a.txt", io.BytesIO(ES_TEXT.encode()), "text/plain"),
+             "target": ("b.txt", io.BytesIO(IT_TEXT.encode()), "text/plain")}
+    return client.post(f"/api/corpora/{corpus_id}/align/propose", params=params, files=files)
+
+
+def test_align_propose_needs_the_target_language_when_several_are_set_up(client, fr):
+    es = make_corpus(client, "es", "align-es")
+    r = _propose(client, es)
+    assert r.status_code == 400 and "target language" in r.json()["detail"]
+    ok = _propose(client, es, target_lang="it")
+    assert ok.status_code == 200 and ok.json()["target_lang"] == "it"
+    assert _propose(client, es, target_lang="es").status_code == 400          # the same language
+    assert _propose(client, es, target_lang="zz").status_code == 400
+
+
+def test_align_propose_keeps_the_default_with_exactly_two_languages(client):
+    es = make_corpus(client, "es", "align-es2")
+    r = _propose(client, es)
+    assert r.status_code == 200 and r.json()["target_lang"] == "it"
+
+
+def test_new_partner_corpus_takes_the_chosen_language(client, fr):
+    es = make_corpus(client, "es", "partner-es")
+    with pytest.raises(HTTPException) as e:
+        deps._partner_corpus(es, None, "Translations")
+    assert e.value.status_code == 400
+    pid = deps._partner_corpus(es, None, "Translations", "it")
+    with db.session() as conn:
+        assert conn.execute("SELECT lang FROM corpora WHERE id=?", (pid,)).fetchone()[0] == "it"

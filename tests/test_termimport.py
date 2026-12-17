@@ -9,6 +9,7 @@ import pytest
 from openpyxl import Workbook
 
 from corpora import db
+from corpora.terms import termimport
 
 from .helpers import make_project
 from .test_projects import project
@@ -405,3 +406,14 @@ def test_five_thousand_rows_in_seconds(client):
     assert r.json()["to_add"] == 5000
     assert time.perf_counter() - started < 5
     assert len(client.get("/api/terms", params={"project": str(pid), "limit": 20000}).json()) == 5000
+
+
+def test_a_reversed_tbx_without_a_language_of_the_pair_at_its_root_follows_the_entries():
+    def sec(lang, word):
+        return f'<langSec xml:lang="{lang}"><termSec><term>{word}</term></termSec></langSec>'
+    body = f'<conceptEntry id="a">{sec("it", "corda")}{sec("es", "cuerda")}</conceptEntry>'
+    data = ('<?xml version="1.0"?><tbx xmlns="urn:iso:std:iso:30042:ed-2" xml:lang="en"><text><body>'
+            f"{body}</body></text></tbx>").encode()
+    records, swapped = termimport.tbx_records(data, "es", "it")
+    assert swapped is True
+    assert (records[0]["src_term"], records[0]["tgt_term"]) == ("cuerda", "corda")
