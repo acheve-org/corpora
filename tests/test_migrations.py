@@ -262,3 +262,33 @@ def test_v21_deletes_job_reports_and_keeps_validations(tmp_path):
     conn.commit()
     assert db.migrate(conn) == db.SCHEMA_VERSION >= 21
     assert [r[0] for r in conn.execute("SELECT title FROM job_reports")] == ["check"]
+
+
+def test_v3_database_upgrades_and_old_tags_become_filterable(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "MIGRATIONS", [m for m in db.MIGRATIONS if m[0] <= 16])   # v17 drops working corpora
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 16)
+    conn = sqlite3.connect(tmp_path / "v3.db")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(db._V1 + db._V2 + db._V3 + "PRAGMA user_version = 3;")
+    conn.execute("INSERT INTO corpora (name, lang) VALUES ('Client', 'es')")
+    ins = "INSERT INTO documents (corpus_id,title,text,text_hash,tags) VALUES (1,?,'t',?,?)"
+    conn.execute(ins, ("d", "h", " Contrato, Cliente X ,,contrato"))
+    conn.execute(ins, ("e", "h2", ""))
+    conn.commit()
+    assert db.migrate(conn) == db.SCHEMA_VERSION
+    tags = [tuple(r) for r in conn.execute("SELECT doc_id, tag FROM doc_tags ORDER BY tag")]
+    assert tags == [(1, "cliente x"), (1, "contrato")]
+    general = conn.execute("SELECT id FROM projects WHERE name = 'General'").fetchone()[0]
+    assert conn.execute("SELECT project_id FROM corpora").fetchone()[0] == general    # v15: project-less -> General
+    assert conn.execute("SELECT text_type, doc_date, author FROM documents").fetchone()[:] == ("", "", "")
+
+
+def test_v2_database_upgrades_to_v3_keeping_corpora(tmp_path, monkeypatch):
+    stop_at(monkeypatch, 16)                                   # v17 clears working data
+    conn = sqlite3.connect(tmp_path / "v2.db")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(db._V1 + db._V2 + "PRAGMA user_version = 2;")
+    conn.execute("INSERT INTO corpora (name, lang) VALUES ('Client', 'es')")
+    conn.commit()
+    assert db.migrate(conn) == db.SCHEMA_VERSION
+    assert conn.execute("SELECT name, is_reference FROM corpora").fetchone()[:] == ("Client", 0)

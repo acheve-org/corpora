@@ -7,8 +7,7 @@ from openpyxl import load_workbook
 
 from corpora import db, importer
 
-from .helpers import make_project
-from .test_projects import doc
+from .helpers import doc, make_project
 from .test_validation import SOURCE, TRANSLATION, climbing_terms, term, validated
 
 

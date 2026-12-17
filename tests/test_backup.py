@@ -9,10 +9,9 @@ import pytest
 from corpora import backup, db, trash
 from corpora.language import languages
 
-from .helpers import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
+from .helpers import ES_TEXT, add, make_corpus, make_project, project, wait_for_jobs
 from .test_migrations import stop_at
 from .test_parallel import build_pairs, import_tmx, tmx
-from .test_projects import project
 
 IT_TEXT = ("Il contratto stabilisce gli obblighi del locatore per tutta la durata dell'affitto. "
            "Il conduttore deve pagare il canone ogni mese e conservare l'immobile con cura.")

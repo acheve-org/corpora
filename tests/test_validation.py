@@ -4,8 +4,7 @@ import pytest
 
 from corpora import db, nlp, validation
 
-from .helpers import add, make_project, wait_for_jobs
-from .test_projects import doc
+from .helpers import add, doc, make_project, wait_for_jobs
 
 ITALIAN = ("La corda è lunga e la sosta è sicura. Nella sosta si usa un nodo barcaiolo, e il compagno sale con "
            "la corda tesa perché la via non è facile.")

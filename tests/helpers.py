@@ -1,4 +1,5 @@
 """Helpers shared by the test modules: sample texts and the usual project/corpus/document set-up over the API."""
+import itertools
 import time
 import uuid
 
@@ -11,6 +12,8 @@ IT_TEXT = (
     "Il traduttore consulta il corpus per scegliere la terminologia corretta. "
     "La terminologia tecnica deve essere coerente in tutti i documenti."
 )
+CONTRACT = "El contrato establece las obligaciones del arrendador y las garantías del inquilino durante el plazo."
+MANUAL = "El manual describe el funcionamiento del motor y las instrucciones de mantenimiento del equipo."
 
 
 def make_project(client, src="es", tgt="it", name=None) -> dict:
@@ -51,3 +54,23 @@ def wait_for_jobs(client, cid, timeout=60):
             return jobs
         time.sleep(0.05)
     raise AssertionError("jobs did not finish")
+
+
+_project_seq = itertools.count(1)
+
+
+def project(client, name=None):
+    """A new es -> it project; names are unique per call because the test database is shared by the whole run."""
+    return make_project(client, name=name or f"Client {next(_project_seq)}")["id"]
+
+
+def doc(client, cid, text, **fields):
+    r = client.post(f"/api/corpora/{cid}/documents", json={"title": fields.pop("title", "d"), "text": text, **fields})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def make_reference(client, lang="es"):
+    r = client.post("/api/references", json={"lang": lang})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]

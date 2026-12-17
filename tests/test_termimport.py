@@ -11,8 +11,7 @@ from openpyxl import Workbook
 from corpora import db
 from corpora.terms import termimport
 
-from .helpers import make_project
-from .test_projects import project
+from .helpers import make_project, project
 
 SAMPLES = Path(__file__).parent.parent / "docs" / "samples"
 FIELDS = ("src_lang", "tgt_lang", "src_term", "tgt_term", "pos", "status", "domain", "definition", "notes", "context")
