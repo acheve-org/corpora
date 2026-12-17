@@ -5,7 +5,7 @@ import io
 from fastapi import HTTPException
 from fastapi.responses import Response
 
-from .. import analysis, metadata, nlp, termexport, trash
+from .. import analysis, db, metadata, nlp, termexport, trash
 
 
 def _corpus(conn, corpus_id: int):
@@ -105,3 +105,37 @@ def _project_sides(conn, project_id: int) -> tuple[int, int]:
 _EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
     "tbx": ("application/xml", "tbx"), "tbx2": ("application/xml", "tbx")}
+
+
+def _target_lang(src_lang: str, requested: str = "") -> str:
+    """The language of a translation of `src_lang`: the one asked for, or the only other language set up."""
+    if requested:
+        if requested not in nlp.SUPPORTED:
+            raise HTTPException(400, f"Language “{requested}” is not set up; add it in the Languages screen")
+        if requested == src_lang:
+            raise HTTPException(400, "The target language must differ from the corpus language")
+        return requested
+    others = [code for code in nlp.SUPPORTED if code != src_lang]
+    if len(others) == 1:
+        return others[0]
+    raise HTTPException(400, "Choose the target language: " + ("add a second language in the Languages screen"
+                                                               if not others else "several languages are set up"))
+
+
+def _partner_corpus(corpus_id: int, partner_corpus_id: int | None, partner_name: str, partner_lang: str = "") -> int:
+    """The corpus that receives the translations: an existing one, or a new one in the same project."""
+    with db.session() as conn:
+        corpus = _corpus(conn, corpus_id)
+        if corpus["is_reference"]:
+            raise HTTPException(400, "A base corpus cannot hold aligned texts")
+        if partner_corpus_id is not None:
+            partner = _corpus(conn, partner_corpus_id)
+            if partner["id"] == corpus_id or partner["lang"] == corpus["lang"] or partner["is_reference"]:
+                raise HTTPException(400, "The partner must be another, non-base corpus in the other language")
+            return partner["id"]
+        if partner_name.strip():
+            return conn.execute(
+                "INSERT INTO corpora (name,lang,description,project_id) VALUES (?,?,?,?)",
+                (partner_name.strip()[:120], _target_lang(corpus["lang"], partner_lang),
+                 f"Translations of “{corpus['name']}”", corpus["project_id"])).lastrowid
+    raise HTTPException(400, "Choose the partner corpus (partner_corpus_id) or name a new one (partner_name)")
