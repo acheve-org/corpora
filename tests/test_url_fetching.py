@@ -201,3 +201,60 @@ def test_requests_to_one_host_are_spaced(monkeypatch):
     clock["now"] += 0.5
     ingest._be_polite("a.example")            # 0.5 s later: waits the remaining 1.5 s
     assert clock["slept"] == [1.5]
+
+
+def test_ssrf_blocked(client):
+    for url in ("http://127.0.0.1:8000/", "http://localhost/x", "http://169.254.169.254/latest/",
+                "file:///etc/passwd"):
+        r = client.post("/api/preview-url", json={"url": url})
+        assert r.status_code == 422, url
+
+
+def test_url_preview_extracts_main_text(client, monkeypatch):
+    import http.server
+    import threading
+
+    page = ("<html><head><title>Energía eólica</title></head><body>"
+            "<nav><a href='/'>Inicio</a> <a href='/x'>Contacto</a></nav>"
+            "<article><h1>Energía eólica</h1>"
+            + "".join(f"<p>La energía eólica se obtiene del viento mediante aerogeneradores {i}. "
+                      "Los parques eólicos terrestres y marinos producen electricidad limpia.</p>"
+                      for i in range(6))
+            + "</article><footer>Aviso legal · Cookies</footer></body></html>").encode()
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr("corpora.ingest.ALLOW_PRIVATE", True)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    try:
+        r = client.post("/api/preview-url", json={"url": f"http://127.0.0.1:{srv.server_port}/"})
+    finally:
+        srv.shutdown()
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "aerogeneradores" in body["text"]
+    assert "Aviso legal" not in body["text"] and "Contacto" not in body["text"]
+    assert body["title"].startswith("Energía")
+
+
+def test_preview_url_passes_corpus_id(client, monkeypatch):
+    seen = {}
+
+    def fake_fetch(url, polite=False, corpus_id=None):
+        seen.update(url=url, corpus_id=corpus_id)
+        return {"url": url, "title": "t", "text": "x"}
+    monkeypatch.setattr("corpora.ingest.fetch_url", fake_fetch)
+    assert client.post("/api/preview-url", json={"url": " https://ex.com/a ", "corpus_id": 7}).status_code == 200
+    assert seen == {"url": "https://ex.com/a", "corpus_id": 7}
+    client.post("/api/preview-url", json={"url": "https://ex.com/a"})
+    assert seen["corpus_id"] is None

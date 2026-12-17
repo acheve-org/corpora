@@ -1,3 +1,4 @@
+import sys
 import threading
 
 import pytest
@@ -11,6 +12,7 @@ def mdir(tmp_path, monkeypatch):
     d = tmp_path / "models"
     monkeypatch.setattr(models, "models_dir", lambda: d)
     monkeypatch.delenv("SPACY_WHEELS", raising=False)
+    monkeypatch.setattr(sys, "path", list(sys.path))                   # an install puts its folder on sys.path
     monkeypatch.setattr(nlp, "installed_version", lambda pkg: None)    # the dev environment may hold real models
     nlp._models.clear()
     yield d
@@ -166,3 +168,19 @@ def test_install_downloads_when_other_size_or_version_is_installed(mdir, monkeyp
     models.install("es", "sm")
     wait("es")
     assert len(calls) == 1 and models.state("es")["state"] == "idle"
+
+
+def test_status_reports_model_per_language(client):
+    body = client.get("/api/status").json()
+    assert set(body["models"]) == {"es", "it"}
+    for lang, m in body["models"].items():
+        assert m["name"].startswith(f"{lang}_core_news_")
+        assert m["size"] == m["name"].rsplit("_", 1)[1]
+        assert m["version"]
+        assert m["small"] == (m["size"] == "sm")
+
+
+def test_status_without_models(client, monkeypatch):
+    monkeypatch.setattr("corpora.nlp.installed_version", lambda package: None)
+    m = client.get("/api/status").json()["models"]["es"]
+    assert m == {"name": None, "version": None, "size": None, "small": False}
