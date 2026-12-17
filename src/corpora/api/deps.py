@@ -100,3 +100,8 @@ def _project_sides(conn, project_id: int) -> tuple[int, int]:
         raise HTTPException(409, f"Project {project_id} is missing its source or target corpus")
     return sides["source"], sides["target"]
 
+
+# What a download is served as, by its `format` parameter.
+_EXPORTS = {"csv": ("text/csv; charset=utf-8", "csv"), "xlsx": (
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+    "tbx": ("application/xml", "tbx"), "tbx2": ("application/xml", "tbx")}
