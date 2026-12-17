@@ -5,7 +5,8 @@ import urllib.request
 import pytest
 from fastapi import HTTPException
 
-from corpora import db, languages, main, nlp, ocrdata
+from corpora import db, languages, nlp, ocrdata
+from corpora.api import deps
 
 from .test_api import ES_TEXT, IT_TEXT, make_corpus
 
@@ -44,9 +45,9 @@ def test_align_propose_keeps_the_default_with_exactly_two_languages(client):
 def test_new_partner_corpus_takes_the_chosen_language(client, fr):
     es = make_corpus(client, "es", "partner-es")
     with pytest.raises(HTTPException) as e:
-        main._partner_corpus(es, None, "Translations")
+        deps._partner_corpus(es, None, "Translations")
     assert e.value.status_code == 400
-    pid = main._partner_corpus(es, None, "Translations", "it")
+    pid = deps._partner_corpus(es, None, "Translations", "it")
     with db.session() as conn:
         assert conn.execute("SELECT lang FROM corpora WHERE id=?", (pid,)).fetchone()[0] == "it"
 

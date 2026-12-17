@@ -304,7 +304,7 @@ def test_duplicate_in_background_is_a_job_error(client):
 
 # --------------------------------------------------------------------------- CSV safety
 def test_csv_neutralises_formulas():
-    from corpora.main import _reply
+    from corpora.api.deps import _reply
     rows = [{"item": "=HYPERLINK(\"http://x\")", "a": "+1", "b": "-2", "c": "@x", "d": "ok", "n": -3}]
     text = _reply(rows, "csv", "t").body.decode("utf-8-sig")
     data = text.splitlines()[1]
@@ -473,5 +473,5 @@ def test_clean_endpoint_step_codes_match_cleaning():
     from typing import get_args
 
     from corpora import cleaning
-    from corpora.main import CleanIn
+    from corpora.api.imports import CleanIn
     assert get_args(get_args(CleanIn.model_fields["skip"].annotation)[0]) == cleaning.STEPS

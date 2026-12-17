@@ -77,7 +77,8 @@ mise run dev     # uvicorn with auto-reload on http://localhost:8000
 | `src/corpora/ingest.py` | URL/DOCX/PDF → text |
 | `src/corpora/nlp.py` | spaCy |
 | `src/corpora/analysis.py` | All statistics (SQL + Python) |
-| `src/corpora/main.py` | API; serves the built UI from `static/` |
+| `src/corpora/main.py` | The app: lifespan, middleware, the routers, and the built UI from `static/` |
+| `src/corpora/api/` | The HTTP API, one router per area (`documents.py`, `terms.py`, `analysis.py`, ...); `deps.py` holds what they share |
 | `tests/` | Python tests |
 | `frontend/` | UI source. Build output `src/corpora/static/` is git-ignored. |
 | `docs/` | User documentation, one page per topic |
