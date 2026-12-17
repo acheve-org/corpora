@@ -76,12 +76,22 @@ mise run dev     # uvicorn with auto-reload on http://localhost:8000
 |---|---|
 | `src/corpora/ingest/` | URL/DOCX/PDF → text (`ingest/__init__.py`), with `formats`, `cleaning`, `pdftext` and `ocr` beside it |
 | `src/corpora/nlp.py` | spaCy |
+| `src/corpora/terms/` | The termbase: entries and statuses, hits in running text, glossary import/export, candidate review |
+| `src/corpora/language/` | The registered languages and their catalog, language checks, spaCy model installs, OCR data |
 | `src/corpora/analysis.py` | All statistics (SQL + Python) |
 | `src/corpora/main.py` | The app: lifespan, middleware, the routers, and the built UI from `static/` |
 | `src/corpora/api/` | The HTTP API, one router per area (`documents.py`, `terms.py`, `analysis.py`, ...); `deps.py` holds what they share |
-| `tests/` | Python tests |
+| `tests/` | Python tests, one file per subject (see below) |
 | `frontend/` | UI source. Build output `src/corpora/static/` is git-ignored. |
 | `docs/` | User documentation, one page per topic |
+
+### Tests
+
+`tests/` is flat: **one file per subject, named after what it tests** (`test_termbase.py`, `test_scope.py`, `test_import.py`), not after how the tests came about. When a change needs a test, add it to the file of its subject, or start a new file named for that subject. Do not add `test_misc`, `test_fixes`, `test_leftovers` or a file named after a pull request.
+
+- **Shared set-up** (sample texts, `make_project`, `make_corpus`, `add`, `doc`, `wait_for_jobs`, ...) lives in `tests/helpers.py`; the `client` fixture is in `tests/conftest.py`. Put new shared set-up there rather than importing it from another test file.
+- **HTTP surface**: `tests/test_api_surface.py` compares the routes and the OpenAPI document with `tests/fixtures/openapi.json` and `routes.txt`. After an intended API change, regenerate them with `UPDATE_API_SNAPSHOT=1 uv run pytest tests/test_api_surface.py`.
+- **Imports**: `tests/test_imports_resolve.py` checks that every import in `src/`, `tests/` and `scripts/` resolves, including imports inside functions, which fail only when they run.
 
 ### Frontend
 
