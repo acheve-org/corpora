@@ -1,4 +1,4 @@
-"""Every import in the code, the tests and the scripts points at something that exists, imports inside functions included.
+"""Every import in the code, tests and scripts points at something that exists, imports inside functions included.
 
 Ruff does not resolve imports, and an import inside a function body fails only when that function runs (the ingest and
 lemmafix modules have several). This reads the source instead of importing it, so it also covers code the test
