@@ -6,7 +6,7 @@ from corpora import backup, db
 from corpora.language import languages
 from corpora.terms import termimport
 
-from .test_api import add, make_project, wait_for_jobs
+from .helpers import add, make_project, wait_for_jobs
 from .test_backup import post_payload, v2
 from .test_validation import evidence, items, term, validate
 

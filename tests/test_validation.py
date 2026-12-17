@@ -4,7 +4,7 @@ import pytest
 
 from corpora import db, nlp, validation
 
-from .test_api import make_project, wait_for_jobs
+from .helpers import make_project, wait_for_jobs
 from .test_projects import doc
 
 

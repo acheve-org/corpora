@@ -1,7 +1,7 @@
 """Reading a document: GET /api/documents/{id}/context (T06) and the paged /blocks."""
 import pytest
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 from .test_parallel import import_tmx, tmx
 
 SENTENCES = [f"Esta es la frase número {n} del documento de prueba." for n in range(1, 13)]

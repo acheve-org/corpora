@@ -7,7 +7,7 @@ from docx import Document
 
 from corpora import align, db
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 
 # Each entry: (Spanish sentences, Italian sentences). One sentence per side = a 1:1 link; a Spanish sentence
 # against two Italian ones is a 1:2 link, two against one a 2:1 link.

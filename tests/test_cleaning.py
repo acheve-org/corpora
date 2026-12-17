@@ -9,8 +9,8 @@ import pytest
 from corpora import db, importer, ingest, metadata
 from corpora.ingest.cleaning import clean, line_hash, line_hashes, site_counts
 
+from .helpers import make_corpus, wait_for_jobs
 from .pdfmaker import lines, make_pdf
-from .test_api import make_corpus, wait_for_jobs
 from .test_extraction_flags import serve  # noqa: F401  (fixture)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "web"

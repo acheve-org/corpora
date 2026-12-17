@@ -1,7 +1,7 @@
 """Dispersion plot (T27): where a query occurs across the documents; counts must match the concordance."""
 import pytest
 
-from .test_api import add, make_corpus
+from .helpers import add, make_corpus
 
 DOCS = {
     "uno": "El contrato empieza aquí. " + "Hablamos de otra cosa. " * 8 + "El contrato termina allí.",

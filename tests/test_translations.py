@@ -1,7 +1,7 @@
 """The translations of the termbase: the worklist of a project's concepts, comparing candidates and saving them."""
 import datetime
 
-from tests.test_api import add, make_project, wait_for_jobs
+from tests.helpers import add, make_project, wait_for_jobs
 
 SOURCE_TEXT = (
     "La hamaca cuelga del árbol. Compré una hamaca nueva para el jardín.\n"

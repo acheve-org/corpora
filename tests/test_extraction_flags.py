@@ -6,7 +6,7 @@ import pytest
 
 from corpora import ingest
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 from .test_url_fetching import PUBLIC, answers
 
 LONG = "El contrato de arrendamiento se firma en la oficina de la empresa y todos los socios deben asistir. " * 6
