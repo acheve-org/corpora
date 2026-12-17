@@ -2,7 +2,7 @@ import pytest
 
 from corpora.language import langcheck, languages
 
-from .test_api import ES_TEXT, IT_TEXT
+from .helpers import ES_TEXT, IT_TEXT
 
 EN_TEXT = ("The translator reviews the terminology of the client and all the technical documents "
            "should be consistent across every file that is delivered to the customer on time.")

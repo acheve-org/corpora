@@ -5,7 +5,7 @@ import pytest
 
 from corpora import analysis, cql, db
 
-from .test_api import add, make_corpus
+from .helpers import add, make_corpus
 from .test_migrations import stop_at
 
 TEXT = ("Tomamos una decisión rápida. Tomó el café con leche. El café está caliente. "

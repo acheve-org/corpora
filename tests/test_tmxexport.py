@@ -4,7 +4,7 @@ from defusedxml import ElementTree as ET
 
 from corpora import db, parallel
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 from .test_parallel import build_pairs, import_tmx, tmx
 
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"

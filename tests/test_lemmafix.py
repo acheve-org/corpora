@@ -1,6 +1,6 @@
 from corpora import db, lemmafix, nlp
 
-from .test_api import add, make_corpus
+from .helpers import add, make_corpus
 
 TEXT = "Los petates estaban en el suelo. Dormían sobre dos petates viejos."
 

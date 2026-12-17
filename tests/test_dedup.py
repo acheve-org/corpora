@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 
 from corpora import db, dedup, importer
-from tests.test_api import make_corpus, wait_for_jobs
+from tests.helpers import make_corpus, wait_for_jobs
 
 WORDS = [
     "el", "la", "los", "las", "un", "una", "de", "del",

@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from corpora import analysis, db, metadata
 from corpora.api import deps
 
-from .test_api import ES_TEXT, add, default_project, make_corpus, make_project, wait_for_jobs
+from .helpers import ES_TEXT, add, default_project, make_corpus, make_project, wait_for_jobs
 
 _project_seq = itertools.count(1)
 

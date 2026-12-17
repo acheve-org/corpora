@@ -8,7 +8,7 @@ import spacy
 
 from corpora import related
 
-from .test_api import make_corpus
+from .helpers import make_corpus
 
 ANIMALS = ["perro", "gato", "caballo", "conejo"]
 VEHICLES = ["coche", "camión", "autobús", "furgón"]

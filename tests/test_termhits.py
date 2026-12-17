@@ -4,7 +4,7 @@ from corpora import db
 from corpora.language import languages
 from corpora.terms import termhits
 
-from .test_api import add, make_corpus, make_project, wait_for_jobs
+from .helpers import add, make_corpus, make_project, wait_for_jobs
 from .test_parallel import build_pairs, import_tmx, tmx
 
 

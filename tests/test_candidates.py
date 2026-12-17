@@ -5,7 +5,7 @@ import pytest
 from corpora import db
 from corpora.terms import candidates
 
-from .test_api import make_project
+from .helpers import make_project
 from .test_migrations import stop_at
 from .test_projects import doc, project
 from .test_reference import make_reference

@@ -8,7 +8,7 @@ import pytest
 from corpora import backupcrypt as bc
 from corpora import db
 
-from .test_api import ES_TEXT, add, make_project
+from .helpers import ES_TEXT, add, make_project
 
 PASS = "a long enough passphrase"
 

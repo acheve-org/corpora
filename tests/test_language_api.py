@@ -3,7 +3,7 @@ import pytest
 from corpora import db
 from corpora.language import languages, models, ocrdata
 
-from .test_api import make_project
+from .helpers import make_project
 
 
 @pytest.fixture()

@@ -10,7 +10,7 @@ from openpyxl import Workbook
 
 from corpora import db
 
-from .test_api import make_project
+from .helpers import make_project
 from .test_projects import project
 
 SAMPLES = Path(__file__).parent.parent / "docs" / "samples"

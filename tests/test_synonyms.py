@@ -3,7 +3,7 @@ import csv
 import io
 
 from corpora import db
-from tests.test_api import make_project
+from tests.helpers import make_project
 from tests.test_translations import rows_of, term
 
 

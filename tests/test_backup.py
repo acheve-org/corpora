@@ -7,7 +7,7 @@ import pytest
 
 from corpora import backup, db, trash
 
-from .test_api import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
+from .helpers import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
 from .test_migrations import stop_at
 from .test_parallel import build_pairs, import_tmx, tmx
 from .test_projects import project

@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from .test_api import add, make_corpus
+from .helpers import add, make_corpus
 
 TEXT = ("El contrato de arrendamiento termina hoy. Los contratos de trabajo son largos. "
         "La contratación de personal es lenta. El Contrato Marco se firma mañana. "

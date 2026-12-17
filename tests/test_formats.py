@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from corpora import ingest, parallel
 from corpora.ingest import formats, ocr
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 
 ES = ("El contrato establece las obligaciones del arrendador y del arrendatario en cada caso concreto. "
       "El plazo de entrega termina el viernes por la tarde y el cliente debe confirmar el pedido por escrito.")

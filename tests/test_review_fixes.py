@@ -9,7 +9,7 @@ from corpora import db, nlp
 from corpora.api import deps
 from corpora.language import languages, ocrdata
 
-from .test_api import ES_TEXT, IT_TEXT, make_corpus
+from .helpers import ES_TEXT, IT_TEXT, make_corpus
 
 
 @pytest.fixture()

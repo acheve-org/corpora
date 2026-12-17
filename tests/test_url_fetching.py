@@ -7,7 +7,7 @@ import pytest
 
 from corpora import ingest
 
-from .test_api import make_corpus, wait_for_jobs
+from .helpers import make_corpus, wait_for_jobs
 
 PUBLIC = "93.184.216.34"
 PRIVATE = "10.0.0.7"

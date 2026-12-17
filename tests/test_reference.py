@@ -4,7 +4,7 @@ import pytest
 
 from corpora import analysis, cli, db, importer
 
-from .test_api import ES_TEXT, IT_TEXT, add, make_corpus, wait_for_jobs
+from .helpers import ES_TEXT, IT_TEXT, add, make_corpus, wait_for_jobs
 from .test_migrations import stop_at
 
 ES_SENTENCES = [
