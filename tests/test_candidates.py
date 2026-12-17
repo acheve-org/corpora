@@ -190,3 +190,11 @@ def test_migration_adds_rejections_and_keeps_data(tmp_path, monkeypatch):
             conn.execute("INSERT INTO term_rejections (project_id, lang, term) VALUES (?,'es','plazo')", (pid,))
     conn.execute("DELETE FROM projects WHERE id=1")             # the stop list goes with its project
     assert conn.execute("SELECT COUNT(*) FROM term_rejections").fetchone()[0] == 1
+
+
+def test_dropped_words_of_a_base_corpus_cannot_be_restored(client):
+    made = client.post("/api/references", json={"lang": "es"})
+    assert made.status_code == 201, made.text
+    base = made.json()["id"]
+    r = client.post(f"/api/corpora/{base}/rejections/restore", json={"terms": ["plazo"]})
+    assert r.status_code == 400 and "base corpus" in r.json()["detail"]

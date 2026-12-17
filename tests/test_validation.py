@@ -4,8 +4,11 @@ import pytest
 
 from corpora import db, nlp, validation
 
-from .helpers import make_project, wait_for_jobs
+from .helpers import add, make_project, wait_for_jobs
 from .test_projects import doc
+
+ITALIAN = ("La corda è lunga e la sosta è sicura. Nella sosta si usa un nodo barcaiolo, e il compagno sale con "
+           "la corda tesa perché la via non è facile.")
 
 
 @pytest.fixture()
@@ -401,3 +404,26 @@ def test_repeated_phrases_have_no_stopword_at_the_edges():
 def test_phrases_inside_longer_repeats_are_dropped():
     text = "El contrato de alquiler vigente es claro. Revisar el contrato de alquiler vigente hoy."
     assert phrases_of(text) == [("contrato de alquiler vigente", 2)]
+
+
+def test_a_pasted_passage_in_another_language_is_refused_unless_forced(client):
+    p = make_project(client)
+    r = validate(client, p, source_text=ITALIAN, text=ITALIAN)
+    assert r.status_code == 202, r.text
+    job = next(j for j in wait_for_jobs(client, p["source_corpus_id"]) if j["id"] == r.json()["job_id"])
+    assert job["status"] == "error" and job["code"] == "language_mismatch" and "passage" in job["error"], job
+    forced = validate(client, p, source_text=ITALIAN, text=ITALIAN, force_language="true")
+    job = next(j for j in wait_for_jobs(client, p["source_corpus_id"]) if j["id"] == forced.json()["job_id"])
+    assert job["status"] == "done", job
+
+
+def test_the_words_of_a_multiword_translation_are_not_evidence_where_it_is_used(client):
+    p = make_project(client)
+    term(client, p, "nudo ballestrinque", "nodo barcaiolo")
+    text = "La corda è lunga. La sosta è sicura e la via è bella."
+    assert add(client, p["target_corpus_id"], text).status_code == 201
+
+    found = items(evidence(p, "Fai un nodo barcaiolo alla sosta."))
+    assert "nodo" not in found and "barcaiolo" not in found
+    # used on its own, the word is still looked up
+    assert "barcaiolo" in items(evidence(p, "Il barcaiolo aspetta alla sosta."))

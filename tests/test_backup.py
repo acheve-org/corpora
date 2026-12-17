@@ -1,11 +1,13 @@
 """T14: Trash (soft delete, restore, retention), project/database export and import. Synthetic fixtures only."""
 import io
 import json
+import uuid
 import zipfile
 
 import pytest
 
 from corpora import backup, db, trash
+from corpora.language import languages
 
 from .helpers import ES_TEXT, add, make_corpus, make_project, wait_for_jobs
 from .test_migrations import stop_at
@@ -605,3 +607,28 @@ def test_restoring_terms_builds_the_concept_index_once(client, monkeypatch):
         rows = conn.execute("SELECT src_term, concept_id FROM terms WHERE src_term IN ('pared', 'paredes') "
                             "AND deleted_at IS NULL").fetchall()
     assert len({r["concept_id"] for r in rows}) == 1
+
+
+def test_a_backup_cannot_add_dropped_words_outside_the_project_pair(client):
+    with languages._session() as conn:           # a third language set up, but not one of this project's
+        conn.execute("INSERT OR IGNORE INTO languages (code,name,model_size,tesseract,added) VALUES "
+                     "('en','English',NULL,'eng','2000-01-01 00:00:02')")
+    languages._invalidate()
+    name = f"Stop {uuid.uuid4().hex[:8]}"
+    payload = v2(projects=[{"ref": 1, "name": name, "src_lang": "es", "tgt_lang": "it"}],
+                 rejections=[{"project_ref": 1, "lang": x, "term": f"palabra {x}"} for x in ("es", "it", "en")])
+    rep = post_payload(client, payload)
+    with languages._session() as conn:
+        conn.execute("DELETE FROM languages WHERE code='en'")
+    languages._invalidate()
+    assert rep["created"]["rejections"] == 2 and rep["rejected"] == 1
+
+
+def test_a_numbered_project_name_stays_within_the_limit(client):
+    name = f"{uuid.uuid4().hex} " + "n" * 87                 # 120 characters
+    assert len(name) == 120
+    make_project(client, name=name)
+    with db.session() as conn:
+        made = backup._place_project(conn, backup._Report(), name, "", "es", "en")     # same name, another pair
+        stored = conn.execute("SELECT name FROM projects WHERE id=?", (made["id"],)).fetchone()[0]
+    assert stored.endswith(" (2)") and len(stored) == 120

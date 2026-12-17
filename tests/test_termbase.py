@@ -452,3 +452,18 @@ def test_an_existing_lemma_duplicate_can_still_be_saved_from_the_dialog(client):
         == 200
     assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "parete"}).status_code == 200
     assert client.patch(f"/api/terms/{tid}", json={**draft, "tgt_term": "muro"}).status_code == 409
+
+
+def test_the_terms_of_a_trashed_project_cannot_be_changed_or_deleted(client):
+    p = make_project(client)
+    made = term(client, project_id=p["id"], src_term="cuerda", tgt_term="corda").json()
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+
+    assert client.patch(f"/api/terms/{made['id']}", json={"notes": "x"}).status_code == 404
+    assert client.delete(f"/api/terms/{made['id']}").status_code == 404
+    bulk = client.patch("/api/terms", json={"ids": [made["id"]], "domain": "escalada"})
+    assert bulk.status_code == 400, bulk.text
+    assert client.post("/api/terms/delete", json={"ids": [made["id"]]}).json() == {"deleted": 0}
+    with db.session() as conn:
+        row = conn.execute("SELECT notes, domain, deleted_at FROM terms WHERE id=?", (made["id"],)).fetchone()
+    assert tuple(row) == ("", "", None)
