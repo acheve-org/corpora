@@ -6,16 +6,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import (
-    analysis,
-    cleaning,
-    db,
-    importer,
-    ingest,
-    metadata,
-    nlp,
-    parallel,
-)
+from .. import analysis, db, importer, ingest, metadata, nlp, parallel
+from ..ingest import cleaning
 from .deps import (
     _corpus,
     _meta,

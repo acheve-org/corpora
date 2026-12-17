@@ -8,7 +8,8 @@ import zipfile
 import pytest
 from openpyxl import Workbook
 
-from corpora import formats, ingest, ocr, parallel
+from corpora import ingest, parallel
+from corpora.ingest import formats, ocr
 
 from .test_api import make_corpus, wait_for_jobs
 

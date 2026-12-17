@@ -74,7 +74,7 @@ mise run dev     # uvicorn with auto-reload on http://localhost:8000
 
 | Path | Role |
 |---|---|
-| `src/corpora/ingest.py` | URL/DOCX/PDF → text |
+| `src/corpora/ingest/` | URL/DOCX/PDF → text (`ingest/__init__.py`), with `formats`, `cleaning`, `pdftext` and `ocr` beside it |
 | `src/corpora/nlp.py` | spaCy |
 | `src/corpora/analysis.py` | All statistics (SQL + Python) |
 | `src/corpora/main.py` | The app: lifespan, middleware, the routers, and the built UI from `static/` |

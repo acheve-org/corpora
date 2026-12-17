@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from corpora import db, importer, ingest, metadata
-from corpora.cleaning import clean, line_hash, line_hashes, site_counts
+from corpora.ingest.cleaning import clean, line_hash, line_hashes, site_counts
 
 from .pdfmaker import lines, make_pdf
 from .test_api import make_corpus, wait_for_jobs
@@ -375,7 +375,7 @@ def test_import_url_stores_hashes_and_reports_summary(client, serve):  # noqa: F
 
 
 def test_ocr_pages_cleaned_unless_clean_false(monkeypatch):
-    import corpora.ocr as ocr
+    from corpora.ingest import ocr
     monkeypatch.setattr(ocr, "ocr_pdf", lambda data, lang, progress: ocr.OcrResult(PDF_PAGES, 95.0))
     empty = make_pdf([[]])
     assert "HDR" not in ingest.read_file("scan.pdf", empty)["text"]

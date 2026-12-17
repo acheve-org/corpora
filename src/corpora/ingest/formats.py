@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeET
 
-from .ingest import IngestError, decode_bytes, normalize_text
+from . import IngestError, decode_bytes, normalize_text
 
 MAX_ZIP_PART_BYTES = 100 * 1024 * 1024        # uncompressed size of the XML part of an ODT/XLSX (zip bomb guard)
 MAX_TABLE_ROWS = 500_000
