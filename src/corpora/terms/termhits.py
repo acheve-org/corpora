@@ -17,7 +17,7 @@ The lemmatised termbase is cached per project and language, and every term text 
 """
 from collections import defaultdict
 
-from . import nlp
+from .. import nlp
 
 _LEMMAS: dict[tuple[str, str], tuple[tuple, tuple]] = {}      # (lang, normalised term) -> (forms, lemmas)
 _INDEX: dict[tuple, tuple[int, dict, int]] = {}      # (project, lang, variants) -> (fingerprint, index, longest)

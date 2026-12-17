@@ -2,7 +2,8 @@
 language of a pasted source passage, words of multi-word translations, long punctuated terms and reversed TBX files."""
 import uuid
 
-from corpora import backup, db, languages, termimport
+from corpora import backup, db, languages
+from corpora.terms import termimport
 
 from .test_api import add, make_project, wait_for_jobs
 from .test_backup import post_payload, v2

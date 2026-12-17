@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from corpora import termexport
+from corpora.terms import termexport
 
 from .test_termbase import ROWS
 

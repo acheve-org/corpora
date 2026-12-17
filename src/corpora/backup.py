@@ -27,7 +27,8 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
-from . import db, dedup, ingest, metadata, nlp, termbase, termhits, trash
+from . import db, dedup, ingest, metadata, nlp, trash
+from .terms import termbase, termhits
 
 FORMAT = "corpora-export"
 FORMAT_VERSION = 2          # 2: projects carry src_lang/tgt_lang, corpora their role (source/target)

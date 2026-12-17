@@ -2,7 +2,8 @@ import sqlite3
 
 import pytest
 
-from corpora import candidates, db
+from corpora import db
+from corpora.terms import candidates
 
 from .test_api import make_project
 from .test_migrations import stop_at

@@ -15,7 +15,7 @@ from collections import Counter
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-from . import nlp
+from .. import nlp
 
 COLUMNS = [
     ("src_term", "Source term"), ("tgt_term", "Translation"), ("src_lang", "Source language"),

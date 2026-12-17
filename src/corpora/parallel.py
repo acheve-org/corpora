@@ -18,7 +18,8 @@ from xml.sax.saxutils import escape
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeET
 
-from . import analysis, db, formats, importer, ingest, termhits
+from . import analysis, db, formats, importer, ingest
+from .terms import termhits
 
 PAIRS_PER_DOC = 5000              # translation units per stored document pair
 MAX_SEGMENT_CHARS = 3000          # longer segments are skipped (they are paragraphs, not translation units)

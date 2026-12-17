@@ -6,15 +6,8 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import (
-    candidates,
-    db,
-    termbase,
-    termexport,
-    termhits,
-    termimport,
-    trash,
-)
+from .. import db, trash
+from ..terms import candidates, termbase, termexport, termhits, termimport
 from .deps import (
     _EXPORTS,
     _corpus,
