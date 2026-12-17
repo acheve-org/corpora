@@ -6,7 +6,8 @@ from collections.abc import Callable, Iterator
 
 import spacy
 
-from . import langcatalog, languages, lemmafix
+from . import lemmafix
+from .language import langcatalog, languages
 
 SUPPORTED = languages.REGISTRY   # live {code: name} of the registered languages
 _models: dict[str, spacy.language.Language] = {}

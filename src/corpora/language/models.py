@@ -12,7 +12,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import langcatalog, nlp
+from .. import nlp
+from . import langcatalog
 
 _lock = threading.Lock()
 _state: dict[str, dict] = {}

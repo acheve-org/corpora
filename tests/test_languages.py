@@ -3,7 +3,8 @@ import sqlite3
 
 import pytest
 
-from corpora import cql, db, languages, nlp
+from corpora import cql, db, nlp
+from corpora.language import languages
 
 
 def _add_corpus(lang, deleted=False):

@@ -17,7 +17,8 @@ from dataclasses import asdict, dataclass, field
 from typing import ClassVar
 from urllib.parse import urlparse
 
-from . import db, dedup, ingest, langcheck, metadata, nlp, trash
+from . import db, dedup, ingest, metadata, nlp, trash
+from .language import langcheck
 
 log = logging.getLogger("corpora.importer")
 

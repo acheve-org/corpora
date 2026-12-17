@@ -5,15 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import (
-    db,
-    langcatalog,
-    languages,
-    lemmafix,
-    models,
-    nlp,
-    ocrdata,
-)
+from .. import db, lemmafix, nlp
+from ..language import langcatalog, languages, models, ocrdata
 from .deps import ScopeQuery, _corpus
 
 router = APIRouter()

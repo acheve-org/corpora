@@ -23,7 +23,8 @@ findings.
 import sqlite3
 from collections import Counter, defaultdict
 
-from . import analysis, importer, ingest, langcheck, nlp
+from . import analysis, importer, ingest, nlp
+from .language import langcheck
 from .terms import termbase, termhits
 
 MAX_EVIDENCE = 25

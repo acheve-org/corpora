@@ -5,8 +5,9 @@ import urllib.request
 import pytest
 from fastapi import HTTPException
 
-from corpora import db, languages, nlp, ocrdata
+from corpora import db, nlp
 from corpora.api import deps
+from corpora.language import languages, ocrdata
 
 from .test_api import ES_TEXT, IT_TEXT, make_corpus
 
